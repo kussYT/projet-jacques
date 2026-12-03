@@ -58,6 +58,22 @@ export async function database() {
       PRIMARY KEY (dossier_id, categorie)
     );
 
+    CREATE TABLE IF NOT EXISTS lots_documentaires (
+      dossier_id uuid PRIMARY KEY REFERENCES dossiers(id) ON DELETE CASCADE,
+      nom text NOT NULL,
+      annee integer NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS fichiers_analyses (
+      id uuid PRIMARY KEY,
+      dossier_id uuid NOT NULL REFERENCES lots_documentaires(dossier_id) ON DELETE CASCADE,
+      type text NOT NULL,
+      nom text NOT NULL,
+      media_type text NOT NULL,
+      contenu bytea NOT NULL,
+      pages jsonb NOT NULL
+    );
+
     ALTER TABLE justificatifs
       ADD COLUMN IF NOT EXISTS motif_identite text,
       ADD COLUMN IF NOT EXISTS verifiee_le timestamptz,
