@@ -1,3 +1,5 @@
+import ControleLot from "@/app/controle-lot";
+import { lotDocumentaire } from "@/lib/lots";
 import Link from "next/link";
 import { database } from "@/lib/db";
 import { bulletinDemo, estimation, euros } from "@/lib/estimation";
@@ -17,6 +19,7 @@ export default async function Courtier({ searchParams }: { searchParams: Promise
     FROM dossiers ORDER BY created_at DESC
   `);
   const selection = rows.find((row) => row.id === dossier);
+  const lot = selection ? await lotDocumentaire(selection.id) : null;
   const pieces = selection ? (await db.query(
     "SELECT categorie, nom, motif_identite, verifiee_le, revision_identite FROM justificatifs WHERE dossier_id = $1 ORDER BY categorie", [selection.id],
   )).rows : [];
@@ -177,6 +180,11 @@ export default async function Courtier({ searchParams }: { searchParams: Promise
               {selection.type_fichier && <li><Link href={`/piece/${selection.id}`} target="_blank">Pièce déposée</Link></li>}
             </ul>
           </section>
+          {lot && <section className="lot-section courtier-lot">
+            <h2>Analyse des justificatifs</h2>
+            <p className="muted">Titulaire déclaré · {lot.nom}</p>
+            <ControleLot lot={lot} courtier />
+          </section>}
           <section className="suivi-actions">
             <h2>Suivi</h2>
             {selection.complement && <p>{selection.complement}</p>}

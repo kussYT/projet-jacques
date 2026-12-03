@@ -2,6 +2,9 @@ import { database } from "@/lib/db";
 import { categoriesPieces, euroDate } from "@/lib/dossier";
 import { estFaceIdentite, facesIdentite, statutIdentite } from "@/lib/identite";
 import { notFound } from "next/navigation";
+import { lotDocumentaire } from "@/lib/lots";
+import ControleLot from "@/app/controle-lot";
+import FormulaireAnalyse from "./analyse-formulaire";
 import AjouterPiece from "./ajouter-piece";
 import ActualiserSuivi from "./actualiser";
 
@@ -10,6 +13,7 @@ const libelles: Record<string, string> = {
   examen: "En cours de vérification",
   demande: "Complément demandé",
   piece: "Pièce reçue",
+  analyse: "Analyse documentaire terminée",
   identite_a_renvoyer: "Nouvelle photo demandée",
   validation: "Pré-étude terminée",
 };
@@ -25,6 +29,7 @@ export default async function Suivi({ params }: { params: Promise<{ id: string }
   ]);
   const dossier = dossiers.rows[0];
   if (!dossier) notFound();
+  const lot = await lotDocumentaire(id);
   const manquantes: string[] = dossier.pieces_requises.filter(
     (categorie: string) => !pieces.rows.some((piece) => piece.categorie === categorie),
   );
@@ -77,6 +82,11 @@ export default async function Suivi({ params }: { params: Promise<{ id: string }
           </ul>}
         </section>
       </div>
+      <section className="lot-section">
+        <h2>Analyse des justificatifs</h2>
+        {dossier.statut !== "Pré-étude validée" && <FormulaireAnalyse id={id} nom={lot?.nom} annee={lot?.annee} />}
+        {lot && <ControleLot lot={lot} />}
+      </section>
     </>
   );
 }

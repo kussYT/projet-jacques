@@ -181,3 +181,15 @@ dd { margin: .3rem 0 0; font-size: 1.1rem; font-weight: 750; line-height: 1.2; f
 .controle-piece form > button { margin-inline-end: .4rem; }
 .statut[data-piece="Manquante"], .statut[data-piece="À vérifier"] { background: var(--accent-soft); color: var(--accent); }
 .statut[data-piece="À renvoyer"] { background: #fcebef; color: #8d1837; }
+
+.lot-section { margin-top: 1rem; }
+.courtier-lot { grid-column: 1 / -1; margin: 0; }
+.lot-form .muted, .lot-resultat { margin-top: 1rem; }
+.lot-form input[type=file] { min-width: 0; width: 100%; padding: .6rem; border: 1px solid var(--line); border-radius: .65rem; background: #faf8ff; }
+.lot-form input::file-selector-button { padding: .45rem .65rem; margin-right: .55rem; background: var(--accent-soft); color: var(--accent); border: 0; border-radius: .4rem; cursor: pointer; }
+.lot-alerte { padding: .7rem; border-radius: .6rem; background: #fff2de; color: #693e13; }
+.lot-mois { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: .45rem; }
+.lot-mois li { display: grid; background: #f7f5fb; border: 1px solid var(--line); border-radius: .55rem; padding: .55rem .65rem; }
+.lot-mois strong { color: #704115; font-size: .82rem; }
+.lot-mois strong[data-etat="Lu"] { color: #385217; }
+@media (min-width: 77rem) { .courtier-lot { grid-row: 4; } }
