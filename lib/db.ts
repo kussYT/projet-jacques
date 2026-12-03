@@ -1,0 +1,71 @@
+import { Pool } from "pg";
+
+const pool = new Pool({
+  connectionString: process.env.DATABASE_URL,
+  connectionTimeoutMillis: 2000,
+});
+
+let schemaReady: Promise<unknown> | undefined;
+
+export async function database() {
+  schemaReady ??= pool.query(`
+    CREATE TABLE IF NOT EXISTS dossiers (
+      id uuid PRIMARY KEY,
+      created_at timestamptz NOT NULL DEFAULT now(),
+      nom text NOT NULL,
+      prix integer NOT NULL,
+      apport integer NOT NULL,
+      duree integer NOT NULL,
+      taux numeric NOT NULL,
+      revenu integer NOT NULL,
+      charges integer NOT NULL,
+      revenu_retenu integer,
+      fichier bytea,
+      type_fichier text,
+      bulletin_demo boolean NOT NULL DEFAULT false,
+      statut text NOT NULL DEFAULT 'Déposé',
+      complement text
+    );
+
+    ALTER TABLE dossiers
+      ADD COLUMN IF NOT EXISTS type_bien text,
+      ADD COLUMN IF NOT EXISTS situation text,
+      ADD COLUMN IF NOT EXISTS situation_coemprunteur text,
+      ADD COLUMN IF NOT EXISTS revenu_coemprunteur integer NOT NULL DEFAULT 0,
+      ADD COLUMN IF NOT EXISTS debut_cdi date,
+      ADD COLUMN IF NOT EXISTS debut_cdi_co date,
+      ADD COLUMN IF NOT EXISTS pieces_requises text[] NOT NULL DEFAULT '{}',
+      ADD COLUMN IF NOT EXISTS revenu_fiscal numeric(12,2),
+      ADD COLUMN IF NOT EXISTS revenu_fiscal_co numeric(12,2);
+
+    CREATE TABLE IF NOT EXISTS dossier_evenements (
+      id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+      dossier_id uuid NOT NULL REFERENCES dossiers(id) ON DELETE CASCADE,
+      type text NOT NULL,
+      date timestamptz NOT NULL DEFAULT now(),
+      detail text
+    );
+
+    CREATE UNIQUE INDEX IF NOT EXISTS dossier_premiere_consultation
+      ON dossier_evenements (dossier_id) WHERE type = 'consultation';
+
+    CREATE TABLE IF NOT EXISTS justificatifs (
+      dossier_id uuid NOT NULL REFERENCES dossiers(id) ON DELETE CASCADE,
+      categorie text NOT NULL,
+      nom text NOT NULL,
+      media_type text NOT NULL,
+      contenu bytea NOT NULL,
+      PRIMARY KEY (dossier_id, categorie)
+    );
+
+    ALTER TABLE justificatifs
+      ADD COLUMN IF NOT EXISTS motif_identite text,
+      ADD COLUMN IF NOT EXISTS verifiee_le timestamptz,
+      ADD COLUMN IF NOT EXISTS revision_identite uuid;
+  `).catch((error) => {
+    schemaReady = undefined;
+    throw error;
+  });
+  await schemaReady;
+  return pool;
+}
