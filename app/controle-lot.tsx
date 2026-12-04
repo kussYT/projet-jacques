@@ -1,9 +1,21 @@
+import { rejouerRevueNet, revoirNet } from "@/app/courtier/revoir-net";
+import { lireNet, type RevueNet } from "@/lib/net-verifie";
+import { interpreterDocument } from "@/app/courtier/interpreter-document";
+import { libellesInterpretation, type Interpretation } from "@/lib/interpretation-documentaire";
 import Link from "next/link";
-import { couverture, euroCentimes, libelleMois, titulaire, type LotLu } from "@/lib/lecture-dossier";
+import { couverture, euroCentimes, libelleMois, titulaire, type FichierLu, type LotLu } from "@/lib/lecture-dossier";
+
+const etatsIA = {
+  indisponible: "Lecture IA indisponible. Réessayer ou consulter la pièce.",
+  illisible: "Texte illisible ou trop long. Consulter la pièce.",
+  a_verifier: "Lecture IA à vérifier sur la pièce source.",
+};
+
+type PageAvecInterpretation = FichierLu["pages"][number] & { interpretation?: Interpretation | null };
 
 const types = { identite: "Identité", bulletin: "Bulletin", fiscal: "Fiscal" };
 
-export default function ControleLot({ lot, courtier = false }: { lot: LotLu; courtier?: boolean }) {
+export default function ControleLot({ lot, courtier = false, revues = [] }: { lot: LotLu; courtier?: boolean; revues?: RevueNet[] }) {
   const { mois, incertitudePeriode } = couverture(lot);
   const manquants = mois.filter((ligne) => ligne.etat === "Manquant");
   const lus = mois.filter((ligne) => ligne.etat === "Lu").length;
@@ -13,6 +25,14 @@ export default function ControleLot({ lot, courtier = false }: { lot: LotLu; cou
   const anomalies = lot.fichiers.flatMap((fichier) => fichier.pages
     .filter((page) => titulaire(page, lot.nom) !== "Concorde" || (fichier.type === "bulletin" && !page.mois))
     .map((page) => ({ fichier, page })));
+
+  const employeurs = courtier ? lot.fichiers.filter((fichier) => fichier.type === "bulletin")
+    .flatMap((fichier) => fichier.pages.flatMap((page: PageAvecInterpretation) => {
+      if (titulaire(page, lot.nom) !== "Concorde" || page.interpretation?.etat !== "lu") return [];
+      return page.interpretation.extraits.filter(({ champ }) => champ === "employeur")
+        .map(({ valeur }) => ({ fichier, page, valeur }));
+    })) : [];
+  const employeursDifferents = new Set(employeurs.map(({ valeur }) => valeur.toLocaleLowerCase("fr"))).size > 1;
 
   return <div className="lot-resultat">
     <div className="resume-entete"><h3>Bulletins de {lot.annee}</h3><span className="statut">{lus} mois lus sur 12</span></div>
@@ -30,6 +50,14 @@ export default function ControleLot({ lot, courtier = false }: { lot: LotLu; cou
       {mois.map(({ cle, etat }) => <li key={cle}><span>{libelleMois(cle)}</span><strong data-etat={etat}>{etat}</strong></li>)}
     </ul>
     {courtier && <>
+      <h3>Rapport de vérification des pièces</h3>
+      <p className="muted">Contrôles du lot ci-dessus. L’interprétation IA par pièce fournit des extraits à vérifier avant validation.</p>
+      {employeursDifferents && <p className="lot-alerte">Plusieurs libellés d’employeur à rapprocher :
+        {employeurs.map(({ fichier, page, valeur }, index) => (
+          <span key={index}> <Link href={`/document-analyse/${fichier.id}#page=${page.page}`} target="_blank">{valeur} · page {page.page}</Link></span>
+        ))}
+      </p>}
+      {!process.env.OLLAMA_MODELE_DOCUMENTS?.trim() && <p className="muted">Interprétation IA locale non configurée.</p>}
       <p className="muted">Montants extraits à contrôler. La pré-étude conserve les valeurs validées séparément.</p>
       <ul className="pieces">
         {lot.fichiers.flatMap((fichier) => fichier.pages.map((page) => (
@@ -51,6 +79,52 @@ export default function ControleLot({ lot, courtier = false }: { lot: LotLu; cou
           </li>
         )))}
       </ul>
+      {lot.fichiers.map((fichier) => (
+        <section key={fichier.id}>
+          <h4>{fichier.nom}</h4>
+          {process.env.OLLAMA_MODELE_DOCUMENTS?.trim() && <form action={interpreterDocument.bind(null, fichier.id)}>
+            <button type="submit" className="secondary">Interpréter la pièce avec l’IA</button>
+          </form>}
+          <ul className="pieces">
+            {fichier.pages.map((page: PageAvecInterpretation) => {
+              const resultat = page.interpretation;
+              if (!resultat && fichier.type !== "bulletin") return null;
+              const net = lireNet(resultat);
+              const historique = revues.filter((revue) => revue.fichier_id === fichier.id && revue.page === page.page);
+              return <li key={page.page}>
+                <Link href={`/document-analyse/${fichier.id}#page=${page.page}`} target="_blank">
+                  Page {page.page} · ouvrir la pièce source
+                </Link>
+                {resultat?.etat === "lu" ? <dl>
+                  {resultat.extraits.map(({ champ, valeur, citation }, index) => (
+                    <div key={index}><dt>{libellesInterpretation[champ]} · {valeur}</dt><dd>« {citation} »</dd></div>
+                  ))}
+                </dl> : resultat && <p>{etatsIA[resultat.etat]}</p>}
+                {fichier.type === "bulletin" && <>
+                  <form action={revoirNet.bind(null, fichier.id, page.page, JSON.stringify(resultat ?? null))}>
+                    <h5>Valider ou corriger le net avant impôt</h5>
+                    <label>Montant (€)<input name="montant" inputMode="decimal" defaultValue={net ? (net.montant / 100).toFixed(2) : ""} /></label>
+                    <label>Ligne du bulletin<input name="citation" maxLength={300} defaultValue={net?.citation ?? ""} /></label>
+                    {net && <button name="decision" value="confirmer">Confirmer la proposition</button>}
+                    <button name="decision" value="corriger">Enregistrer la correction</button>
+                    <button name="decision" value="illisible">Marquer comme illisible</button>
+                  </form>
+                  {historique.length > 0 && <details>
+                    <summary>Historique des vérifications ({historique.length})</summary>
+                    {historique.map((revue) => <form key={revue.id} action={rejouerRevueNet.bind(null, revue.id)}>
+                      <p>{revue.montant_centimes === null ? "Illisible" : euroCentimes(revue.montant_centimes)}{revue.citation && ` · ${revue.citation}`}</p>
+                      {revue.verdict_relecture && <p>Dernier essai · {
+                        { exact: "Résultat exact", incorrect: "Résultat incorrect", a_verifier: "À vérifier" }[revue.verdict_relecture]
+                      }</p>}
+                      {process.env.OLLAMA_MODELE_DOCUMENTS?.trim() && <button type="submit">Rejouer le test</button>}
+                    </form>)}
+                  </details>}
+                </>}
+              </li>;
+            })}
+          </ul>
+        </section>
+      ))}
     </>}
   </div>;
 }
