@@ -10,9 +10,10 @@ const champs = {
 
 export const libellesInterpretation = champs;
 type Champ = keyof typeof champs;
-type Extrait = { champ: Champ; valeur: string; citation: string };
-export type Interpretation = { etat: "lu"; extraits: Extrait[] }
-  | { etat: "indisponible" | "illisible" | "a_verifier" };
+type Extrait = { champ: Champ; valeur: string; citation: string; origine?: "lecture directe" };
+type EtatSansExtrait = "indisponible" | "illisible" | "a_verifier";
+export type Interpretation = { etat: "lu"; extraits: Extrait[]; etatModele?: EtatSansExtrait }
+  | { etat: EtatSansExtrait };
 
 const format = {
   type: "object",
@@ -86,4 +87,32 @@ export async function interpreterPage(texte: string, modele: string, signal: Abo
   } catch {
     return { etat: "indisponible" };
   }
+}
+
+export function lireNetAvantImpot(texte: string): Extrait | null {
+  const motif = /^(net(?: à payer)? avant (?:imp[ôo]t(?: sur le revenu)?|prélèvement à la source|pas)\b)\s*:?\s*(.*)$/iu;
+  const montantSeul = /^((?:\d{1,3}(?: \d{3})+|\d+)[,.]\d{2})(?: ?(?:€|EUR))?$/iu;
+  const lignes = texte.split(/\r?\n/).map(normaliser).filter(Boolean);
+  const candidates = lignes.flatMap((ligne, index) => {
+    const trouve = ligne.match(motif);
+    if (!trouve) return [];
+    const montant = (trouve[2] || lignes[index + 1] || "").match(montantSeul);
+    return [{ valeur: montant?.[1], citation: trouve[2] ? ligne : `${ligne} ${lignes[index + 1] ?? ""}` }];
+  });
+  const candidat = candidates[0];
+  return candidates.length === 1 && candidat.valeur
+    ? { champ: "net_avant_impot", valeur: candidat.valeur, citation: candidat.citation, origine: "lecture directe" }
+    : null;
+}
+
+export async function interpreterPageDocumentaire(texte: string, modele: string, signal: AbortSignal): Promise<Interpretation> {
+  const resultat = await interpreterPage(texte, modele, signal);
+  const net = lireNetAvantImpot(texte);
+  const autres = resultat.etat === "lu" ? resultat.extraits.filter(({ champ }) => champ !== "net_avant_impot") : [];
+  if (net) return {
+    etat: "lu", extraits: [net, ...autres],
+    ...(resultat.etat !== "lu" ? { etatModele: resultat.etat } : {}),
+  };
+  return autres.length ? { etat: "lu", extraits: autres }
+    : resultat.etat === "lu" ? { etat: "a_verifier" } : resultat;
 }
