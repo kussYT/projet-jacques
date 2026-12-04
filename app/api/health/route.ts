@@ -1,3 +1,4 @@
+import { reponseRefusDemo, verifierAccesDemo } from "@/lib/acces-demo";
 import { Pool } from "pg";
 
 const pool = new Pool({
@@ -5,7 +6,9 @@ const pool = new Pool({
   connectionTimeoutMillis: 2000,
 });
 
-export async function GET() {
+export async function GET(request: Request) {
+  const refus = verifierAccesDemo(request.headers.get("authorization"));
+  if (refus) return reponseRefusDemo(refus);
   if (!process.env.DATABASE_URL) {
     return Response.json({ database: "unconfigured" }, { status: 503 });
   }

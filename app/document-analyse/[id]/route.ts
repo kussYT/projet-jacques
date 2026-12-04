@@ -1,6 +1,9 @@
+import { reponseRefusDemo, verifierAccesDemo } from "@/lib/acces-demo";
 import { database } from "@/lib/db";
 
-export async function GET(_: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const refus = verifierAccesDemo(request.headers.get("authorization"));
+  if (refus) return reponseRefusDemo(refus);
   const { id } = await params;
   if (!/^[\da-f-]{36}$/i.test(id)) return new Response(null, { status: 404 });
   const db = await database();

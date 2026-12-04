@@ -1,5 +1,7 @@
 "use server";
 
+import { exigerAccesDemo } from "@/lib/acces-demo";
+
 import { revalidatePath } from "next/cache";
 import { database } from "@/lib/db";
 import { categoriesPieces } from "@/lib/dossier";
@@ -7,6 +9,7 @@ import { estFaceIdentite } from "@/lib/identite";
 import { lirePiece } from "@/lib/pieces";
 
 export async function envoyerPiece(id: string, categorie: string, form: FormData) {
+  await exigerAccesDemo();
   const fichier = form.get(categorie);
   if (!(fichier instanceof File) || !fichier.name || !fichier.size) return { erreur: "Choisis une pièce fictive." };
   const piece = await lirePiece(fichier, categoriesPieces[categorie] ?? "Pièce jointe", categorie);

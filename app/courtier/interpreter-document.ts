@@ -1,11 +1,14 @@
 "use server";
 
+import { exigerAccesDemo } from "@/lib/acces-demo";
+
 import { revalidatePath } from "next/cache";
 import { database } from "@/lib/db";
-import { interpreterPage, type Interpretation } from "@/lib/interpretation-documentaire";
+import { interpreterPageDocumentaire, type Interpretation } from "@/lib/interpretation-documentaire";
 import { lecteurDossier, maxPagesLot } from "@/lib/ocr-dossier";
 
 export async function interpreterDocument(id: string) {
+  await exigerAccesDemo();
   const modele = process.env.OLLAMA_MODELE_DOCUMENTS?.trim();
   if (!modele || /cloud/i.test(modele) || !/^[0-9a-f-]{36}$/i.test(id)) return;
   const db = await database();
@@ -22,7 +25,7 @@ export async function interpreterDocument(id: string) {
       (numero, texte) => textes.set(numero, texte));
     const signal = AbortSignal.timeout(45_000);
     for (const [numero, texte] of textes) {
-      interpretations[numero] = await interpreterPage(texte, modele, signal);
+      interpretations[numero] = await interpreterPageDocumentaire(texte, modele, signal);
     }
   } catch {
     textes.clear();

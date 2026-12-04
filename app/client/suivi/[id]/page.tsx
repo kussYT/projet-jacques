@@ -1,3 +1,4 @@
+import { exigerAccesDemo } from "@/lib/acces-demo";
 import { database } from "@/lib/db";
 import { categoriesPieces, euroDate } from "@/lib/dossier";
 import { estFaceIdentite, facesIdentite, statutIdentite } from "@/lib/identite";
@@ -19,6 +20,7 @@ const libelles: Record<string, string> = {
 };
 
 export default async function Suivi({ params }: { params: Promise<{ id: string }> }) {
+  await exigerAccesDemo();
   const { id } = await params;
   if (!/^[\da-f-]{36}$/i.test(id)) notFound();
   const db = await database();

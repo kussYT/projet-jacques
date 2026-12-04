@@ -1,3 +1,4 @@
+import { exigerAccesDemo } from "@/lib/acces-demo";
 import { euroCentimes, libelleMois } from "@/lib/lecture-dossier";
 import { proposerRevenuCDI } from "@/lib/revenu-cdi";
 import ControleLot from "@/app/controle-lot";
@@ -12,6 +13,7 @@ import { examiner, ouvrirDossier } from "./actions";
 export const dynamic = "force-dynamic";
 
 export default async function Courtier({ searchParams }: { searchParams: Promise<{ dossier?: string }> }) {
+  await exigerAccesDemo();
   const { dossier } = await searchParams;
   const db = await database();
   const { rows } = await db.query(`

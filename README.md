@@ -48,3 +48,44 @@ node --env-file=.env.local scripts/evaluer-net.mjs validation
 
 Le lot de validation reste à part pendant les ajustements. Ces tests vérifient
 l’interprétation du texte produit par la lecture documentaire.
+
+Pour mesurer le modèle seul, utiliser le mode `modele` (par défaut). Le mode
+`complet` mesure la chaîne utilisée dans le rapport. Elle relève le net avant
+impôt sur les lignes explicites et laisse les libellés ambigus en revue manuelle.
+Les temps affichés incluent l’appel à Ollama et, le cas échéant, le chargement du
+modèle sur le premier cas.
+
+```bash
+node --env-file=.env.local scripts/evaluer-net.mjs developpement modele
+node --env-file=.env.local scripts/evaluer-net.mjs validation complet
+```
+
+## Démo privée sur VPS
+
+Configurer `DEMO_ACCES_IDENTIFIANT` et `DEMO_ACCES_SECRET` via l’environnement
+du service. Le secret doit comporter 20 à 128 caractères ASCII imprimables
+sans espace. On peut en générer un avec `openssl rand -hex 24`. En production,
+une configuration absente ou invalide bloque l’accès. Le mode développement
+local sans identifiants reste disponible lorsque les deux variables sont vides.
+
+Lancer l’application sur une adresse locale, par exemple
+`npm run start -- --hostname 127.0.0.1 --port 3035`. Faire pointer le reverse
+proxy HTTPS du sous-domaine privé vers ce port. Utiliser une base PostgreSQL
+dédiée à la démo et maintenir PostgreSQL, Ollama et le port Next.js hors
+d’Internet. Le navigateur envoie les identifiants à chaque requête protégée,
+y compris pour les pièces. Utiliser uniquement l’URL HTTPS.
+
+Avant remise, ouvrir une navigation privée et vérifier que les pages, les
+actions POST, le contrôle d’état et les URL directes des pièces exigent l’accès.
+Puis vérifier le déroulé sur une base de démo fraîche avec des données fictives :
+
+1. Créer un dossier en tant que client avec une identité inventée.
+2. Ajouter un bulletin fictif de décembre avec un treizième mois, puis ouvrir
+   le dossier courtier et lancer l’interprétation du document.
+3. Vérifier le net avant impôt et la citation de la page source, enregistrer une
+   correction et rejouer le test depuis l’historique.
+4. Essayer un bulletin fictif illisible ou avec deux valeurs concurrentes et
+   vérifier le passage en revue manuelle.
+
+Le compte partagé donne accès à toute la démo. Le périmètre prévu pour ce
+déploiement est une base de test contenant uniquement des données fictives.

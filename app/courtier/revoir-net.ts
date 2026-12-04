@@ -1,12 +1,15 @@
 "use server";
 
+import { exigerAccesDemo } from "@/lib/acces-demo";
+
 import { revalidatePath } from "next/cache";
 import { database } from "@/lib/db";
-import { interpreterPage } from "@/lib/interpretation-documentaire";
+import { interpreterPageDocumentaire } from "@/lib/interpretation-documentaire";
 import { comparerNet, lireNet, montantCentimes } from "@/lib/net-verifie";
 import { lecteurDossier, maxPagesLot } from "@/lib/ocr-dossier";
 
 export async function revoirNet(id: string, page: number, version: string, formulaire: FormData) {
+  await exigerAccesDemo();
   const decision = formulaire.get("decision");
   if (decision !== "confirmer" && decision !== "corriger" && decision !== "illisible") return;
 
@@ -48,6 +51,7 @@ export async function revoirNet(id: string, page: number, version: string, formu
 }
 
 export async function rejouerRevueNet(id: string) {
+  await exigerAccesDemo();
   const modele = process.env.OLLAMA_MODELE_DOCUMENTS?.trim();
   if (!modele || /cloud/i.test(modele) || !/^\d+$/.test(id)) return;
   const db = await database();
@@ -66,7 +70,7 @@ export async function rejouerRevueNet(id: string) {
   } finally {
     await lecteur.fermer().catch(() => undefined);
   }
-  const resultat = await interpreterPage(texte, modele, AbortSignal.timeout(45_000));
+  const resultat = await interpreterPageDocumentaire(texte, modele, AbortSignal.timeout(45_000));
   const verdict = resultat.etat === "indisponible" ? "a_verifier"
     : comparerNet(revue.montant_centimes, lireNet(resultat)?.montant ?? null);
   await db.query(
