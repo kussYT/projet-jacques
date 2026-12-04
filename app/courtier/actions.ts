@@ -1,5 +1,7 @@
 "use server";
 
+import { exigerAccesDemo } from "@/lib/acces-demo";
+
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { database } from "@/lib/db";
@@ -7,6 +9,7 @@ import { estFaceIdentite } from "@/lib/identite";
 import { bulletinDemo } from "@/lib/estimation";
 
 export async function ouvrirDossier(id: string) {
+  await exigerAccesDemo();
   const db = await database();
   await db.query(
     `INSERT INTO dossier_evenements(dossier_id, type)
@@ -18,6 +21,7 @@ export async function ouvrirDossier(id: string) {
 }
 
 export async function examiner(id: string, form: FormData) {
+  await exigerAccesDemo();
   const action = form.get("action");
   const db = await database();
   const client = await db.connect();
