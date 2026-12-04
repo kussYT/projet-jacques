@@ -1,5 +1,7 @@
 "use server";
 
+import { exigerAccesDemo } from "@/lib/acces-demo";
+
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { database } from "@/lib/db";
@@ -9,6 +11,7 @@ import { tailleDossier } from "@/lib/dossier";
 import type { FichierLu } from "@/lib/lecture-dossier";
 
 export async function analyserLot(id: string, form: FormData) {
+  await exigerAccesDemo();
   const nom = String(form.get("titulaire") ?? "").trim();
   const annee = Number(form.get("annee"));
   const typeFichiers = [["identite", "carte"], ["bulletin", "bulletins"], ["fiscal", "fiscal"]] as const;
