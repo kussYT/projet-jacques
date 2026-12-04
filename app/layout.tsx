@@ -4,7 +4,8 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "Projet Jacques",
-  description: "Démo locale de pré-étude de crédit immobilier",
+  description: "Démo privée de pré-étude de crédit immobilier",
+  robots: { index: false, follow: false },
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
@@ -12,6 +13,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     <html lang="fr">
       <body>
         <Navigation />
+        <p className="avis-demo">Démo privée · utilisez uniquement des dossiers et justificatifs fictifs.</p>
         <main>{children}</main>
       </body>
     </html>

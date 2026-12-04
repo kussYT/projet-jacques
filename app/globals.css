@@ -193,3 +193,12 @@ dd { margin: .3rem 0 0; font-size: 1.1rem; font-weight: 750; line-height: 1.2; f
 .lot-mois strong { color: #704115; font-size: .82rem; }
 .lot-mois strong[data-etat="Lu"] { color: #385217; }
 @media (min-width: 77rem) { .courtier-lot { grid-row: 4; } }
+
+.avis-demo {
+  margin: 0;
+  padding: .6rem 1rem;
+  background: #fff3d4;
+  color: #693d00;
+  text-align: center;
+  font-size: .9rem;
+}

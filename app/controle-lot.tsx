@@ -95,9 +95,10 @@ export default function ControleLot({ lot, courtier = false, revues = [] }: { lo
                 <Link href={`/document-analyse/${fichier.id}#page=${page.page}`} target="_blank">
                   Page {page.page} · ouvrir la pièce source
                 </Link>
+                {resultat?.etat === "lu" && resultat.etatModele && <p>{etatsIA[resultat.etatModele]}</p>}
                 {resultat?.etat === "lu" ? <dl>
-                  {resultat.extraits.map(({ champ, valeur, citation }, index) => (
-                    <div key={index}><dt>{libellesInterpretation[champ]} · {valeur}</dt><dd>« {citation} »</dd></div>
+                  {resultat.extraits.map(({ champ, valeur, citation, origine }, index) => (
+                    <div key={index}><dt>{libellesInterpretation[champ]} · {valeur}{origine && ` · ${origine}`}</dt><dd>« {citation} »</dd></div>
                   ))}
                 </dl> : resultat && <p>{etatsIA[resultat.etat]}</p>}
                 {fichier.type === "bulletin" && <>
