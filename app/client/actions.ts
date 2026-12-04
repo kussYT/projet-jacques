@@ -1,5 +1,7 @@
 "use server";
 
+import { exigerAccesDemo } from "@/lib/acces-demo";
+
 import { randomUUID } from "node:crypto";
 import { database } from "@/lib/db";
 import { biens, categoriesPieces, dateParis, justificatifs, pieceCDI, situations, tailleDossier } from "@/lib/dossier";
@@ -8,6 +10,7 @@ import { facesIdentite } from "@/lib/identite";
 import { lirePiece } from "@/lib/pieces";
 
 export async function deposer(form: FormData) {
+  await exigerAccesDemo();
   if (form.get("confirmation") !== "on") return { erreur: "Confirme que le dossier est fictif." };
   const nom = String(form.get("nom") ?? "").trim();
   const typeBien = String(form.get("typeBien") ?? "");
