@@ -7,6 +7,7 @@ export type PageLue = {
   netAvantImpot: number | null;
   revenuFiscalReference?: number | null;
   anneeFiscale?: number | null;
+  motifRevueRevenu?: boolean;
 };
 
 const normaliser = (texte: string) => texte.normalize("NFD").replace(/\p{Diacritic}/gu, "").toUpperCase();
@@ -77,6 +78,7 @@ export function lireChamps(texte: string, page: number, methode: PageLue["method
     netVerse: montant(source, "NET (?:A PAYER(?: AU SALARIE)?|VERSE|PAYE)"),
     revenuFiscalReference: montant(source, "REVENU FISCAL DE REFERENCE"),
     anneeFiscale: annees.length === 1 ? annees[0] : null,
+    motifRevueRevenu: /\b(?:PRIMES?|COMMISSIONS?|13(?:E|EME) MOIS|ABSENCES?|ENTREE|SORTIE|REGULARISATION|HEURES SUPPLEMENTAIRES)\b/.test(source),
     netAvantImpot: montant(source, "NET A PAYER AVANT (?:IMPOT(?: SUR LE REVENU)?|PAS)"),
   };
 }
