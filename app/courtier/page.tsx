@@ -1,5 +1,7 @@
+import { euroCentimes, libelleMois } from "@/lib/lecture-dossier";
+import { proposerRevenuCDI } from "@/lib/revenu-cdi";
 import ControleLot from "@/app/controle-lot";
-import { lotDocumentaire } from "@/lib/lots";
+import { lotDocumentaire, revuesNet } from "@/lib/lots";
 import Link from "next/link";
 import { database } from "@/lib/db";
 import { bulletinDemo, estimation, euros } from "@/lib/estimation";
@@ -20,6 +22,12 @@ export default async function Courtier({ searchParams }: { searchParams: Promise
   `);
   const selection = rows.find((row) => row.id === dossier);
   const lot = selection ? await lotDocumentaire(selection.id) : null;
+  const proposition = lot && selection.situation === "cdi" && lot.nom.trim()
+    && lot.nom.trim().toLocaleLowerCase("fr") === String(selection.nom).trim().toLocaleLowerCase("fr")
+    ? proposerRevenuCDI(lot, new Intl.DateTimeFormat("en-CA", {
+      year: "numeric", month: "2-digit", timeZone: "Europe/Paris",
+    }).format(selection.created_at))
+    : null;
   const pieces = selection ? (await db.query(
     "SELECT categorie, nom, motif_identite, verifiee_le, revision_identite FROM justificatifs WHERE dossier_id = $1 ORDER BY categorie", [selection.id],
   )).rows : [];
@@ -183,7 +191,23 @@ export default async function Courtier({ searchParams }: { searchParams: Promise
           {lot && <section className="lot-section courtier-lot">
             <h2>Analyse des justificatifs</h2>
             <p className="muted">Titulaire déclaré · {lot.nom}</p>
-            <ControleLot lot={lot} courtier />
+            {proposition && <div>
+              <h3>Revenu CDI sur trois mois</h3>
+              <p className="muted">Trois mois civils précédant le dépôt. Vérifier les périodes complètes, le salaire habituel et les primes sur les pièces sources.</p>
+              <ul className="pieces">
+                {proposition.lignes.map(({ periode, source, net, motif }) => (
+                  <li key={periode}>
+                    {source ? <Link href={`/document-analyse/${source.fichier.id}#page=${source.page.page}`} target="_blank">
+                      {libelleMois(periode)} · {net == null ? "Montant illisible" : euroCentimes(net)}{motif && ` · ${motif}`}
+                    </Link> : <span>{libelleMois(periode)} · {motif}</span>}
+                  </li>
+                ))}
+              </ul>
+              <p>{proposition.moyenne === null ? "Revenu de référence à déterminer manuellement."
+                : `Moyenne indicative avant impôt : ${euroCentimes(proposition.moyenne)} par mois.`}</p>
+              <p className="muted">L’avis d’imposition sert au rapprochement annuel. Cette moyenne est indicative et ne modifie pas le revenu retenu.</p>
+            </div>}
+            <ControleLot lot={lot} courtier revues={await revuesNet(selection.id)} />
           </section>}
           <section className="suivi-actions">
             <h2>Suivi</h2>
