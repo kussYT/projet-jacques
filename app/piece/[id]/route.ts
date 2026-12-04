@@ -1,7 +1,10 @@
+import { reponseRefusDemo, verifierAccesDemo } from "@/lib/acces-demo";
 import { database } from "@/lib/db";
 import { bulletinDemo, euros } from "@/lib/estimation";
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const refus = verifierAccesDemo(request.headers.get("authorization"));
+  if (refus) return reponseRefusDemo(refus);
   const { id } = await params;
   const requete = new URL(request.url).searchParams;
   const bulletin = requete.has("bulletin");
