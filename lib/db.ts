@@ -74,6 +74,23 @@ export async function database() {
       pages jsonb NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS revues_net (
+      id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+      fichier_id uuid NOT NULL REFERENCES fichiers_analyses(id) ON DELETE CASCADE,
+      page integer NOT NULL CHECK (page > 0),
+      decision text NOT NULL CHECK (decision IN ('confirmer', 'corriger', 'illisible')),
+      proposition jsonb,
+      modele text,
+      montant_centimes integer CHECK (montant_centimes >= 0),
+      citation text,
+      cree_le timestamptz NOT NULL DEFAULT now(),
+      verdict_relecture text,
+      modele_relecture text,
+      moment_relecture timestamptz
+    );
+
+    CREATE INDEX IF NOT EXISTS revues_net_fichier_page ON revues_net(fichier_id, page, id DESC);
+
     ALTER TABLE justificatifs
       ADD COLUMN IF NOT EXISTS motif_identite text,
       ADD COLUMN IF NOT EXISTS verifiee_le timestamptz,

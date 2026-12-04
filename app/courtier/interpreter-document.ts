@@ -1,0 +1,46 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { database } from "@/lib/db";
+import { interpreterPage, type Interpretation } from "@/lib/interpretation-documentaire";
+import { lecteurDossier, maxPagesLot } from "@/lib/ocr-dossier";
+
+export async function interpreterDocument(id: string) {
+  const modele = process.env.OLLAMA_MODELE_DOCUMENTS?.trim();
+  if (!modele || /cloud/i.test(modele) || !/^[0-9a-f-]{36}$/i.test(id)) return;
+  const db = await database();
+  const { rows: [fichier] } = await db.query(
+    "SELECT contenu, media_type FROM fichiers_analyses WHERE id::text = $1", [id],
+  );
+  if (!fichier) return;
+
+  const lecteur = lecteurDossier();
+  const textes = new Map<number, string>();
+  const interpretations: Record<number, Interpretation> = {};
+  try {
+    await lecteur.lire(fichier.contenu, fichier.media_type, maxPagesLot,
+      (numero, texte) => textes.set(numero, texte));
+    const signal = AbortSignal.timeout(45_000);
+    for (const [numero, texte] of textes) {
+      interpretations[numero] = await interpreterPage(texte, modele, signal);
+    }
+  } catch {
+    textes.clear();
+  } finally {
+    await lecteur.fermer().catch(() => undefined);
+  }
+
+  await db.query(
+    `UPDATE fichiers_analyses SET pages = (
+       SELECT jsonb_agg(CASE
+         WHEN $2::jsonb -> (page ->> 'page') ->> 'etat' = 'lu' THEN
+           page || jsonb_build_object('interpretation', $2::jsonb -> (page ->> 'page'), 'modeleInterpretation', $3::text)
+         WHEN page -> 'interpretation' ->> 'etat' = 'lu' THEN page
+         ELSE page || jsonb_build_object('interpretation', COALESCE(
+           $2::jsonb -> (page ->> 'page'), '{"etat":"indisponible"}'::jsonb), 'modeleInterpretation', $3::text)
+         END ORDER BY ordre)
+       FROM jsonb_array_elements(pages) WITH ORDINALITY AS p(page, ordre)
+     ) WHERE id::text = $1`, [id, JSON.stringify(interpretations), modele],
+  );
+  revalidatePath("/courtier");
+}
