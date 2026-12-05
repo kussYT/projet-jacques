@@ -30,10 +30,10 @@ ssh ubuntu@51.210.244.3 'bash -s' < scripts/deploy-vps.sh
 Le script :
 
 - crée user système `jacques`, arbo `/var/www/jacques-demo/{releases,shared,current}`
-- crée rôle/base PostgreSQL `jacques_demo` si absents (mot de passe écrit **uniquement** dans `shared/.env`)
+- crée rôle/base PostgreSQL `jacques_demo` si absents (mot de passe écrit **uniquement** dans `shared/.env` ; SQL via fichier temp `0600` + `psql -f`, pas en argv)
 - génère `DEMO_ACCES_*` si absents (jamais stdout)
-- clone/pull `main`, `npm ci`, `npm run build` avec Node `/opt/node-v24.22.2`
-- installe/active `jacques-demo.service`
+- clone en root, copie unit + snippet Caddy vers `/var/lib/jacques-demo/privileged/` (root:root), **puis** `chown` le release à `jacques` pour `npm ci` / build
+- installe systemd / Caddy **uniquement** depuis ce staging root-owned (jamais depuis le tree writable par `jacques`)
 - réinstalle Ollama si besoin et pull `qwen2.5:0.5b` (contrainte RAM ~3,7 Go)
 - ajoute le bloc Caddy si absent, `caddy validate` + reload
 

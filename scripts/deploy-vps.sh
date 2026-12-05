@@ -9,6 +9,8 @@ SHARED="${APP_ROOT}/shared"
 RELEASES="${APP_ROOT}/releases"
 CURRENT="${APP_ROOT}/current"
 ENV_FILE="${SHARED}/.env"
+# Copies root-owned des configs privilégiées (jamais lues depuis le tree chowné jacques).
+PRIV_STAGING="/var/lib/${APP_NAME}/privileged"
 REPO_URL="${JACQUES_REPO_URL:-https://github.com/kussYT/projet-jacques.git}"
 REF="${JACQUES_REF:-main}"
 NODE_BIN="${JACQUES_NODE_BIN:-/opt/node-v24.22.2/bin}"
@@ -37,6 +39,10 @@ ensure_user() {
     log "user système ${SYSTEM_USER} créé"
   fi
   mkdir -p "${RELEASES}" "${SHARED}"
+  # Staging privilégié : root:root, non writable par jacques.
+  mkdir -p "${PRIV_STAGING}"
+  chown root:root "${PRIV_STAGING}"
+  chmod 755 "${PRIV_STAGING}"
   chown -R "${SYSTEM_USER}:${SYSTEM_USER}" "${APP_ROOT}"
 }
 
@@ -62,25 +68,42 @@ EOF
   log ".env créé (valeurs non affichées)"
 }
 
-# Extrait le mot de passe DATABASE_URL sans l’imprimer (hex généré localement).
-pg_password_from_env() {
-  python3 - <<'PY'
-import re, pathlib, sys
-path = pathlib.Path("/var/www/jacques-demo/shared/.env")
-text = path.read_text()
-m = re.search(r"DATABASE_URL=postgresql://jacques_demo:([0-9a-f]+)@", text)
-if not m:
-    sys.exit("DATABASE_URL jacques_demo (hex) introuvable dans .env")
-sys.stdout.write(m.group(1))
-PY
-}
-
+# Écrit un SQL temporaire (mode 600, root) puis psql -f — pas de mot de passe en argv.
 ensure_postgres() {
   command -v psql >/dev/null || die "psql introuvable"
-  local db_pass
-  db_pass="$(pg_password_from_env)"
-  sudo -u postgres psql -v ON_ERROR_STOP=1 \
-    -c "DO \$\$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '${PG_USER}') THEN CREATE ROLE ${PG_USER} LOGIN PASSWORD '${db_pass}'; ELSE ALTER ROLE ${PG_USER} WITH PASSWORD '${db_pass}'; END IF; END \$\$;"
+  local sql_tmp
+  sql_tmp="$(mktemp /tmp/jacques-pg-XXXXXX.sql)"
+  chmod 600 "${sql_tmp}"
+  chown root:root "${sql_tmp}"
+  # shellcheck disable=SC2064
+  trap 'rm -f "'"${sql_tmp}"'"' RETURN
+
+  python3 - "${ENV_FILE}" "${sql_tmp}" "${PG_USER}" <<'PY'
+import re, pathlib, sys
+env_path, sql_path, role = sys.argv[1], sys.argv[2], sys.argv[3]
+text = pathlib.Path(env_path).read_text()
+m = re.search(rf"DATABASE_URL=postgresql://{re.escape(role)}:([0-9a-f]+)@", text)
+if not m:
+    sys.exit(f"DATABASE_URL {role} (hex) introuvable dans .env")
+password = m.group(1)
+# Mot de passe hex → pas d’échappement SQL nécessaire ; rôle figé côté script.
+sql = f"""DO $$
+BEGIN
+  IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '{role}') THEN
+    CREATE ROLE {role} LOGIN PASSWORD '{password}';
+  ELSE
+    ALTER ROLE {role} WITH PASSWORD '{password}';
+  END IF;
+END
+$$;
+"""
+pathlib.Path(sql_path).write_text(sql)
+PY
+
+  sudo -u postgres psql -v ON_ERROR_STOP=1 -f "${sql_tmp}" >/dev/null
+  rm -f "${sql_tmp}"
+  trap - RETURN
+
   if ! sudo -u postgres psql -Atc "SELECT 1 FROM pg_database WHERE datname = '${PG_DB}'" | grep -qx 1; then
     sudo -u postgres createdb -O "${PG_USER}" "${PG_DB}"
     log "base ${PG_DB} créée"
@@ -89,16 +112,43 @@ ensure_postgres() {
   fi
 }
 
+# Clone root-owned, copie unit/Caddy vers staging root, puis cède le tree à jacques.
 release_dir() {
   local stamp dir sha
   stamp="$(date -u +%Y%m%d%H%M%S)"
   dir="${RELEASES}/${stamp}"
   mkdir -p "${dir}"
+  # Clone en root pour pouvoir copier les artefacts privilégiés avant chown.
+  chown root:root "${dir}"
   git clone --depth 1 --branch "${REF}" "${REPO_URL}" "${dir}"
   sha="$(git -C "${dir}" rev-parse --short HEAD)"
+
+  [[ -f "${dir}/${UNIT_SRC_REL}" ]] || die "manque ${UNIT_SRC_REL} dans la release"
+  [[ -f "${dir}/${CADDY_SNIPPET_REL}" ]] || die "manque ${CADDY_SNIPPET_REL} dans la release"
+
+  install -o root -g root -m 644 "${dir}/${UNIT_SRC_REL}" "${PRIV_STAGING}/jacques-demo.service"
+  install -o root -g root -m 644 "${dir}/${CADDY_SNIPPET_REL}" "${PRIV_STAGING}/Caddyfile.jacques.snippet"
+  # Verrouiller le staging (pas de write pour autrui).
+  chmod 755 "${PRIV_STAGING}"
+  chmod 644 "${PRIV_STAGING}/jacques-demo.service" "${PRIV_STAGING}/Caddyfile.jacques.snippet"
+  chown -R root:root "${PRIV_STAGING}"
+
   chown -R "${SYSTEM_USER}:${SYSTEM_USER}" "${dir}"
-  log "release ${stamp} @ ${sha}"
+  log "release ${stamp} @ ${sha} (configs privilégiées → ${PRIV_STAGING})"
   printf '%s\n' "${dir}"
+}
+
+assert_root_owned_file() {
+  local path="$1"
+  [[ -f "${path}" ]] || die "fichier privilégié absent: ${path}"
+  local owner
+  owner="$(stat -c '%U:%G' "${path}")"
+  [[ "${owner}" == "root:root" ]] || die "attendu root:root pour ${path}, trouvé ${owner}"
+  # Refuse writable-by-group/other.
+  local mode
+  mode="$(stat -c '%a' "${path}")"
+  [[ "${mode}" == "644" || "${mode}" == "640" || "${mode}" == "600" ]] \
+    || die "mode inattendu ${mode} pour ${path}"
 }
 
 build_release() {
@@ -123,8 +173,9 @@ activate_release() {
 }
 
 install_unit() {
-  local dir="$1"
-  install -m 644 "${dir}/${UNIT_SRC_REL}" "/etc/systemd/system/${APP_NAME}.service"
+  local unit="${PRIV_STAGING}/jacques-demo.service"
+  assert_root_owned_file "${unit}"
+  install -o root -g root -m 644 "${unit}" "/etc/systemd/system/${APP_NAME}.service"
   systemctl daemon-reload
   systemctl enable "${APP_NAME}.service"
   systemctl restart "${APP_NAME}.service"
@@ -151,9 +202,8 @@ ensure_ollama() {
 }
 
 install_caddy_snippet() {
-  local dir="$1"
-  local snippet
-  snippet="$(cat "${dir}/${CADDY_SNIPPET_REL}")"
+  local snippet_file="${PRIV_STAGING}/Caddyfile.jacques.snippet"
+  assert_root_owned_file "${snippet_file}"
   if grep -qF "${HOST}" "${CADDYFILE}" 2>/dev/null; then
     log "Caddy: ${HOST} déjà présent — pas de modification"
     return
@@ -161,7 +211,10 @@ install_caddy_snippet() {
   local bak="/etc/caddy/Caddyfile.bak-jacques-$(date -u +%Y%m%d%H%M%S)"
   cp -a "${CADDYFILE}" "${bak}"
   log "backup Caddy → ${bak}"
-  printf '\n%s\n' "${snippet}" >>"${CADDYFILE}"
+  # Append depuis fichier root-owned (pas depuis le tree jacques).
+  printf '\n' >>"${CADDYFILE}"
+  cat "${snippet_file}" >>"${CADDYFILE}"
+  printf '\n' >>"${CADDYFILE}"
   if caddy validate --config "${CADDYFILE}"; then
     systemctl reload caddy
     log "Caddy rechargé avec ${HOST}"
@@ -195,9 +248,10 @@ main() {
   dir="$(release_dir)"
   build_release "${dir}"
   activate_release "${dir}"
-  install_unit "${dir}"
+  # Installs depuis ${PRIV_STAGING} uniquement (root-owned), jamais depuis ${dir}.
+  install_unit
   ensure_ollama
-  install_caddy_snippet "${dir}"
+  install_caddy_snippet
   health_check
   log "terminé. Cible https://${HOST}/ — lien Jacques seulement après accord Marius."
   log "Si HTTPS public KO : vérifier DNS Cloudflare ${HOST} → IP VPS."
