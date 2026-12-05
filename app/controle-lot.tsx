@@ -106,9 +106,11 @@ export default function ControleLot({ lot, courtier = false, revues = [] }: { lo
                     <h5>Valider ou corriger le net avant impôt</h5>
                     <label>Montant (€)<input name="montant" inputMode="decimal" defaultValue={net ? (net.montant / 100).toFixed(2) : ""} /></label>
                     <label>Ligne du bulletin<input name="citation" maxLength={300} defaultValue={net?.citation ?? ""} /></label>
-                    {net && <button name="decision" value="confirmer">Confirmer la proposition</button>}
-                    <button name="decision" value="corriger">Enregistrer la correction</button>
-                    <button name="decision" value="illisible">Marquer comme illisible</button>
+                    <div className="bouton-groupe">
+                      {net && <button name="decision" value="confirmer">Confirmer la proposition</button>}
+                      <button name="decision" value="corriger">Enregistrer la correction</button>
+                      <button name="decision" value="illisible">Marquer comme illisible</button>
+                    </div>
                   </form>
                   {historique.length > 0 && <details>
                     <summary>Historique des vérifications ({historique.length})</summary>

@@ -162,7 +162,9 @@ export default async function Courtier({ searchParams }: { searchParams: Promise
                   {!piece.verifiee_le && <form action={action}>
                     <input type="hidden" name="categorie" value={categorie} />
                     <input type="hidden" name="revision" value={piece.revision_identite} />
-                    <button name="action" value="verifier-identite">Marquer comme vérifiée</button>
+                    <div className="bouton-groupe">
+                      <button name="action" value="verifier-identite">Marquer comme vérifiée</button>
+                    </div>
                   </form>}
                   <form action={action}>
                     <input type="hidden" name="categorie" value={categorie} />
@@ -170,7 +172,9 @@ export default async function Courtier({ searchParams }: { searchParams: Promise
                     <label>Motif du renvoi
                       <input name="motif" maxLength={500} placeholder="Ex. la date est coupée" required />
                     </label>
-                    <button className="secondary" name="action" value="renvoyer-identite">Demander une nouvelle photo</button>
+                    <div className="bouton-groupe">
+                      <button className="secondary" name="action" value="renvoyer-identite">Demander une nouvelle photo</button>
+                    </div>
                   </form>
                 </>}
               </div>;
@@ -216,16 +220,22 @@ export default async function Courtier({ searchParams }: { searchParams: Promise
             {selection.complement && <p>{selection.complement}</p>}
             {!verrouille && <>
             {["Déposé", "Complément reçu"].includes(selection.statut) && <form action={action}>
-              <button className="secondary" name="action" value="examen">Commencer la vérification</button>
+              <div className="bouton-groupe">
+                <button className="secondary" name="action" value="examen">Commencer la vérification</button>
+              </div>
             </form>}
             <form action={action}>
               <label>Pièce ou précision à demander<textarea name="complement" maxLength={500} required /></label>
-              <button className="secondary" name="action" value="complement">Demander un complément</button>
+              <div className="bouton-groupe">
+                <button className="secondary" name="action" value="complement">Demander un complément</button>
+              </div>
             </form>
             <form action={action}>
               {(manquantes.length > 0 || fiscalManquant || selection.statut === "Complément demandé") &&
                 <p className="muted">Les pièces et revenus requis doivent être renseignés avant de valider.</p>}
-              <button name="action" value="valider" disabled={manquantes.length > 0 || fiscalManquant || selection.statut === "Complément demandé"}>Valider la pré-étude</button>
+              <div className="bouton-groupe">
+                <button name="action" value="valider" disabled={manquantes.length > 0 || fiscalManquant || selection.statut === "Complément demandé"}>Valider la pré-étude</button>
+              </div>
             </form>
             </>}
           </section>
