@@ -1,6 +1,6 @@
 # Snippet à intégrer dans /etc/caddy/Caddyfile (backup avant édition).
 # DNS Cloudflare requis : jacques.versatech-dev.fr → 51.210.244.3 (proxied OK).
-# Auth démo = DEMO_ACCES_* côté app (pas de basic_auth Caddy ici).
+# Pas de basic_auth Caddy. Basic auth app optionnel via DEMO_ACCES_* (vides = ouvert).
 
 jacques.versatech-dev.fr {
 	encode gzip
