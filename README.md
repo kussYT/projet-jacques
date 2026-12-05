@@ -62,6 +62,12 @@ node --env-file=.env.local scripts/evaluer-net.mjs validation complet
 
 ## Démo privée sur VPS
 
+Artefacts prêts à appliquer : dossier [`deploy/`](./deploy/) (systemd, snippet
+Caddy, modèle d’env) et script [`scripts/deploy-vps.sh`](./scripts/deploy-vps.sh)
+(idempotent, instance `/var/www/jacques-demo` + DB `jacques_demo`). Détails et
+ordre : [`deploy/README.md`](./deploy/README.md). Hostname prévu :
+`jacques.versatech-dev.fr` → port local `3028`.
+
 Configurer `DEMO_ACCES_IDENTIFIANT` et `DEMO_ACCES_SECRET` via l’environnement
 du service. Le secret doit comporter 20 à 128 caractères ASCII imprimables
 sans espace. On peut en générer un avec `openssl rand -hex 24`. En production,

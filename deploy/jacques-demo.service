@@ -1,0 +1,25 @@
+[Unit]
+Description=projet-jacques demo (Next.js)
+After=network.target postgresql.service
+Wants=postgresql.service
+
+[Service]
+Type=simple
+User=jacques
+Group=jacques
+WorkingDirectory=/var/www/jacques-demo/current
+Environment=NODE_ENV=production
+Environment=PATH=/opt/node-v24.22.2/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin
+EnvironmentFile=-/var/www/jacques-demo/shared/.env
+ExecStart=/opt/node-v24.22.2/bin/node /var/www/jacques-demo/current/node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3028
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/www/jacques-demo
+MemoryMax=768M
+
+[Install]
+WantedBy=multi-user.target
