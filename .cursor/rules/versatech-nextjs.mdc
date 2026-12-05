@@ -1,0 +1,12 @@
+---
+description: Next.js — pages, composants, routes API
+globs: src/app/**,src/components/**,app/**,components/**
+alwaysApply: false
+---
+
+# Next.js
+
+- La version de Next.js du repo peut différer de ce que le modèle connaît : lire le guide concerné dans `node_modules/next/dist/docs/` avant d'écrire du code (`npm ci` d'abord si absent) et respecter les dépréciations.
+- Ne jamais importer de client base de données ni de secret dans un Client Component (`"use client"`). Les composants client reçoivent des données déjà sérialisées.
+- Ne pas élargir les chemins publics d'authentification sans accord explicite.
+- Vérifier mobile (320 à 430 px) et desktop pour un changement visuel.

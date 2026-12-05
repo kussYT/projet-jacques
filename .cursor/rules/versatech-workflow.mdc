@@ -1,0 +1,15 @@
+---
+description: Versatech — workflow agents (Plane, PR, auto-merge, actions destructives)
+alwaysApply: true
+---
+
+# Versatech — workflow
+
+- **Plane** (`https://app.plane.so/versatech/`) est la source de vérité des tâches ; **GitHub + Graphify** celle du code. Citer le work item (clé `XXX-N`) dans le titre ou le corps de chaque PR.
+- Un ticket = une branche = une PR. Pas d'auto-approbation : la review vient de Bugbot / Security Agents ou du subagent `reviewer` (lecture seule).
+- **Merge** : uniquement `gh pr merge <N> --auto` (GitHub attend CI + reviews requis). Jamais `--admin`, jamais de push direct sur `main`/`master`/`production`.
+- **Actions destructives = accord explicite de Marius** : `rm -rf`, force push, suppression de branche distante / repo, reset ou `db push` / `migrate deploy`, seed ou cleanup `ALLOW_*`, base non locale, déploiement production.
+- Spec ambiguë : remonter un blocage dans le ticket, ne pas la réécrire en silence.
+- Ne jamais inventer de données métier (entreprises, montants, étapes, KPI). Si la donnée manque, le dire.
+- Ne pas ajouter d'agents ou de bots comme collaborateurs, entrées `CONTRIBUTORS` ou `Co-authored-by`.
+- Ces règles sont des suggestions pour le modèle ; ce qui doit être garanti est appliqué par `.cursor/hooks.json`.
