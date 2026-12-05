@@ -30,7 +30,8 @@ ssh ubuntu@51.210.244.3 'bash -s' < scripts/deploy-vps.sh
 Le script :
 
 - crée user système `jacques`, arbo `/var/www/jacques-demo/{releases,shared,current}`
-- crée rôle/base PostgreSQL `jacques_demo` si absents (mot de passe écrit **uniquement** dans `shared/.env` ; SQL via fichier temp `0600` + `psql -f`, pas en argv)
+- crée rôle/base PostgreSQL `jacques_demo` si absents (mot de passe écrit **uniquement** dans `shared/.env` ; SQL écrit en root puis `chown postgres:postgres` + `chmod 600` + `psql -f`, pas en argv)
+- `log()` sur **stderr** (stdout = chemin release uniquement, pour `dir="$(release_dir)"`)
 - génère `DEMO_ACCES_*` si absents (jamais stdout)
 - clone en root, copie unit + snippet Caddy vers `/var/lib/jacques-demo/privileged/` (root:root), **puis** `chown` le release à `jacques` pour `npm ci` / build
 - installe systemd / Caddy **uniquement** depuis ce staging root-owned (jamais depuis le tree writable par `jacques`)

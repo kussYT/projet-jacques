@@ -24,7 +24,8 @@ UNIT_SRC_REL="deploy/jacques-demo.service"
 CADDY_SNIPPET_REL="deploy/Caddyfile.jacques.snippet"
 CADDYFILE="/etc/caddy/Caddyfile"
 
-log() { printf '[jacques-deploy] %s\n' "$*"; }
+# stderr only — stdout réservé au chemin renvoyé par release_dir (dir="$(release_dir)").
+log() { printf '[jacques-deploy] %s\n' "$*" >&2; }
 die() { printf '[jacques-deploy] ERROR: %s\n' "$*" >&2; exit 1; }
 
 need_root() {
@@ -68,16 +69,15 @@ EOF
   log ".env créé (valeurs non affichées)"
 }
 
-# Écrit un SQL temporaire (mode 600, root) puis psql -f — pas de mot de passe en argv.
+# Écrit SQL en root, puis chown postgres:postgres + 0600, puis psql -f (pas de mdp en argv).
 ensure_postgres() {
   command -v psql >/dev/null || die "psql introuvable"
   local sql_tmp
   sql_tmp="$(mktemp /tmp/jacques-pg-XXXXXX.sql)"
-  chmod 600 "${sql_tmp}"
-  chown root:root "${sql_tmp}"
   # shellcheck disable=SC2064
   trap 'rm -f "'"${sql_tmp}"'"' RETURN
 
+  # 1) write as root (fichier encore root-owned)
   python3 - "${ENV_FILE}" "${sql_tmp}" "${PG_USER}" <<'PY'
 import re, pathlib, sys
 env_path, sql_path, role = sys.argv[1], sys.argv[2], sys.argv[3]
@@ -99,6 +99,10 @@ $$;
 """
 pathlib.Path(sql_path).write_text(sql)
 PY
+
+  # 2) céder la lecture à postgres (root:root 0600 serait illisible pour postgres)
+  chown postgres:postgres "${sql_tmp}"
+  chmod 600 "${sql_tmp}"
 
   sudo -u postgres psql -v ON_ERROR_STOP=1 -f "${sql_tmp}" >/dev/null
   rm -f "${sql_tmp}"
