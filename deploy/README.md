@@ -32,7 +32,7 @@ Le script :
 - crée user système `jacques`, arbo `/var/www/jacques-demo/{releases,shared,current}`
 - crée rôle/base PostgreSQL `jacques_demo` si absents (mot de passe écrit **uniquement** dans `shared/.env` ; SQL écrit en root puis `chown postgres:postgres` + `chmod 600` + `psql -f`, pas en argv)
 - `log()` sur **stderr** (stdout = chemin release uniquement, pour `dir="$(release_dir)"`)
-- génère `DEMO_ACCES_*` si absents (jamais stdout)
+- crée `.env` sans `DEMO_ACCES_*` (Basic auth off) ; commente les lignes existantes au redeploy (valeurs jamais stdout)
 - clone en root, copie unit + snippet Caddy vers `/var/lib/jacques-demo/privileged/` (root:root), **puis** `chown` le release à `jacques` pour `npm ci` / build
 - installe systemd / Caddy **uniquement** depuis ce staging root-owned (jamais depuis le tree writable par `jacques`)
 - réinstalle Ollama si besoin et pull `qwen2.5:0.5b` (contrainte RAM ~3,7 Go)
@@ -40,8 +40,8 @@ Le script :
 
 ## Vérifs post-deploy
 
-- `curl -sS http://127.0.0.1:3028/api/health` → `{"database":"ok"}` (avec auth Basic une fois proxy/public)
-- HTTPS public : pages + POST + pièces exigent `DEMO_ACCES_*`
+- `curl -sS http://127.0.0.1:3028/api/health` → `{"database":"ok"}` (sans header Authorization)
+- HTTPS public : `https://jacques.versatech-dev.fr/` ouvert sans Basic auth ; pour réactiver, renseigner `DEMO_ACCES_*` dans `shared/.env` + restart
 - Ollama : `curl -sS http://127.0.0.1:11434/api/tags` contient le modèle configuré
 - Flux métier : dossier fictif → bulletin → interpréter → net / rejeu
 

@@ -38,7 +38,7 @@ Pas de suite `npm test` applicative pour l'instant : la CI lance lint, typecheck
 ## Pièges connus
 
 - Next.js 16 : lire le guide concerné dans `node_modules/next/dist/docs/` avant de coder (blocs ci-dessous). Point d'entrée requêtes : `proxy.ts` (pas `middleware.ts`).
-- Démo privée : `DEMO_ACCES_*` obligatoires hors dev local ; secret 20–128 ASCII sans espace — jamais en chat ni dans git.
+- Démo : `DEMO_ACCES_*` optionnels (vides = ouvert ; renseignés = Basic auth). Secret 20–128 ASCII sans espace — jamais en chat ni dans git.
 - Ollama local (`127.0.0.1:11434`) pour l'interprétation documentaire ; ne pas exposer Ollama / PG / Next hors reverse-proxy prévu.
 - Stack : `pg` direct, **pas de Prisma**.
 

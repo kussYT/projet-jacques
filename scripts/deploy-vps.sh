@@ -53,20 +53,39 @@ write_env_if_missing() {
     return
   fi
   umask 077
-  local db_pass demo_id demo_secret
+  local db_pass
   db_pass="$(openssl rand -hex 24)"
-  demo_id="jacques-demo"
-  demo_secret="$(openssl rand -hex 24)"
+  # DEMO_ACCES_* omis = démo ouverte (Basic auth désactivé). Pour réactiver :
+  # ajouter DEMO_ACCES_IDENTIFIANT / DEMO_ACCES_SECRET (secret 20–128 ASCII).
   cat >"${ENV_FILE}" <<EOF
 NODE_ENV=production
 DATABASE_URL=postgresql://${PG_USER}:${db_pass}@127.0.0.1:5432/${PG_DB}
-DEMO_ACCES_IDENTIFIANT=${demo_id}
-DEMO_ACCES_SECRET=${demo_secret}
 OLLAMA_MODELE_DOCUMENTS=${OLLAMA_MODEL}
 EOF
   chown "${SYSTEM_USER}:${SYSTEM_USER}" "${ENV_FILE}"
   chmod 600 "${ENV_FILE}"
-  log ".env créé (valeurs non affichées)"
+  log ".env créé (valeurs non affichées ; Basic auth off)"
+}
+
+# Commente DEMO_ACCES_* dans un .env existant sans afficher les valeurs (démo ouverte).
+disable_demo_basic_auth_env() {
+  if [[ ! -f "${ENV_FILE}" ]]; then
+    return
+  fi
+  if ! grep -qE '^[[:space:]]*DEMO_ACCES_(IDENTIFIANT|SECRET)=' "${ENV_FILE}"; then
+    log "DEMO_ACCES_* déjà absents ou commentés"
+    return
+  fi
+  local tmp
+  tmp="$(mktemp /tmp/jacques-env-XXXXXX)"
+  # shellcheck disable=SC2064
+  trap 'rm -f "'"${tmp}"'"' RETURN
+  sed -E 's/^([[:space:]]*DEMO_ACCES_(IDENTIFIANT|SECRET)=)/# \1/' "${ENV_FILE}" >"${tmp}"
+  chown "${SYSTEM_USER}:${SYSTEM_USER}" "${tmp}"
+  chmod 600 "${tmp}"
+  mv "${tmp}" "${ENV_FILE}"
+  trap - RETURN
+  log "DEMO_ACCES_* commentés dans .env (Basic auth off ; valeurs non affichées)"
 }
 
 # Écrit SQL en root, puis chown postgres:postgres + 0600, puis psql -f (pas de mdp en argv).
@@ -232,9 +251,9 @@ health_check() {
   local code
   sleep 2
   code="$(curl -sS -o /tmp/jacques-health.body -w '%{http_code}' "http://127.0.0.1:${PORT}/api/health" || true)"
-  log "health local HTTP ${code}"
-  if [[ "${code}" == "401" || "${code}" == "200" ]]; then
-    log "Next répond sur 127.0.0.1:${PORT}"
+  log "health local HTTP ${code} (attendu 200 sans Authorization)"
+  if [[ "${code}" == "200" ]]; then
+    log "Next répond sur 127.0.0.1:${PORT} sans Basic auth"
   else
     log "ATTENTION: health inattendu (${code}) — journalctl -u ${APP_NAME}"
   fi
@@ -247,6 +266,7 @@ main() {
   need_root
   ensure_user
   write_env_if_missing
+  disable_demo_basic_auth_env
   ensure_postgres
   local dir
   dir="$(release_dir)"
@@ -257,7 +277,7 @@ main() {
   ensure_ollama
   install_caddy_snippet
   health_check
-  log "terminé. Cible https://${HOST}/ — lien Jacques seulement après accord Marius."
+  log "terminé. Cible https://${HOST}/ (Basic auth off) — lien Jacques seulement après accord Marius."
   log "Si HTTPS public KO : vérifier DNS Cloudflare ${HOST} → IP VPS."
 }
 

@@ -7,7 +7,7 @@ alwaysApply: true
 
 - Produit : pré-étude de crédit immobilier (dépôt pièces, dossier courtier, vue agence). Livrable actuel = **démo web privée** sur dossiers **fictifs**.
 - **Données** : jamais de pièces, montants, NIFs ou identités de vrais clients. Si une donnée réelle apparaît, stopper et remonter à Marius.
-- **Secrets démo** : `DEMO_ACCES_IDENTIFIANT` / `DEMO_ACCES_SECRET` (et tout PAT / `PLANE_API_KEY`) — ne jamais les lire hors `.env.example`, ni les coller en chat, PR, commit ou logs. Secret démo : 20–128 caractères ASCII imprimables sans espace.
+- **Secrets démo** : `DEMO_ACCES_IDENTIFIANT` / `DEMO_ACCES_SECRET` optionnels (vides = démo ouverte ; renseignés = Basic auth). Ne jamais les lire hors `.env.example`, ni les coller en chat, PR, commit ou logs. Secret démo : 20–128 caractères ASCII imprimables sans espace. Tout PAT / `PLANE_API_KEY` : même règle.
 - **Déploiement VPS / DNS / Cloudflare / reverse-proxy** : hors périmètre agents sauf accord explicite de Marius. Ne pas configurer ni pousser de secrets de prod.
 - **Stack** : Next.js 16 + `pg` (pas Prisma). Lire `node_modules/next/dist/docs/` avant les APIs Next. Entrée HTTP : `proxy.ts`.
 - **IA locale** : Ollama en local uniquement ; ne pas exposer le port Ollama. Propositions IA = aides à la revue courtier, pas vérité métier.

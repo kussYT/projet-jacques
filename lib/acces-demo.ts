@@ -4,9 +4,10 @@ import { headers } from "next/headers";
 type RefusAcces = "authentification" | "configuration";
 
 export function verifierAccesDemo(autorisation: string | null): RefusAcces | null {
-  const identifiant = process.env.DEMO_ACCES_IDENTIFIANT;
-  const secret = process.env.DEMO_ACCES_SECRET;
-  if (!identifiant && !secret && process.env.NODE_ENV === "development") return null;
+  const identifiant = process.env.DEMO_ACCES_IDENTIFIANT?.trim() ?? "";
+  const secret = process.env.DEMO_ACCES_SECRET?.trim() ?? "";
+  // Les deux vides = accès ouvert (réactiver : renseigner DEMO_ACCES_*).
+  if (!identifiant && !secret) return null;
   if (!identifiant || !/^[!-~]{1,80}$/.test(identifiant) || identifiant.includes(":")
     || !secret || !/^[!-~]{20,128}$/.test(secret)) return "configuration";
 

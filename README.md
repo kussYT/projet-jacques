@@ -68,22 +68,22 @@ Caddy, modèle d’env) et script [`scripts/deploy-vps.sh`](./scripts/deploy-vps
 ordre : [`deploy/README.md`](./deploy/README.md). Hostname prévu :
 `jacques.versatech-dev.fr` → port local `3028`.
 
-Configurer `DEMO_ACCES_IDENTIFIANT` et `DEMO_ACCES_SECRET` via l’environnement
-du service. Le secret doit comporter 20 à 128 caractères ASCII imprimables
-sans espace. On peut en générer un avec `openssl rand -hex 24`. En production,
-une configuration absente ou invalide bloque l’accès. Le mode développement
-local sans identifiants reste disponible lorsque les deux variables sont vides.
+Basic auth est **optionnel**. Si `DEMO_ACCES_IDENTIFIANT` et `DEMO_ACCES_SECRET`
+sont tous deux vides ou absents, l’URL HTTPS ouvre la démo sans identifiants.
+Pour réactiver la protection : renseigner les deux variables (secret 20–128
+caractères ASCII imprimables sans espace ; ex. `openssl rand -hex 24`) puis
+redémarrer le service. Une seule variable renseignée ou un format invalide
+bloque l’accès (503 configuration).
 
 Lancer l’application sur une adresse locale, par exemple
 `npm run start -- --hostname 127.0.0.1 --port 3035`. Faire pointer le reverse
-proxy HTTPS du sous-domaine privé vers ce port. Utiliser une base PostgreSQL
+proxy HTTPS du sous-domaine vers ce port. Utiliser une base PostgreSQL
 dédiée à la démo et maintenir PostgreSQL, Ollama et le port Next.js hors
-d’Internet. Le navigateur envoie les identifiants à chaque requête protégée,
-y compris pour les pièces. Utiliser uniquement l’URL HTTPS.
+d’Internet. Utiliser uniquement l’URL HTTPS.
 
-Avant remise, ouvrir une navigation privée et vérifier que les pages, les
-actions POST, le contrôle d’état et les URL directes des pièces exigent l’accès.
-Puis vérifier le déroulé sur une base de démo fraîche avec des données fictives :
+Avant remise, ouvrir une navigation privée et vérifier que `/` répond sans
+header Authorization, puis le déroulé sur une base de démo fraîche avec des
+données fictives :
 
 1. Créer un dossier en tant que client avec une identité inventée.
 2. Ajouter un bulletin fictif de décembre avec un treizième mois, puis ouvrir
@@ -93,5 +93,5 @@ Puis vérifier le déroulé sur une base de démo fraîche avec des données fic
 4. Essayer un bulletin fictif illisible ou avec deux valeurs concurrentes et
    vérifier le passage en revue manuelle.
 
-Le compte partagé donne accès à toute la démo. Le périmètre prévu pour ce
-déploiement est une base de test contenant uniquement des données fictives.
+Le périmètre prévu pour ce déploiement est une base de test contenant
+uniquement des données fictives.
