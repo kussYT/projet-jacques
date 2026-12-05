@@ -1,0 +1,10 @@
+---
+description: Versatech — secrets et données sensibles
+alwaysApply: true
+---
+
+# Versatech — secrets
+
+- Ne jamais lire `.env*` (sauf `.env.example`), clés SSH/PEM, `.npmrc`, `.netrc`, credentials. Ne jamais afficher ni committer un secret ; lister les variables attendues dans `.env.example`.
+- Aucune URL de base de données non locale dans une commande, un fichier ou une PR. Tests uniquement sur base locale ou jetable (`*_test`).
+- Un secret découvert dans un diff, un log ou une PR est signalé tout de suite (sans le recopier) ; il est considéré comme compromis.
