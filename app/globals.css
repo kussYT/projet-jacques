@@ -451,6 +451,36 @@ dd {
 .pieces li > form { margin-top: .75rem; }
 .pieces li > form + details { margin-top: .85rem; }
 .pieces form label { margin-bottom: .65rem; }
+.extraits-piece {
+  display: grid;
+  gap: .55rem;
+  margin: .75rem 0 0;
+}
+.extraits-piece > div {
+  display: grid;
+  gap: .15rem;
+}
+.extraits-piece dt {
+  color: var(--muted);
+  font-size: .88rem;
+  font-weight: 650;
+}
+.extraits-piece dd {
+  margin: 0;
+  font-weight: 700;
+}
+.form-revue-net {
+  display: grid;
+  gap: .75rem;
+  margin-top: .85rem;
+}
+.form-revue-net .bouton-groupe {
+  gap: 1rem;
+  margin-top: .25rem;
+}
+.form-revue-net .bouton-groupe > button {
+  flex: 1 1 12rem;
+}
 
 @media (min-width: 33rem) {
   main, nav { width: min(100% - 3rem, 76rem); }
@@ -610,7 +640,7 @@ dd {
   margin-top: 1.1rem;
   box-shadow: none;
 }
-.lot-resultat .bouton-groupe { margin-top: .85rem; }
+.lot-resultat .bouton-groupe { margin-top: .85rem; gap: 1rem; }
 @media (min-width: 77rem) { .courtier-lot { grid-row: 4; } }
 
 .suivi-actions form {
