@@ -1,4 +1,8 @@
-import { interpreterPage, interpreterPageDocumentaire } from "../lib/interpretation-documentaire.ts";
+import {
+  interpreterPage,
+  interpreterPageDocumentaire,
+  TIMEOUT_INTERPRETATION_MS,
+} from "../lib/interpretation-documentaire.ts";
 import { comparerNet, lireNet } from "../lib/net-verifie.ts";
 
 const corpus = {
@@ -28,7 +32,7 @@ let erreurs = 0;
 const compte = { exact: 0, incorrect: 0, a_verifier: 0, indisponible: 0 };
 for (const cas of corpus[groupe]) {
   const depart = performance.now();
-  const resultat = await lire(cas.texte, modele, AbortSignal.timeout(45_000));
+  const resultat = await lire(cas.texte, modele, AbortSignal.timeout(TIMEOUT_INTERPRETATION_MS));
   const duree = ((performance.now() - depart) / 1000).toFixed(2);
   const obtenu = lireNet(resultat)?.montant ?? null;
   const verdict = resultat.etat === "indisponible" ? "indisponible" : comparerNet(cas.montant, obtenu);

@@ -45,6 +45,30 @@ Le script :
 - Ollama : `curl -sS http://127.0.0.1:11434/api/tags` contient le modèle configuré
 - Flux métier : dossier fictif → bulletin → interpréter → net / rejeu
 
+## Redeploy après fix Interpréter (timeout / Ollama)
+
+Cause Lot 2 smoke : `AbortSignal.timeout(45_000)` abortait un cold start Ollama `qwen2.5:1.5b` (~60 s) → UI `etat: indisponible`.
+
+Changements code (pas de nouvelle variable `.env`) :
+
+- timeout Interpréter **90 s** (`TIMEOUT_INTERPRETATION_MS`), **un signal par page**
+- appel Ollama : `options.num_ctx: 2048`, `keep_alive: "5m"`
+
+Sur le VPS (SSH depuis machine autorisée — **pas** depuis un cloud agent) :
+
+```bash
+# pull + rebuild + restart service (script existant ou équivalent release)
+ssh ubuntu@51.210.244.3 'bash -s' < scripts/deploy-vps.sh
+# ou, si release déjà gérée à la main :
+#   git fetch && checkout du tag/SHA mergé → npm ci && npm run build → symlink current → systemctl restart jacques-demo
+systemctl restart jacques-demo
+curl -sS http://127.0.0.1:3028/api/health
+# Smoke UI : /courtier → Interpréter sur un bulletin fictif → attendre jusqu’à ~90 s au 1er clic froid
+# Attendu : etat lu | a_verifier (pas indisponible silencieux) ; 2e clic souvent ~20–40 s (warm + keep_alive)
+```
+
+Pas de changement `OLLAMA_MODELE_DOCUMENTS` requis si déjà `qwen2.5:1.5b`.
+
 ## Secrets
 
 Jamais en git, jamais en chat. Fichier : `/var/www/jacques-demo/shared/.env` mode `600`, propriétaire `jacques`.

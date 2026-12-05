@@ -4,7 +4,7 @@ import { exigerAccesDemo } from "@/lib/acces-demo";
 
 import { revalidatePath } from "next/cache";
 import { database } from "@/lib/db";
-import { interpreterPageDocumentaire } from "@/lib/interpretation-documentaire";
+import { interpreterPageDocumentaire, signalInterpretation } from "@/lib/interpretation-documentaire";
 import { comparerNet, lireNet, montantCentimes } from "@/lib/net-verifie";
 import { lecteurDossier, maxPagesLot } from "@/lib/ocr-dossier";
 
@@ -70,7 +70,7 @@ export async function rejouerRevueNet(id: string) {
   } finally {
     await lecteur.fermer().catch(() => undefined);
   }
-  const resultat = await interpreterPageDocumentaire(texte, modele, AbortSignal.timeout(45_000));
+  const resultat = await interpreterPageDocumentaire(texte, modele, signalInterpretation());
   const verdict = resultat.etat === "indisponible" ? "a_verifier"
     : comparerNet(revue.montant_centimes, lireNet(resultat)?.montant ?? null);
   await db.query(
