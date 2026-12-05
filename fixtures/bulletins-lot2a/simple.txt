@@ -1,0 +1,10 @@
+BULLETIN DE PAIE — SPECIMEN FICTIF
+Employeur : ACME SAS FICTIVE
+Salarié : Alex Martin
+Période de paie : 01/11/2025
+
+Salaire brut : 3 200,00
+Net à payer avant impôt sur le revenu : 2 450,67
+Net payé : 2 312,40
+
+Document fictif — ne pas utiliser hors démo Versatech.

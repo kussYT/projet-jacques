@@ -1,0 +1,32 @@
+[
+  {
+    "id": "simple",
+    "fichier": "bulletin-fictif-simple.pdf",
+    "titulaire": "Alex Martin",
+    "verite_net_avant_impot": "2 450,67",
+    "verite_centimes": 245067,
+    "attendu": "exact",
+    "notes": "Bulletin clean — un seul net avant impôt explicite.",
+    "bytes": 945
+  },
+  {
+    "id": "13e-mois",
+    "fichier": "bulletin-fictif-13e-mois.pdf",
+    "titulaire": "Alex Martin",
+    "verite_net_avant_impot": "3 101,50",
+    "verite_centimes": 310150,
+    "attendu": "exact",
+    "notes": "Décembre avec 13e mois — vérité = net avant impôt, pas la prime seule.",
+    "bytes": 952
+  },
+  {
+    "id": "ambigu",
+    "fichier": "bulletin-fictif-ambigu.pdf",
+    "titulaire": "Alex Martin",
+    "verite_net_avant_impot": null,
+    "verite_centimes": null,
+    "attendu": "a_verifier",
+    "notes": "Deux nets avant impôt concurrents — revue manuelle, zéro invention.",
+    "bytes": 958
+  }
+]
