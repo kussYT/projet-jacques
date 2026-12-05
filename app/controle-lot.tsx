@@ -1,7 +1,7 @@
 import { rejouerRevueNet, revoirNet } from "@/app/courtier/revoir-net";
 import { lireNet, type RevueNet } from "@/lib/net-verifie";
 import { interpreterDocument } from "@/app/courtier/interpreter-document";
-import { libellesInterpretation, type Interpretation } from "@/lib/interpretation-documentaire";
+import { dedupeExtraits, libellesInterpretation, type Interpretation } from "@/lib/interpretation-documentaire";
 import Link from "next/link";
 import { couverture, euroCentimes, libelleMois, titulaire, type FichierLu, type LotLu } from "@/lib/lecture-dossier";
 
@@ -96,19 +96,21 @@ export default function ControleLot({ lot, courtier = false, revues = [] }: { lo
                   Page {page.page} · ouvrir la pièce source
                 </Link>
                 {resultat?.etat === "lu" && resultat.etatModele && <p>{etatsIA[resultat.etatModele]}</p>}
-                {resultat?.etat === "lu" ? <dl>
-                  {resultat.extraits.map(({ champ, valeur, citation, origine }, index) => (
-                    <div key={index}><dt>{libellesInterpretation[champ]} · {valeur}{origine && ` · ${origine}`}</dt><dd>« {citation} »</dd></div>
+                {resultat?.etat === "lu" ? <dl className="extraits-piece">
+                  {dedupeExtraits(resultat.extraits).map(({ champ, valeur, citation, origine }, index) => (
+                    <div key={`${champ}-${valeur}-${index}`}><dt>{libellesInterpretation[champ]} · {valeur}{origine && ` · ${origine}`}</dt><dd>« {citation} »</dd></div>
                   ))}
                 </dl> : resultat && <p>{etatsIA[resultat.etat]}</p>}
                 {fichier.type === "bulletin" && <>
-                  <form action={revoirNet.bind(null, fichier.id, page.page, JSON.stringify(resultat ?? null))}>
+                  <form className="form-revue-net" action={revoirNet.bind(null, fichier.id, page.page, JSON.stringify(resultat ?? null))}>
                     <h5>Valider ou corriger le net avant impôt</h5>
                     <label>Montant (€)<input name="montant" inputMode="decimal" defaultValue={net ? (net.montant / 100).toFixed(2) : ""} /></label>
                     <label>Ligne du bulletin<input name="citation" maxLength={300} defaultValue={net?.citation ?? ""} /></label>
-                    {net && <button name="decision" value="confirmer">Confirmer la proposition</button>}
-                    <button name="decision" value="corriger">Enregistrer la correction</button>
-                    <button name="decision" value="illisible">Marquer comme illisible</button>
+                    <div className="bouton-groupe">
+                      {net && <button type="submit" name="decision" value="confirmer">Confirmer la proposition</button>}
+                      <button type="submit" name="decision" value="corriger">Enregistrer la correction</button>
+                      <button type="submit" name="decision" value="illisible" className="secondary">Marquer comme illisible</button>
+                    </div>
                   </form>
                   {historique.length > 0 && <details>
                     <summary>Historique des vérifications ({historique.length})</summary>
