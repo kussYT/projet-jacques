@@ -22,7 +22,7 @@ UNIT_SRC_REL="deploy/jacques-demo.service"
 CADDY_SNIPPET_REL="deploy/Caddyfile.jacques.snippet"
 CADDYFILE="/etc/caddy/Caddyfile"
 
-log() { printf '[jacques-deploy] %s\n' "$*"; }
+log() { printf '[jacques-deploy] %s\n' "$*" >&2; }
 die() { printf '[jacques-deploy] ERROR: %s\n' "$*" >&2; exit 1; }
 
 need_root() {
