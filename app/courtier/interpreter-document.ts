@@ -4,7 +4,11 @@ import { exigerAccesDemo } from "@/lib/acces-demo";
 
 import { revalidatePath } from "next/cache";
 import { database } from "@/lib/db";
-import { interpreterPageDocumentaire, type Interpretation } from "@/lib/interpretation-documentaire";
+import {
+  interpreterPageDocumentaire,
+  signalInterpretation,
+  type Interpretation,
+} from "@/lib/interpretation-documentaire";
 import { lecteurDossier, maxPagesLot } from "@/lib/ocr-dossier";
 
 export async function interpreterDocument(id: string) {
@@ -23,9 +27,11 @@ export async function interpreterDocument(id: string) {
   try {
     await lecteur.lire(fichier.contenu, fichier.media_type, maxPagesLot,
       (numero, texte) => textes.set(numero, texte));
-    const signal = AbortSignal.timeout(45_000);
     for (const [numero, texte] of textes) {
-      interpretations[numero] = await interpreterPageDocumentaire(texte, modele, signal);
+      // Un signal par page : cold start ~60 s ne doit pas consommer le budget des suivantes.
+      interpretations[numero] = await interpreterPageDocumentaire(
+        texte, modele, signalInterpretation(),
+      );
     }
   } catch {
     textes.clear();

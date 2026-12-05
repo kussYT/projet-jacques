@@ -115,7 +115,7 @@ async function interpreter(texte) {
     body: JSON.stringify({
       model: modele,
       stream: false,
-      keep_alive: "3m",
+      keep_alive: "5m",
       format,
       options: { temperature: 0, num_ctx: 2048 },
       messages: [
