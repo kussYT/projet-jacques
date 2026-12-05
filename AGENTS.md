@@ -11,11 +11,11 @@ Lire le ticket (Plane) et la spec, lire le code concerné (Graphify si dispo, si
 
 ## Règles dures
 
-- **Merge** : uniquement `gh pr merge <N> --auto` une fois la PR ouverte ; GitHub ne fusionne que si CI et reviews requis sont verts. Jamais `--admin`, jamais de push sur `main`/`master`/`production`.
+- **Merge** : uniquement `gh pr merge <N> --auto` une fois la PR ouverte ; GitHub ne fusionne que si CI et reviews requis sont verts. **Préférer squash merge** (`--squash`) sous l’identité `kussYT`, pas de merge commit `cursor[bot]`. Jamais `--admin`, jamais de push sur `main`/`master`/`production`.
 - **Aucune action destructive ou prod sans accord explicite de Marius** : `rm -rf`, `git push --force`, suppression de branche distante ou de repo, reset / seed destructif, base non locale, **déploiement VPS / DNS / reverse-proxy**.
 - **Aucun secret** : ne pas lire `.env*` (hors `.env.example`), ne pas afficher ni committer de secret. **Jamais coller en chat** `DEMO_ACCES_IDENTIFIANT`, `DEMO_ACCES_SECRET`, `PLANE_API_KEY`, PAT GitHub. Appliqué par `.cursor/hooks.json`.
 - Données : dossiers **fictifs** seulement. Ne jamais inventer ni traiter de pièces / montants / identités réels de clients.
-- Ne pas ajouter d'agents ou de bots comme collaborateurs, entrées `CONTRIBUTORS` ou `Co-authored-by`.
+- **Auteur Git** : chaque commit doit avoir **author = `kussYT <102167419+kussYT@users.noreply.github.com>`** (via `git -c user.name=… -c user.email=… commit` / `--author`). **Interdit** : auteur ou committer `Cursor Agent` / `cursoragent` / `cursor[bot]` ; **interdit** tout trailer `Co-authored-by:` mentionnant Cursor, Cursor Agent, cursoragent ou cursor[bot]. Ne pas ajouter d'agents ou de bots comme collaborateurs ni entrées `CONTRIBUTORS`.
 - Pas de Prisma sur ce repo : accès PostgreSQL via `pg` (`lib/`). Ne pas installer ni appliquer de stack `prisma-migrations`.
 
 ## Identité GitHub (optionnel, comme le pilote)
