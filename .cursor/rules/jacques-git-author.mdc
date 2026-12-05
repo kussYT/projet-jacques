@@ -1,0 +1,12 @@
+---
+description: Authorship Git — kussYT uniquement, pas de Cursor en auteur/co-auteur
+alwaysApply: true
+---
+
+# Git author (projet-jacques)
+
+- Commit **author** (et idéalement committer) : `kussYT <102167419+kussYT@users.noreply.github.com>`.
+- Utiliser `git -c user.name="kussYT" -c user.email="102167419+kussYT@users.noreply.github.com" commit …` (ou `--author` équivalent).
+- **Interdit** : `Cursor Agent`, `cursoragent@cursor.com`, `cursor[bot]`, et tout trailer `Co-authored-by:` contenant Cursor / Cursor Agent / cursoragent / cursor[bot].
+- **Merge** : préférer **squash** sous `kussYT` ; éviter les merge commits signés `cursor[bot]`.
+- Ne pas force-push `main` sans accord explicite de Marius.
