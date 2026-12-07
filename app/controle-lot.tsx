@@ -15,27 +15,40 @@ type PageAvecInterpretation = FichierLu["pages"][number] & { interpretation?: In
 
 const types = { identite: "Identité", bulletin: "Bulletin", fiscal: "Fiscal" };
 
-export default function ControleLot({ lot, courtier = false, revues = [] }: { lot: LotLu; courtier?: boolean; revues?: RevueNet[] }) {
-  const { mois, incertitudePeriode } = couverture(lot);
+export default function ControleLot({
+  lot, courtier = false, revues = [], nomCoemprunteur = null,
+}: {
+  lot: LotLu;
+  courtier?: boolean;
+  revues?: RevueNet[];
+  nomCoemprunteur?: string | null;
+}) {
+  const couvertureEmprunteur = couverture(lot, "emprunteur", lot.nom);
+  const couvertureCo = nomCoemprunteur || lot.nomCoemprunteur
+    ? couverture(lot, "coemprunteur", nomCoemprunteur || lot.nomCoemprunteur || "")
+    : null;
+  const { mois, incertitudePeriode } = couvertureEmprunteur;
   const manquants = mois.filter((ligne) => ligne.etat === "Manquant");
   const lus = mois.filter((ligne) => ligne.etat === "Lu").length;
   const identite = lot.fichiers.filter((fichier) => fichier.type === "identite");
-  const identiteConcordante = identite.some((f) => f.pages.some((page) => titulaire(page, lot.nom) === "Concorde"))
-    && !identite.some((f) => f.pages.some((page) => titulaire(page, lot.nom) === "Nom différent"));
+  const nomPourFichier = (fichier: FichierLu) =>
+    (fichier.personneRole === "coemprunteur" ? (nomCoemprunteur || lot.nomCoemprunteur || lot.nom) : lot.nom);
+  const identiteConcordante = identite.some((f) => f.pages.some((page) => titulaire(page, nomPourFichier(f)) === "Concorde"))
+    && !identite.some((f) => f.pages.some((page) => titulaire(page, nomPourFichier(f)) === "Nom différent"));
   const anomalies = lot.fichiers.flatMap((fichier) => fichier.pages
-    .filter((page) => titulaire(page, lot.nom) !== "Concorde" || (fichier.type === "bulletin" && !page.mois))
+    .filter((page) => titulaire(page, nomPourFichier(fichier)) !== "Concorde" || (fichier.type === "bulletin" && !page.mois))
     .map((page) => ({ fichier, page })));
 
   const employeurs = courtier ? lot.fichiers.filter((fichier) => fichier.type === "bulletin")
     .flatMap((fichier) => fichier.pages.flatMap((page: PageAvecInterpretation) => {
-      if (titulaire(page, lot.nom) !== "Concorde" || page.interpretation?.etat !== "lu") return [];
+      if (titulaire(page, nomPourFichier(fichier)) !== "Concorde" || page.interpretation?.etat !== "lu") return [];
       return page.interpretation.extraits.filter(({ champ }) => champ === "employeur")
         .map(({ valeur }) => ({ fichier, page, valeur }));
     })) : [];
   const employeursDifferents = new Set(employeurs.map(({ valeur }) => valeur.toLocaleLowerCase("fr"))).size > 1;
 
   return <div className="lot-resultat">
-    <div className="resume-entete"><h3>Bulletins de {lot.annee}</h3><span className="statut">{lus} mois lus sur 12</span></div>
+    <div className="resume-entete"><h3>Bulletins de {lot.annee} · emprunteur</h3><span className="statut">{lus} mois lus sur 12</span></div>
     {!identite.length && <p className="lot-alerte">Ajoute une pièce d’identité pour contrôler le titulaire du dossier.</p>}
     {identite.length > 0 && <p className="muted">
       Identité {identiteConcordante ? "concordante avec le nom déclaré" : "à vérifier par le courtier"}.
@@ -49,6 +62,14 @@ export default function ControleLot({ lot, courtier = false, revues = [] }: { lo
     <ul className="lot-mois">
       {mois.map(({ cle, etat }) => <li key={cle}><span>{libelleMois(cle)}</span><strong data-etat={etat}>{etat}</strong></li>)}
     </ul>
+    {couvertureCo && <>
+      <div className="resume-entete"><h3>Bulletins · co-emprunteur</h3>
+        <span className="statut">{couvertureCo.mois.filter((l) => l.etat === "Lu").length} mois lus sur 12</span>
+      </div>
+      <ul className="lot-mois">
+        {couvertureCo.mois.map(({ cle, etat }) => <li key={`co-${cle}`}><span>{libelleMois(cle)}</span><strong data-etat={etat}>{etat}</strong></li>)}
+      </ul>
+    </>}
     {courtier && <>
       <h3>Rapport de vérification des pièces</h3>
       <p className="muted">Contrôles du lot ci-dessus. L’interprétation IA par pièce fournit des extraits à vérifier avant validation.</p>
@@ -63,15 +84,20 @@ export default function ControleLot({ lot, courtier = false, revues = [] }: { lo
         {lot.fichiers.flatMap((fichier) => fichier.pages.map((page) => (
           <li key={fichier.id + page.page}>
             <Link href={`/document-analyse/${fichier.id}#page=${page.page}`} target="_blank">
-              <span><strong>{types[fichier.type]} · {fichier.nom} · page {page.page}</strong>
-                <small>{page.methode} · {page.titulaire ?? "Nom non lu"} · {titulaire(page, lot.nom)}
+              <span><strong>{types[fichier.type]} · {fichier.nom} · page {page.page}
+                {fichier.personneRole === "coemprunteur" ? " · co-emprunteur" : fichier.personneRole === "commun" ? " · commun" : " · emprunteur"}
+              </strong>
+                <small>{page.methode} · {page.titulaire ?? "Nom non lu"} · {titulaire(page, nomPourFichier(fichier))}
                   {page.mois && " · " + libelleMois(page.mois)}</small>
                 {fichier.type === "fiscal" && <small>
-                  Année {page.anneeFiscale ?? "à vérifier"} · Revenu fiscal de référence {page.revenuFiscalReference == null
-                    ? "à vérifier" : euroCentimes(page.revenuFiscalReference)}
+                  Année {page.anneeFiscale ?? "à vérifier"}
+                  {" · "}Revenus globaux {page.revenusGlobaux == null ? "—" : euroCentimes(page.revenusGlobaux)}
+                  {" · "}RFR {page.revenuFiscalReference == null ? "à vérifier" : euroCentimes(page.revenuFiscalReference)}
                 </small>}
                 {fichier.type === "bulletin" && <small>
-                  Net versé {page.netVerse === null ? "à vérifier" : euroCentimes(page.netVerse)}
+                  Net imposable {page.netImposable == null ? "—" : euroCentimes(page.netImposable)}
+                  {" · "}Cumul {page.cumulAnnuel == null ? "—" : euroCentimes(page.cumulAnnuel)}
+                  {" · "}Versé {page.netVerse === null ? "à vérifier" : euroCentimes(page.netVerse)}
                   {" · "}Avant impôt {page.netAvantImpot === null ? "à vérifier" : euroCentimes(page.netAvantImpot)}
                 </small>}
               </span>

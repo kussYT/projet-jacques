@@ -5,7 +5,13 @@ export type PageLue = {
   mois: string | null;
   netVerse: number | null;
   netAvantImpot: number | null;
+  /** Net imposable mensuel (prioritaire JACQ-27 / hypothèse R5). */
+  netImposable?: number | null;
+  /** Cumul annuel figurant sur le bulletin. */
+  cumulAnnuel?: number | null;
   revenuFiscalReference?: number | null;
+  /** « Revenus globaux » modèle Jacques (JACQ-28) — hypothèse R9. */
+  revenusGlobaux?: number | null;
   anneeFiscale?: number | null;
   motifRevueRevenu?: boolean;
 };
@@ -31,17 +37,26 @@ export type FichierLu = {
   type: "identite" | "bulletin" | "fiscal";
   nom: string;
   pages: PageLue[];
+  /** Rattachement emprunteur / co-emprunteur / commun (JACQ-21 / preuve). */
+  personneRole?: "emprunteur" | "coemprunteur" | "commun";
 };
 
-export type LotLu = { nom: string; annee: number; fichiers: FichierLu[] };
+export type LotLu = {
+  nom: string;
+  annee: number;
+  fichiers: FichierLu[];
+  nomCoemprunteur?: string | null;
+};
 
-export function couverture(lot: LotLu) {
+export function couverture(lot: LotLu, role: FichierLu["personneRole"] = "emprunteur", nomAttendu = lot.nom) {
   const mois = Array.from({ length: 12 }, (_, index) => {
     const cle = `${lot.annee}-${String(index + 1).padStart(2, "0")}`;
-    const pages = lot.fichiers.filter((fichier) => fichier.type === "bulletin").flatMap((fichier) =>
-      fichier.pages.filter((page) => page.mois === cle).map((page) => ({ fichier, page })),
-    );
-    const concordantes = pages.filter(({ page }) => titulaire(page, lot.nom) === "Concorde");
+    const pages = lot.fichiers
+      .filter((fichier) => fichier.type === "bulletin" && (fichier.personneRole ?? "emprunteur") === role)
+      .flatMap((fichier) =>
+        fichier.pages.filter((page) => page.mois === cle).map((page) => ({ fichier, page })),
+      );
+    const concordantes = pages.filter(({ page }) => titulaire(page, nomAttendu) === "Concorde");
     const etat = pages.length === 0 ? "Manquant"
       : concordantes.length === 0 ? "Titulaire à vérifier"
       : concordantes.length > 1 ? "Doublon"
@@ -49,9 +64,19 @@ export function couverture(lot: LotLu) {
     return { cle, pages, etat };
   });
   const incertitudePeriode = lot.fichiers.some((f) =>
-    f.type === "bulletin" && f.pages.some((page) => !page.mois),
+    f.type === "bulletin" && (f.personneRole ?? "emprunteur") === role && f.pages.some((page) => !page.mois),
   );
   return { mois, incertitudePeriode };
+}
+
+/** Localise la page bulletin d’un mois pour une personne (preuve au clic). */
+export function preuveBulletin(lot: LotLu, role: NonNullable<FichierLu["personneRole"]>, mois: string, nomAttendu: string) {
+  const candidats = lot.fichiers
+    .filter((fichier) => fichier.type === "bulletin" && (fichier.personneRole ?? "emprunteur") === role)
+    .flatMap((fichier) => fichier.pages
+      .filter((page) => page.mois === mois && titulaire(page, nomAttendu) === "Concorde")
+      .map((page) => ({ fichier, page })));
+  return candidats.length === 1 ? candidats[0] : null;
 }
 
 function montant(texte: string, libelle: string) {
@@ -73,12 +98,19 @@ export function lireChamps(texte: string, page: number, methode: PageLue["method
     .map((trouve) => `${trouve[2]}-${trouve[1]}`);
   const unique = [...new Set(periodes)];
   const annees = [...new Set([...source.matchAll(/^ANNEE (?:DES )?REVENUS[ :]*(20\d{2})$/gm)].map((m) => Number(m[1])))];
+  const netImposable = montant(source, "NET IMPOSABLE(?: MENSUEL)?");
+  const cumulAnnuel = montant(source, "CUMUL(?: ANNUEL)?(?: NET(?: IMPOSABLE)?)?");
+  const revenusGlobaux = montant(source, "REVENUS GLOBAUX");
   return {
     page, methode, titulaire: nom, mois: unique.length === 1 ? unique[0] : null,
     netVerse: montant(source, "NET (?:A PAYER(?: AU SALARIE)?|VERSE|PAYE)"),
     revenuFiscalReference: montant(source, "REVENU FISCAL DE REFERENCE"),
+    revenusGlobaux,
     anneeFiscale: annees.length === 1 ? annees[0] : null,
     motifRevueRevenu: /\b(?:PRIMES?|COMMISSIONS?|13(?:E|EME) MOIS|ABSENCES?|ENTREE|SORTIE|REGULARISATION|HEURES SUPPLEMENTAIRES)\b/.test(source),
-    netAvantImpot: montant(source, "NET A PAYER AVANT (?:IMPOT(?: SUR LE REVENU)?|PAS)"),
+    netAvantImpot: montant(source, "NET A PAYER AVANT (?:IMPOT(?: SUR LE REVENU)?|PAS)")
+      ?? montant(source, "NET AVANT IMPOT"),
+    netImposable,
+    cumulAnnuel,
   };
 }

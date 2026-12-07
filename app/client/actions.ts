@@ -5,6 +5,7 @@ import { exigerAccesDemo } from "@/lib/acces-demo";
 import { randomUUID } from "node:crypto";
 import { database } from "@/lib/db";
 import { biens, categoriesPieces, dateParis, justificatifs, pieceCDI, situations, tailleDossier } from "@/lib/dossier";
+import { cabinetsDemo, situationsFamiliales } from "@/lib/personnes";
 
 import { facesIdentite } from "@/lib/identite";
 import { lirePiece } from "@/lib/pieces";
@@ -13,21 +14,28 @@ export async function deposer(form: FormData) {
   await exigerAccesDemo();
   if (form.get("confirmation") !== "on") return { erreur: "Confirme que le dossier est fictif." };
   const nom = String(form.get("nom") ?? "").trim();
+  const nomEmprunteur = String(form.get("nomEmprunteur") ?? "").trim();
   const typeBien = String(form.get("typeBien") ?? "");
   const situation = String(form.get("situation") ?? "");
+  const situationFamiliale = String(form.get("situationFamiliale") ?? "");
+  const cabinetDestinataire = String(form.get("cabinetDestinataire") ?? "");
   const avecCoemprunteur = form.get("coemprunteur") === "on";
+  const nomCoemprunteur = avecCoemprunteur ? String(form.get("nomCoemprunteur") ?? "").trim() : null;
   const situationCoemprunteur = avecCoemprunteur ? String(form.get("situationCoemprunteur") ?? "") : null;
   const revenuCoemprunteur = avecCoemprunteur ? Number(form.get("revenuCoemprunteur")) : 0;
   const valeurs = ["prix", "apport", "duree", "taux", "revenu", "charges"].map((champ) =>
     String(form.get(champ) ?? "").trim(),
   );
   const [prix, apport, duree, taux, revenu, charges] = valeurs.map(Number);
-  if (!nom || nom.length > 100 || valeurs.some((valeur) => !valeur)
+  if (!nom || nom.length > 100 || !nomEmprunteur || nomEmprunteur.length > 100 || valeurs.some((valeur) => !valeur)
     || [prix, apport, duree, revenu, charges, revenuCoemprunteur].some((valeur) => !Number.isInteger(valeur) || valeur < 0 || valeur > 100000000)
     || prix < 1 || apport > prix || duree < 1 || duree > 30 || revenu + revenuCoemprunteur < 1
     || !Number.isFinite(taux) || taux < 0 || taux > 30
     || !Object.hasOwn(biens, typeBien) || !Object.hasOwn(situations, situation)
+    || !Object.hasOwn(situationsFamiliales, situationFamiliale)
+    || !Object.hasOwn(cabinetsDemo, cabinetDestinataire)
     || (avecCoemprunteur && (!situationCoemprunteur || !Object.hasOwn(situations, situationCoemprunteur)
+      || !nomCoemprunteur || nomCoemprunteur.length > 100
       || !String(form.get("revenuCoemprunteur") ?? "").trim()))) {
     return { erreur: "Vérifie les informations du projet et les revenus déclarés." };
   }
@@ -65,15 +73,18 @@ export async function deposer(form: FormData) {
     await client.query("BEGIN");
     await client.query(
       `INSERT INTO dossiers (id, nom, prix, apport, duree, taux, revenu, charges, bulletin_demo,
-                              type_bien, situation, situation_coemprunteur, revenu_coemprunteur, debut_cdi, debut_cdi_co, pieces_requises)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)`,
+                              type_bien, situation, situation_coemprunteur, revenu_coemprunteur, debut_cdi, debut_cdi_co, pieces_requises,
+                              situation_familiale, cabinet_destinataire, nom_emprunteur, nom_coemprunteur)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)`,
       [id, nom, prix, apport, duree, taux, revenu, charges, form.get("bulletin") === "on",
-        typeBien, situation, situationCoemprunteur, revenuCoemprunteur, debut, debutCo, requises],
+        typeBien, situation, situationCoemprunteur, revenuCoemprunteur, debut, debutCo, requises,
+        situationFamiliale, cabinetDestinataire, nomEmprunteur, nomCoemprunteur],
     );
     for (const piece of pieces) {
       await client.query(
-        "INSERT INTO justificatifs (dossier_id, categorie, nom, media_type, contenu, motif_identite, revision_identite) VALUES ($1,$2,$3,$4,$5,$6,$7)",
-        [id, piece.categorie, piece.nom, piece.type, piece.contenu, piece.motif, piece.revision],
+        `INSERT INTO justificatifs (dossier_id, categorie, nom, media_type, contenu, motif_identite, revision_identite, motif_lisibilite, contenu_hash, personne_role)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'emprunteur')`,
+        [id, piece.categorie, piece.nom, piece.type, piece.contenu, piece.motif, piece.revision, piece.motifLisibilite ?? null, piece.hash],
       );
     }
     await client.query("COMMIT");

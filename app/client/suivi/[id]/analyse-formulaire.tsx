@@ -3,12 +3,21 @@
 import { useState } from "react";
 import { analyserLot } from "./analyse-action";
 import { tailleDossier } from "@/lib/dossier";
+import { rolesPersonne } from "@/lib/personnes";
 
 const formats = "application/pdf,image/jpeg,image/png";
 
-export default function FormulaireAnalyse({ id, nom, annee }: { id: string; nom?: string; annee?: number }) {
+export default function FormulaireAnalyse({
+  id, nom, annee, nomCoemprunteur,
+}: {
+  id: string;
+  nom?: string;
+  annee?: number;
+  nomCoemprunteur?: string | null;
+}) {
   const [message, setMessage] = useState("");
   const [envoi, setEnvoi] = useState(false);
+  const [role, setRole] = useState<"emprunteur" | "coemprunteur">("emprunteur");
 
   return <form className="lot-form" onSubmit={async (event) => {
     event.preventDefault();
@@ -27,7 +36,7 @@ export default function FormulaireAnalyse({ id, nom, annee }: { id: string; nom?
       if (resultat.erreur) setMessage(resultat.erreur);
       else {
         for (const champ of element.querySelectorAll<HTMLInputElement>('input[type="file"]')) champ.value = "";
-        setMessage("Analyse terminée. Les résultats sont disponibles ci-dessous.");
+        setMessage("Analyse terminée. Les résultats sont disponibles ci-dessous. Aucune relance OCR automatique.");
       }
     } catch {
       setMessage("L’analyse n’a pas abouti. Réessaie avec un lot plus petit.");
@@ -36,14 +45,28 @@ export default function FormulaireAnalyse({ id, nom, annee }: { id: string; nom?
     }
   }}>
     <div className="champs">
-      <label>Nom et prénoms de l’emprunteur<input name="titulaire" maxLength={100} defaultValue={nom} readOnly={!!nom} required /></label>
+      <label>Personne concernée
+        <select name="personneRole" value={role} onChange={(event) => setRole(event.target.value as "emprunteur" | "coemprunteur")}>
+          <option value="emprunteur">{rolesPersonne.emprunteur}</option>
+          {nomCoemprunteur !== undefined && <option value="coemprunteur">{rolesPersonne.coemprunteur}</option>}
+        </select>
+      </label>
+      <label>Nom et prénoms
+        <input
+          name="titulaire"
+          maxLength={100}
+          defaultValue={role === "coemprunteur" ? (nomCoemprunteur ?? "") : nom}
+          key={role}
+          required
+        />
+      </label>
       <label>Année des 12 bulletins<input name="annee" type="number" min={2000} max={2100}
         defaultValue={annee ?? new Date().getFullYear() - 1} readOnly={!!annee} required /></label>
       <label>Pièce d’identité<input name="carte" type="file" accept={formats} multiple /></label>
       <label>Bulletins de salaire<input name="bulletins" type="file" accept={formats} multiple /></label>
       <label>Justificatif fiscal<input name="fiscal" type="file" accept={formats} multiple /></label>
     </div>
-    <p className="muted">Données fictives. PDF, JPEG ou PNG. Jusqu’à 18 pages et 25 Mo par envoi.</p>
+    <p className="muted">Données fictives. PDF, JPEG ou PNG. Jusqu’à 18 pages et 25 Mo par envoi. Un même fichier n’est pas déposé deux fois.</p>
     <button disabled={envoi}>{envoi ? "Analyse en cours…" : "Déposer et analyser les documents"}</button>
     <p aria-live="polite">{message}</p>
   </form>;

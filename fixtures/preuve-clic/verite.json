@@ -1,0 +1,76 @@
+{
+  "scenario": "JACQ-30 preuve au clic — salaire janvier co-emprunteur",
+  "emprunteur": "Camille Martin",
+  "coemprunteur": "Jordan Leroy",
+  "janvier_co": {
+    "fichier": "jordan-2026-01.pdf",
+    "page": 1,
+    "net_imposable_centimes": 220000,
+    "libelle": "janvier 2026 · Jordan Leroy"
+  },
+  "fichiers": [
+    {
+      "fichier": "camille-2025-11.pdf",
+      "role": "emprunteur",
+      "titulaire": "Camille Martin",
+      "mois": "2025-11",
+      "bytes": 1031,
+      "page_attendue": null,
+      "net_imposable_centimes": null
+    },
+    {
+      "fichier": "camille-2025-12.pdf",
+      "role": "emprunteur",
+      "titulaire": "Camille Martin",
+      "mois": "2025-12",
+      "bytes": 1031,
+      "page_attendue": null,
+      "net_imposable_centimes": null
+    },
+    {
+      "fichier": "camille-2026-01.pdf",
+      "role": "emprunteur",
+      "titulaire": "Camille Martin",
+      "mois": "2026-01",
+      "bytes": 1030,
+      "page_attendue": null,
+      "net_imposable_centimes": null
+    },
+    {
+      "fichier": "jordan-2025-11.pdf",
+      "role": "coemprunteur",
+      "titulaire": "Jordan Leroy",
+      "mois": "2025-11",
+      "bytes": 1029,
+      "page_attendue": null,
+      "net_imposable_centimes": null
+    },
+    {
+      "fichier": "jordan-2025-12.pdf",
+      "role": "coemprunteur",
+      "titulaire": "Jordan Leroy",
+      "mois": "2025-12",
+      "bytes": 1029,
+      "page_attendue": null,
+      "net_imposable_centimes": null
+    },
+    {
+      "fichier": "jordan-2026-01.pdf",
+      "role": "coemprunteur",
+      "titulaire": "Jordan Leroy",
+      "mois": "2026-01",
+      "bytes": 1028,
+      "page_attendue": 1,
+      "net_imposable_centimes": 220000
+    },
+    {
+      "fichier": "avis-commun-2024.pdf",
+      "role": "commun",
+      "titulaire": "Camille Martin et Jordan Leroy",
+      "mois": null,
+      "bytes": 888,
+      "page_attendue": null,
+      "net_imposable_centimes": null
+    }
+  ]
+}

@@ -506,8 +506,83 @@ dd {
   .client-grid .estimation { grid-area: estimation; position: sticky; top: 5.25rem; }
   .justificatifs { grid-area: pieces; }
   .courtier { grid-template-columns: minmax(13rem, 1fr) minmax(0, 3fr); gap: 1.25rem; }
+  .courtier.courtier-preuve-ouverte {
+    grid-template-columns: minmax(11rem, 0.85fr) minmax(0, 1.4fr) minmax(16rem, 1.1fr);
+  }
   .inbox { position: sticky; top: 5.25rem; }
   .dossiers { display: grid; max-height: 65vh; overflow-y: auto; }
+}
+
+.preuve-panneau {
+  position: sticky;
+  top: 5rem;
+  align-self: start;
+  max-height: calc(100vh - 5.5rem);
+  overflow: auto;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: #f7faf8;
+}
+.preuve-vide { min-height: 12rem; }
+.preuve-entete { display: flex; justify-content: space-between; gap: .75rem; align-items: start; }
+.preuve-entete h2 { margin: 0; font-size: 1.05rem; }
+.preuve-outils { display: flex; flex-wrap: wrap; gap: .55rem; align-items: center; margin: .75rem 0; }
+.preuve-cadre {
+  position: relative;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: #fff;
+  min-height: 18rem;
+}
+.preuve-media {
+  display: block;
+  width: calc(100% * var(--preuve-zoom, 1));
+  min-height: 18rem;
+  height: 55vh;
+  border: 0;
+}
+.preuve-surbrillance {
+  position: sticky;
+  bottom: 0;
+  margin: 0;
+  padding: .65rem .8rem;
+  background: color-mix(in srgb, #f5d76e 55%, white);
+  color: #5a4208;
+  border-top: 1px solid #e0c35a;
+  font-size: .9rem;
+}
+.preuve-correction { margin-top: 1rem; }
+.preuve-humaine {
+  padding: .65rem .8rem;
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.salaires-clic a { display: block; }
+.salaires-clic li[data-active="true"], .preuve-lien-nom[data-active="true"] {
+  outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  border-radius: .35rem;
+}
+.checklist-mois, .checklist-pieces { list-style: none; padding: 0; margin: .5rem 0 0; }
+.checklist-mois li, .checklist-pieces li {
+  padding: .35rem 0;
+  border-top: 1px solid var(--line);
+  font-size: .92rem;
+}
+.rapprochement { margin-top: 1rem; }
+.rapprochement-ligne { margin-top: .75rem; padding-top: .75rem; border-top: 1px solid var(--line); }
+.rapprochement-ligne ul { margin: .35rem 0; padding-left: 1.1rem; }
+
+@media (max-width: 54.99rem) {
+  .preuve-panneau {
+    position: relative;
+    top: 0;
+    max-height: none;
+    order: 3;
+  }
+  .courtier.courtier-preuve-ouverte { display: flex; flex-direction: column; }
 }
 
 @media (min-width: 77rem) {
