@@ -1,0 +1,95 @@
+{
+  "titulaire_lot": "Alex Moreau",
+  "annee": 2025,
+  "source": "JACQ-15 cas mixtes — dossier local Démo documentaire (fictif)",
+  "couverture_attendue_apres_complement": {
+    "resume": "10 mois lus sur 12",
+    "etats": {
+      "2025-01": "Lu",
+      "2025-02": "Lu",
+      "2025-03": "Lu",
+      "2025-04": "Doublon",
+      "2025-05": "Lu",
+      "2025-06": "Lu",
+      "2025-07": "Lu",
+      "2025-08": "Lu",
+      "2025-09": "Lu",
+      "2025-10": "Lu",
+      "2025-11": "Lu",
+      "2025-12": "À vérifier"
+    },
+    "notes": "Décembre À vérifier = page exercice titulaire CAMILLE MARTIN (Nom différent) malgré complément décembre Moreau."
+  },
+  "fichiers": [
+    {
+      "fichier": "identite-analyse.png",
+      "type": "identite",
+      "methode": "OCR",
+      "titulaire": "MOREAU ALEX",
+      "attendu": "Concorde avec Alex Moreau"
+    },
+    {
+      "fichier": "exercice-2025.pdf",
+      "type": "bulletin",
+      "methode": "PDF",
+      "role": "Base mixte : mars manquant, doublon avril, déc. nom différent",
+      "pages": [
+        { "page": 1, "mois": "2025-01", "titulaire": "ALEX MOREAU", "netVerse_centimes": 230147, "netAvantImpot_centimes": 240167 },
+        { "page": 2, "mois": "2025-02", "titulaire": "ALEX MOREAU", "netVerse_centimes": 230247, "netAvantImpot_centimes": 240267 },
+        { "page": 3, "mois": "2025-04", "titulaire": "ALEX MOREAU", "netVerse_centimes": 230447, "netAvantImpot_centimes": 240467 },
+        { "page": 4, "mois": "2025-04", "titulaire": "ALEX MOREAU", "netVerse_centimes": 230447, "netAvantImpot_centimes": 240467 },
+        { "page": 5, "mois": "2025-05", "titulaire": "ALEX MOREAU", "netVerse_centimes": 230547, "netAvantImpot_centimes": 240567 },
+        { "page": 6, "mois": "2025-06", "titulaire": "ALEX MOREAU", "netVerse_centimes": 230647, "netAvantImpot_centimes": 240667 },
+        { "page": 7, "mois": "2025-07", "titulaire": "ALEX MOREAU", "netVerse_centimes": 230747, "netAvantImpot_centimes": 240767 },
+        { "page": 8, "mois": "2025-08", "titulaire": "ALEX MOREAU", "netVerse_centimes": 230847, "netAvantImpot_centimes": 240867 },
+        { "page": 9, "mois": "2025-09", "titulaire": "ALEX MOREAU", "netVerse_centimes": 230947, "netAvantImpot_centimes": 240967 },
+        { "page": 10, "mois": "2025-12", "titulaire": "CAMILLE MARTIN", "netVerse_centimes": 231247, "netAvantImpot_centimes": 241267, "attendu_titulaire": "Nom différent" }
+      ]
+    },
+    {
+      "fichier": "completer.pdf",
+      "type": "bulletin",
+      "methode": "PDF",
+      "role": "Complément : rétablit mars + décembre Moreau",
+      "pages": [
+        { "page": 1, "mois": "2025-03", "titulaire": "ALEX MOREAU", "netVerse_centimes": 230347, "netAvantImpot_centimes": 240367 },
+        { "page": 2, "mois": "2025-12", "titulaire": "ALEX MOREAU", "netVerse_centimes": 231247, "netAvantImpot_centimes": 241267 }
+      ]
+    },
+    {
+      "fichier": "octobre.jpg",
+      "type": "bulletin",
+      "methode": "OCR",
+      "role": "Photo JPEG",
+      "pages": [
+        { "page": 1, "mois": "2025-10", "titulaire": "ALEX MOREAU", "netVerse_centimes": 231047, "netAvantImpot_centimes": 241067 }
+      ]
+    },
+    {
+      "fichier": "novembre-scan.pdf",
+      "type": "bulletin",
+      "methode": "OCR",
+      "role": "PDF scanné",
+      "pages": [
+        { "page": 1, "mois": "2025-11", "titulaire": "ALEX MOREAU", "netVerse_centimes": 231147, "netAvantImpot_centimes": 241167 }
+      ]
+    },
+    {
+      "fichier": "flou.jpg",
+      "type": "bulletin",
+      "methode": "OCR",
+      "role": "Photo illisible",
+      "pages": [
+        { "page": 1, "mois": null, "titulaire": null, "netVerse_centimes": null, "netAvantImpot_centimes": null, "attendu": "À vérifier / illisible" }
+      ]
+    },
+    {
+      "fichier": "avis-fictif-nouveau.pdf",
+      "type": "fiscal",
+      "methode": "PDF",
+      "pages": [
+        { "page": 1, "titulaire": "ALEX MOREAU", "anneeFiscale": 2025, "revenuFiscalReference_centimes": 2886000 }
+      ]
+    }
+  ]
+}
