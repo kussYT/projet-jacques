@@ -1,0 +1,23 @@
+{
+  "titulaire_lot": "Alex Moreau",
+  "annee": 2025,
+  "source": "JACQ-15 rejeu DESKTOP-RRK931H — PDF NET A PAYER uniquement (pas de netAvantImpot sur ce spécimen)",
+  "fichier_bulletins": "douze-mois.pdf",
+  "fichier_identite": "identite-analyse.png",
+  "identite_ocr_attendue": "MOREAU ALEX",
+  "couverture_attendue": "12 mois lus sur 12",
+  "pages": [
+    { "page": 1, "mois": "2025-01", "titulaire": "ALEX MOREAU", "methode": "PDF", "netVerse_centimes": 230147, "netAvantImpot_centimes": null },
+    { "page": 2, "mois": "2025-02", "titulaire": "ALEX MOREAU", "methode": "PDF", "netVerse_centimes": 230247, "netAvantImpot_centimes": null },
+    { "page": 3, "mois": "2025-03", "titulaire": "ALEX MOREAU", "methode": "PDF", "netVerse_centimes": 230347, "netAvantImpot_centimes": null },
+    { "page": 4, "mois": "2025-04", "titulaire": "ALEX MOREAU", "methode": "PDF", "netVerse_centimes": 230447, "netAvantImpot_centimes": null },
+    { "page": 5, "mois": "2025-05", "titulaire": "ALEX MOREAU", "methode": "PDF", "netVerse_centimes": 230547, "netAvantImpot_centimes": null },
+    { "page": 6, "mois": "2025-06", "titulaire": "ALEX MOREAU", "methode": "PDF", "netVerse_centimes": 230647, "netAvantImpot_centimes": null },
+    { "page": 7, "mois": "2025-07", "titulaire": "ALEX MOREAU", "methode": "PDF", "netVerse_centimes": 230747, "netAvantImpot_centimes": null },
+    { "page": 8, "mois": "2025-08", "titulaire": "ALEX MOREAU", "methode": "PDF", "netVerse_centimes": 230847, "netAvantImpot_centimes": null },
+    { "page": 9, "mois": "2025-09", "titulaire": "ALEX MOREAU", "methode": "PDF", "netVerse_centimes": 230947, "netAvantImpot_centimes": null },
+    { "page": 10, "mois": "2025-10", "titulaire": "ALEX MOREAU", "methode": "PDF", "netVerse_centimes": 231047, "netAvantImpot_centimes": null },
+    { "page": 11, "mois": "2025-11", "titulaire": "ALEX MOREAU", "methode": "PDF", "netVerse_centimes": 231147, "netAvantImpot_centimes": null },
+    { "page": 12, "mois": "2025-12", "titulaire": "ALEX MOREAU", "methode": "PDF", "netVerse_centimes": 231247, "netAvantImpot_centimes": null }
+  ]
+}

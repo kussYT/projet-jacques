@@ -15,6 +15,15 @@ npm run dev
 Ouvrir http://127.0.0.1:3000 depuis Windows. La route /api/health doit renvoyer {"database":"ok"}.
 Les identifiants fournis servent uniquement au développement local avec des données fictives.
 
+## Spécimens fictifs (Phase 1)
+
+- `fixtures/serie-reference-2025/` — 12 nets versés Alex Moreau 2025 + `verite.json`
+- `fixtures/demo-documentaire/` — cas mixtes (doublon, scan, photo, illisible…)
+- `fixtures/bulletins-lot2a/` — 3 bulletins Interpréter (Alex Martin)
+- `fixtures/recette-abc/` — checklist dossiers A/B/C (roadmap)
+
+Validation déterministe série 12/12 : `node scripts/valider-serie-reference.mjs`.
+
 ## Interprétation documentaire IA locale
 
 Pour la démo sur pièces fictives, démarrer Ollama sur la même machine que
