@@ -1,0 +1,80 @@
+{
+  "schema": "jacques-registre-v1",
+  "statut": "draft_non_valide",
+  "misAJourLe": "2026-12-08",
+  "avertissement": "Hypothèses — non validé DPO / 3JS. Données fictives de démo uniquement.",
+  "traitements": [
+    {
+      "id": "T1",
+      "finalite": "Pré-étude crédit — dépôt et revue de pièces fictives",
+      "categoriesDonnees": ["identite", "revenus", "pieces", "projet"],
+      "destinataires": ["courtier_cabinet", "editeur_sur_instruction"],
+      "baseHypothese": "mesures_precontractuelles_ou_interet_legitime",
+      "conservationHypothese": "fin_etude_puis_purge",
+      "responsableAClarifier": "cabinet_ou_editeur"
+    },
+    {
+      "id": "T2",
+      "finalite": "Journal et correction humaine du dossier",
+      "categoriesDonnees": ["extractions", "notes_factuelles", "evenements"],
+      "destinataires": ["courtier", "responsable_cabinet"],
+      "baseHypothese": "aligne_T1",
+      "conservationHypothese": "aligne_T1",
+      "responsableAClarifier": "cabinet"
+    },
+    {
+      "id": "T3",
+      "finalite": "Simulation indicative (taux = hypothèse)",
+      "categoriesDonnees": ["hypotheses_taux", "mensualite"],
+      "destinataires": ["client", "courtier"],
+      "baseHypothese": "consentement_ou_mesures_precontractuelles",
+      "conservationHypothese": "fin_simulation_ou_dossier",
+      "responsableAClarifier": "cabinet"
+    },
+    {
+      "id": "T4",
+      "finalite": "Attribution / réattribution de dossier",
+      "categoriesDonnees": ["code_postal", "cabinet", "historique"],
+      "destinataires": ["responsable", "editeur"],
+      "baseHypothese": "interet_legitime_organisation",
+      "conservationHypothese": "historique_limite",
+      "responsableAClarifier": "ouvert_plateforme_vs_cabinet"
+    },
+    {
+      "id": "T5",
+      "finalite": "Relances de statut sans montant",
+      "categoriesDonnees": ["canal", "type_piece_manquante"],
+      "destinataires": ["client"],
+      "baseHypothese": "mesures_precontractuelles",
+      "conservationHypothese": "stop_a_reception",
+      "responsableAClarifier": "cabinet"
+    },
+    {
+      "id": "T6",
+      "finalite": "Agrégats cabinet sans pièces",
+      "categoriesDonnees": ["volumes"],
+      "destinataires": ["responsable_cabinet"],
+      "baseHypothese": "interet_legitime",
+      "conservationHypothese": "agregats_anonymises",
+      "responsableAClarifier": "cabinet"
+    },
+    {
+      "id": "T7",
+      "finalite": "Export de transfert manuel (mesure ressaisie)",
+      "categoriesDonnees": ["synthese_champs", "inventaire_pieces"],
+      "destinataires": ["courtier_reprise_manuelle"],
+      "baseHypothese": "instruction_cabinet",
+      "conservationHypothese": "export_ephemere_puis_purge",
+      "responsableAClarifier": "cabinet"
+    },
+    {
+      "id": "T8",
+      "finalite": "Interprétation documentaire locale (Ollama)",
+      "categoriesDonnees": ["texte_page", "propositions"],
+      "destinataires": ["aucun_tiers_local_uniquement"],
+      "baseHypothese": "instruction_technique",
+      "conservationHypothese": "pas_de_retention_modele",
+      "responsableAClarifier": "editeur_technique"
+    }
+  ]
+}

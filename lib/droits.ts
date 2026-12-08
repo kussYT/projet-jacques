@@ -1,6 +1,7 @@
 /**
- * Matrice de droits serveur — Lot 05 (JACQ-44).
+ * Matrice de droits serveur — Lot 05 (JACQ-44) + actions Lot 06–07 (Phase 6).
  * Pure : testable sans DB. Point d’arrêt : autre cabinet / pièce via agence = refus.
+ * Phase 6 : export transfert, purge, registre, partage — aucune API Cifacil.
  */
 
 export const rolesAcces = {
@@ -27,6 +28,14 @@ export const actionsAcces = [
   "gerer_cabinet",
   "relancer",
   "gerer_boite",
+  /** Phase 6 — export transfert mesuré (pas d’API Cifacil). */
+  "exporter_transfert",
+  /** Phase 6 — purge / capacité de suppression. */
+  "purger_dossier",
+  /** Phase 6 — export registre / prestataires (responsable). */
+  "exporter_registre",
+  /** Phase 6 — préparer / révoquer un partage bancaire contrôlé. */
+  "partage_bancaire",
 ] as const;
 
 export type ActionAcces = (typeof actionsAcces)[number];
@@ -55,15 +64,19 @@ const CABINET = new Set<ActionAcces>([
   "voir_origine_agence",
   "relancer",
   "gerer_boite",
+  "exporter_transfert",
+  "partage_bancaire",
 ]);
 
 const RESPONSABLE = new Set<ActionAcces>([
   ...CABINET,
   "exporter_agregats",
   "gerer_cabinet",
+  "purger_dossier",
+  "exporter_registre",
 ]);
 
-/** Agence : statuts / journal filtré — jamais de pièce. */
+/** Agence : statuts / journal filtré — jamais de pièce ni export transfert. */
 const AGENCE = new Set<ActionAcces>(["lire_dossier", "exporter_journal"]);
 
 export function memeCabinet(ctx: ContexteDroit): boolean {
@@ -90,9 +103,15 @@ export function autoriser(ctx: ContexteDroit, action: ActionAcces): boolean {
   }
 
   if (ctx.role === "responsable") {
-    if (!memeCabinet(ctx) && action !== "gerer_cabinet" && action !== "exporter_agregats") return false;
-    if ((action === "gerer_cabinet" || action === "exporter_agregats") && !ctx.cabinetId) return false;
-    if (action === "gerer_cabinet" || action === "exporter_agregats") return true;
+    if (!memeCabinet(ctx) && action !== "gerer_cabinet" && action !== "exporter_agregats" && action !== "exporter_registre") {
+      return false;
+    }
+    if ((action === "gerer_cabinet" || action === "exporter_agregats" || action === "exporter_registre") && !ctx.cabinetId) {
+      return false;
+    }
+    if (action === "gerer_cabinet" || action === "exporter_agregats" || action === "exporter_registre") {
+      return true;
+    }
     return RESPONSABLE.has(action);
   }
 
@@ -109,6 +128,9 @@ export function motifRefus(ctx: ContexteDroit, action: ActionAcces): string {
   if (ctx.revoque) return "Accès révoqué — invitation inactive.";
   if (ctx.role === "agence" && (action === "lire_piece" || action === "telecharger")) {
     return "Agence : accès aux pièces refusé (point d’arrêt).";
+  }
+  if (ctx.role === "agence" && (action === "exporter_transfert" || action === "purger_dossier" || action === "partage_bancaire")) {
+    return "Agence : action conformité / transfert refusée.";
   }
   if ((ctx.role === "courtier" || ctx.role === "responsable" || ctx.role === "collaborateur")
     && ctx.cabinetId && ctx.dossierCabinetId && ctx.cabinetId !== ctx.dossierCabinetId) {

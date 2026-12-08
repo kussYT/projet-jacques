@@ -44,3 +44,5 @@ jobs:
         run: node --test --experimental-strip-types lib/lecture-credits.test.mjs lib/revenu-simulation.test.mjs
       - name: Cabinets / agences Lot 05
         run: node --test --experimental-strip-types lib/droits.test.mjs
+      - name: Cifacil / conformité Lot 06–07
+        run: node --test --experimental-strip-types lib/export-transfert.test.mjs lib/purge-dossier.test.mjs lib/registre-traitements.test.mjs lib/partage-bancaire.test.mjs lib/droits-conformite.test.mjs
