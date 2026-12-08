@@ -36,7 +36,12 @@ export async function database() {
       ADD COLUMN IF NOT EXISTS debut_cdi_co date,
       ADD COLUMN IF NOT EXISTS pieces_requises text[] NOT NULL DEFAULT '{}',
       ADD COLUMN IF NOT EXISTS revenu_fiscal numeric(12,2),
-      ADD COLUMN IF NOT EXISTS revenu_fiscal_co numeric(12,2);
+      ADD COLUMN IF NOT EXISTS revenu_fiscal_co numeric(12,2),
+      ADD COLUMN IF NOT EXISTS situation_familiale text,
+      ADD COLUMN IF NOT EXISTS cabinet_destinataire text,
+      ADD COLUMN IF NOT EXISTS nom_emprunteur text,
+      ADD COLUMN IF NOT EXISTS nom_coemprunteur text,
+      ADD COLUMN IF NOT EXISTS brouillon jsonb;
 
     CREATE TABLE IF NOT EXISTS dossier_evenements (
       id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -74,6 +79,10 @@ export async function database() {
       pages jsonb NOT NULL
     );
 
+    ALTER TABLE fichiers_analyses
+      ADD COLUMN IF NOT EXISTS personne_role text NOT NULL DEFAULT 'emprunteur',
+      ADD COLUMN IF NOT EXISTS contenu_hash text;
+
     CREATE TABLE IF NOT EXISTS revues_net (
       id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
       fichier_id uuid NOT NULL REFERENCES fichiers_analyses(id) ON DELETE CASCADE,
@@ -94,7 +103,13 @@ export async function database() {
     ALTER TABLE justificatifs
       ADD COLUMN IF NOT EXISTS motif_identite text,
       ADD COLUMN IF NOT EXISTS verifiee_le timestamptz,
-      ADD COLUMN IF NOT EXISTS revision_identite uuid;
+      ADD COLUMN IF NOT EXISTS revision_identite uuid,
+      ADD COLUMN IF NOT EXISTS personne_role text NOT NULL DEFAULT 'emprunteur',
+      ADD COLUMN IF NOT EXISTS motif_lisibilite text,
+      ADD COLUMN IF NOT EXISTS contenu_hash text;
+
+    ALTER TABLE revues_net
+      ADD COLUMN IF NOT EXISTS auteur text NOT NULL DEFAULT 'courtier';
   `).catch((error) => {
     schemaReady = undefined;
     throw error;

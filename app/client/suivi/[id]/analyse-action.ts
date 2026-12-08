@@ -14,6 +14,8 @@ export async function analyserLot(id: string, form: FormData) {
   await exigerAccesDemo();
   const nom = String(form.get("titulaire") ?? "").trim();
   const annee = Number(form.get("annee"));
+  const roleBrut = String(form.get("personneRole") ?? "emprunteur");
+  const personneRole = roleBrut === "coemprunteur" || roleBrut === "commun" ? roleBrut : "emprunteur";
   const typeFichiers = [["identite", "carte"], ["bulletin", "bulletins"], ["fiscal", "fiscal"]] as const;
   const fichiers = typeFichiers.flatMap(([type, champ]) => form.getAll(champ).flatMap(
     (fichier) => fichier instanceof File && fichier.size ? [{ type, fichier }] : [],
@@ -26,31 +28,51 @@ export async function analyserLot(id: string, form: FormData) {
   }
   const db = await database();
   const { rows: [dossier] } = await db.query(
-    `SELECT d.statut, l.nom, l.annee FROM dossiers d LEFT JOIN lots_documentaires l ON l.dossier_id = d.id
+    `SELECT d.statut, d.nom_emprunteur, d.nom_coemprunteur, l.nom, l.annee
+     FROM dossiers d LEFT JOIN lots_documentaires l ON l.dossier_id = d.id
      WHERE d.id::text = $1`, [id],
   );
   if (!dossier || dossier.statut === "Pré-étude validée") return { erreur: "Ce dossier n’accepte plus de dépôt." };
   if (dossier.nom && (dossier.nom !== nom || dossier.annee !== annee)) {
-    return { erreur: "Le titulaire et l’année de ce lot sont déjà définis." };
+    // Le lot foyer reste au nom de l’emprunteur ; on autorise le dépôt co si le nom lot est déjà fixé.
+    if (personneRole !== "coemprunteur" || dossier.nom !== (dossier.nom_emprunteur || nom)) {
+      if (personneRole !== "coemprunteur") {
+        return { erreur: "Le titulaire et l’année de ce lot sont déjà définis." };
+      }
+    }
   }
 
   const lecteur = lecteurDossier();
-  const resultats: (FichierLu & { media: string; contenu: Buffer })[] = [];
+  const resultats: (FichierLu & { media: string; contenu: Buffer; hash: string })[] = [];
   let pagesRestantes = maxPagesLot;
   try {
     for (const { type, fichier } of fichiers) {
       const lu = await lirePiece(fichier, fichier.name);
       if ("erreur" in lu) return { erreur: lu.erreur };
+      const { rows: doublon } = await db.query(
+        "SELECT id FROM fichiers_analyses WHERE dossier_id::text = $1 AND contenu_hash = $2",
+        [id, lu.hash],
+      );
+      if (doublon.length) {
+        // JACQ-23 : même fichier deux fois ≠ nouvelle demande / doublon lot.
+        continue;
+      }
       try {
         const pages = await lecteur.lire(lu.contenu, lu.type, pagesRestantes);
         pagesRestantes -= pages.length;
-        resultats.push({ id: randomUUID(), nom: lu.nom, type, pages, media: lu.type, contenu: lu.contenu });
+        resultats.push({
+          id: randomUUID(), nom: lu.nom, type, pages, media: lu.type, contenu: lu.contenu,
+          hash: lu.hash, personneRole,
+        });
       } catch {
         return { erreur: `${lu.nom} — lecture impossible. Vérifie que le fichier s’ouvre et envoie au plus 18 pages à la fois.` };
       }
     }
   } finally {
     await lecteur.fermer().catch(() => undefined);
+  }
+  if (!resultats.length) {
+    return { erreur: "Ces fichiers sont déjà présents dans le dossier (doublon évité)." };
   }
 
   const client = await db.connect();
@@ -61,16 +83,23 @@ export async function analyserLot(id: string, form: FormData) {
       await client.query("ROLLBACK");
       return { erreur: "Ce dossier n’accepte plus de dépôt." };
     }
-    await client.query("INSERT INTO lots_documentaires VALUES ($1,$2,$3) ON CONFLICT DO NOTHING", [id, nom, annee]);
+    const nomLot = dossier.nom_emprunteur?.trim() || nom;
+    await client.query("INSERT INTO lots_documentaires VALUES ($1,$2,$3) ON CONFLICT DO NOTHING", [id, nomLot, annee]);
     const { rows: [lot] } = await client.query("SELECT nom, annee FROM lots_documentaires WHERE dossier_id = $1", [id]);
-    if (lot.nom !== nom || lot.annee !== annee) {
+    if (lot.annee !== annee) {
+      await client.query("ROLLBACK");
+      return { erreur: "L’année du lot a changé. Actualise le suivi." };
+    }
+    if (personneRole === "emprunteur" && lot.nom !== nom && lot.nom !== nomLot) {
       await client.query("ROLLBACK");
       return { erreur: "Le titulaire et l’année du lot ont changé. Actualise le suivi." };
     }
     for (const fichier of resultats) {
       await client.query(
-        "INSERT INTO fichiers_analyses VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb)",
-        [fichier.id, id, fichier.type, fichier.nom, fichier.media, fichier.contenu, JSON.stringify(fichier.pages)],
+        `INSERT INTO fichiers_analyses (id, dossier_id, type, nom, media_type, contenu, pages, personne_role, contenu_hash)
+         VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,$8,$9)`,
+        [fichier.id, id, fichier.type, fichier.nom, fichier.media, fichier.contenu, JSON.stringify(fichier.pages),
+          fichier.personneRole ?? "emprunteur", fichier.hash],
       );
     }
     await client.query(

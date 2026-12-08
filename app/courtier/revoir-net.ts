@@ -5,7 +5,8 @@ import { exigerAccesDemo } from "@/lib/acces-demo";
 import { revalidatePath } from "next/cache";
 import { database } from "@/lib/db";
 import { interpreterPageDocumentaire, signalInterpretation } from "@/lib/interpretation-documentaire";
-import { comparerNet, lireNet, montantCentimes } from "@/lib/net-verifie";
+import { comparerNet, lireNet } from "@/lib/net-verifie";
+import { resoudreDecisionRevue } from "@/lib/decision-revue";
 import { lecteurDossier, maxPagesLot } from "@/lib/ocr-dossier";
 
 export async function revoirNet(id: string, page: number, version: string, formulaire: FormData) {
@@ -25,12 +26,12 @@ export async function revoirNet(id: string, page: number, version: string, formu
       await client.query("ROLLBACK");
       return;
     }
-    const original = lireNet(source.interpretation);
-    const saisie = String(formulaire.get("montant") ?? "").trim();
-    const montant = decision === "confirmer" ? original?.montant ?? null
-      : decision === "corriger" ? montantCentimes(saisie.includes(",") || saisie.includes(".") ? saisie : saisie + ",00") : null;
-    const citation = decision === "confirmer" ? original?.citation ?? null
-      : decision === "corriger" ? String(formulaire.get("citation") ?? "").trim() : null;
+    const { montant, citation } = resoudreDecisionRevue({
+      decision,
+      interpretation: source.interpretation,
+      montantSaisi: String(formulaire.get("montant") ?? ""),
+      citationSaisie: String(formulaire.get("citation") ?? ""),
+    });
     if (decision !== "illisible" && (montant === null || !citation || citation.length > 300)) {
       throw new Error("Indiquez le montant en euros et la ligne source.");
     }

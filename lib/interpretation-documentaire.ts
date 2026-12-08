@@ -4,6 +4,9 @@ const champs = {
   periode: "Période",
   employeur: "Employeur",
   net_avant_impot: "Net avant impôt",
+  net_imposable: "Net imposable",
+  cumul_annuel: "Cumul annuel",
+  revenus_globaux: "Revenus globaux",
   prime: "Prime ou variable",
   absence: "Absence ou mois atypique",
 } as const;

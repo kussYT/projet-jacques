@@ -1,0 +1,47 @@
+# Déploiement test VPS (branche / SHA, sans merge `main`)
+
+Pour les tests Marius sur la démo existante : déployer la **branche de PR** (ou un SHA tagué), seed fictif, smoke — **sans** merger dans `main`.
+
+## Prérequis
+
+1. Machine avec SSH `ubuntu@51.210.244.3` (clé / agent WSL self-hosted). **Pas** depuis un cloud agent Cursor (hooks bloquent `.ssh` / clés).
+2. Accord Marius pour toucher l’instance démo Jacques uniquement.
+3. Aucun secret dans git ni dans le chat.
+
+## Avant (rollback)
+
+Sur le VPS :
+
+```bash
+sudo -u postgres pg_dump -Fc jacques_demo \
+  > "/var/backups/jacques-demo-$(date -u +%Y%m%d%H%M%S).dump"
+# Noter le chemin exact du dump pour restauration.
+```
+
+Restauration : `sudo -u postgres pg_restore --clean --if-exists -d jacques_demo <chemin.dump`  
+Puis `sudo systemctl restart jacques-demo`.
+
+## Déployer une branche de test
+
+```bash
+# depuis le clone local (machine SSH OK)
+JACQUES_REF=cursor/jacq-phase3-preuve-clic-33ba bash scripts/deploy-test-vps.sh
+```
+
+Le script appelle `scripts/deploy-vps.sh` avec `JACQUES_REF`, puis (sauf `JACQUES_SEED_PREUVE=0`) exécute `node scripts/seed-preuve-clic.mjs` sous l’user `jacques` (données **fictives** uniquement).
+
+Pour un SHA nu : pousser un tag léger (`git tag test/<sha-court> <sha> && git push origin test/<sha-court>`) puis `JACQUES_REF=test/<sha-court>`.
+
+## Smoke
+
+- `http://127.0.0.1:3028/api/health` → `{"database":"ok"}` (sans Authorization)
+- HTTPS public démo ouverte (URL inchangée)
+- `/courtier` → dossier preuve au clic → janvier co-emprunteur → panneau PDF
+- Corriger un montant → revenu retenu / foyer recalculés + alerte si écart fort
+- **Confirmer la proposition** sur un autre mois → décision conservée + moyenne H-base
+
+## Ne pas faire
+
+- Merger `main` uniquement pour tester (utiliser ce flux branche → VPS)
+- Déployer hors instance Jacques / coller secrets
+- Remettre l’URL à Jacques sans accord Marius

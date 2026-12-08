@@ -25,7 +25,7 @@ export default async function Suivi({ params }: { params: Promise<{ id: string }
   if (!/^[\da-f-]{36}$/i.test(id)) notFound();
   const db = await database();
   const [dossiers, pieces, historique] = await Promise.all([
-    db.query("SELECT nom, statut, complement, created_at, pieces_requises FROM dossiers WHERE id::text = $1", [id]),
+    db.query("SELECT nom, statut, complement, created_at, pieces_requises, nom_emprunteur, nom_coemprunteur FROM dossiers WHERE id::text = $1", [id]),
     db.query("SELECT categorie, nom, motif_identite, verifiee_le, revision_identite FROM justificatifs WHERE dossier_id::text = $1", [id]),
     db.query("SELECT id, type, date, detail FROM dossier_evenements WHERE dossier_id::text = $1 ORDER BY id", [id]),
   ]);
@@ -86,8 +86,13 @@ export default async function Suivi({ params }: { params: Promise<{ id: string }
       </div>
       <section className="lot-section">
         <h2>Analyse des justificatifs</h2>
-        {dossier.statut !== "Pré-étude validée" && <FormulaireAnalyse id={id} nom={lot?.nom} annee={lot?.annee} />}
-        {lot && <ControleLot lot={lot} />}
+        {dossier.statut !== "Pré-étude validée" && <FormulaireAnalyse
+          id={id}
+          nom={dossier.nom_emprunteur ?? lot?.nom}
+          annee={lot?.annee}
+          nomCoemprunteur={dossier.nom_coemprunteur}
+        />}
+        {lot && <ControleLot lot={lot} nomCoemprunteur={dossier.nom_coemprunteur} />}
       </section>
     </>
   );

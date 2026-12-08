@@ -33,12 +33,23 @@ export async function envoyerPiece(id: string, categorie: string, form: FormData
       ? await client.query("SELECT id FROM dossier_evenements WHERE dossier_id = $1 AND type = 'demande' ORDER BY id DESC LIMIT 1", [id])
       : { rows: [] };
     const cle = complement ? `complement_${demande?.id ?? "initial"}` : categorie;
+    if (piece.hash) {
+      const { rows: deja } = await client.query(
+        "SELECT categorie FROM justificatifs WHERE dossier_id = $1 AND contenu_hash = $2",
+        [id, piece.hash],
+      );
+      if (deja.length) {
+        await client.query("ROLLBACK");
+        return { ok: true }; // JACQ-23 : même fichier ≠ nouvelle demande
+      }
+    }
     const { rowCount } = await client.query(
-      `INSERT INTO justificatifs (dossier_id, categorie, nom, media_type, contenu, motif_identite, revision_identite)
-       VALUES ($1,$2,$3,$4,$5,$6,$7)
+      `INSERT INTO justificatifs (dossier_id, categorie, nom, media_type, contenu, motif_identite, revision_identite, motif_lisibilite, contenu_hash)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
        ON CONFLICT (dossier_id, categorie) ${identite
-         ? "DO UPDATE SET nom = EXCLUDED.nom, media_type = EXCLUDED.media_type, contenu = EXCLUDED.contenu, motif_identite = EXCLUDED.motif_identite, revision_identite = EXCLUDED.revision_identite WHERE justificatifs.verifiee_le IS NULL"
-         : "DO NOTHING"}`, [id, cle, piece.nom, piece.type, piece.contenu, piece.motif, piece.revision],
+         ? "DO UPDATE SET nom = EXCLUDED.nom, media_type = EXCLUDED.media_type, contenu = EXCLUDED.contenu, motif_identite = EXCLUDED.motif_identite, revision_identite = EXCLUDED.revision_identite, motif_lisibilite = EXCLUDED.motif_lisibilite, contenu_hash = EXCLUDED.contenu_hash WHERE justificatifs.verifiee_le IS NULL"
+         : "DO NOTHING"}`,
+      [id, cle, piece.nom, piece.type, piece.contenu, piece.motif, piece.revision, piece.motifLisibilite ?? null, piece.hash],
     );
     if (identite && !rowCount) {
       await client.query("ROLLBACK");

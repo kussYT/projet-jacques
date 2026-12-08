@@ -32,3 +32,8 @@ jobs:
         run: node --test .cursor/hooks/guard-rules.test.mjs
       - name: Paramètres Interpréter (timeout Ollama)
         run: node --test --experimental-strip-types lib/interpretation-documentaire.test.mjs
+      - name: Recalcul revenu retenu (H-base) + Confirmer
+        run: node --test lib/revenu-retenu.test.mjs lib/decision-revue.test.mjs
+      - name: Checklist H-déc + lecture paie
+        if: hashFiles('lib/checklist-pieces.test.mjs') != ''
+        run: node --test lib/checklist-pieces.test.mjs lib/lecture-paie.test.mjs
