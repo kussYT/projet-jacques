@@ -5,7 +5,8 @@ import { exigerAccesDemo } from "@/lib/acces-demo";
 import { revalidatePath } from "next/cache";
 import { database } from "@/lib/db";
 import { lotDocumentaire, revuesNet } from "@/lib/lots";
-import { calculerRevenuRetenu, montantsFoyerPourEstimation } from "@/lib/revenu-retenu";
+import { calculerRevenuRetenu } from "@/lib/revenu-retenu";
+import { revenuFoyerPourSimulation } from "@/lib/revenu-simulation";
 import { calculerSimulation, type HypothesesSimulation } from "@/lib/simulation";
 
 const FRAIS_MAX = 100_000_000;
@@ -17,7 +18,7 @@ function borneFrais(n: number, label: string) {
   return n;
 }
 
-/** Priorité alignée UI courtier : fiscal → H-base (revues) → revenu_retenu → déclaré. */
+/** Priorité par personne : fiscal → H-base → revenu_retenu (emp.) → déclaré. */
 async function revenuMensuelPourSimulation(dossierId: string, dossier: {
   revenu: number;
   revenu_coemprunteur: number;
@@ -28,16 +29,8 @@ async function revenuMensuelPourSimulation(dossierId: string, dossier: {
   nom_coemprunteur: string | null;
   created_at: Date;
 }): Promise<{ revenuMensuel: number; sourceRevenu: string }> {
-  if (dossier.revenu_fiscal != null || dossier.revenu_fiscal_co != null) {
-    const emp = dossier.revenu_fiscal != null ? Number(dossier.revenu_fiscal) : Number(dossier.revenu);
-    const co = dossier.revenu_fiscal_co != null
-      ? Number(dossier.revenu_fiscal_co)
-      : Number(dossier.revenu_coemprunteur);
-    return {
-      revenuMensuel: emp + co,
-      sourceRevenu: "revenu fiscal retenu",
-    };
-  }
+  let retenuHbaseEmp: number | null = null;
+  let retenuHbaseCo: number | null = null;
 
   const lot = await lotDocumentaire(dossierId);
   const revues = await revuesNet(dossierId);
@@ -56,26 +49,30 @@ async function revenuMensuelPourSimulation(dossierId: string, dossier: {
       referenceISO: referenceISO.length === 7 ? `${referenceISO}-01` : referenceISO,
       revues,
     });
-    const foyer = montantsFoyerPourEstimation(lignes);
-    if (foyer.source === "retenu_valide") {
-      return {
-        revenuMensuel: foyer.emprunteur + foyer.coemprunteur,
-        sourceRevenu: "revenu retenu (validations humaines H-base)",
-      };
-    }
+    const emp = lignes.find((l) => l.role === "emprunteur");
+    const co = lignes.find((l) => l.role === "coemprunteur");
+    if (emp?.retenuCentimes != null) retenuHbaseEmp = Math.round(emp.retenuCentimes / 100);
+    if (co?.retenuCentimes != null) retenuHbaseCo = Math.round(co.retenuCentimes / 100);
   }
 
-  if (dossier.revenu_retenu != null) {
-    return {
-      revenuMensuel: Number(dossier.revenu_retenu) + Number(dossier.revenu_coemprunteur),
-      sourceRevenu: "revenu_retenu dossier + co déclaré",
-    };
-  }
+  const aCo = Boolean(dossier.nom_coemprunteur?.trim()) || Number(dossier.revenu_coemprunteur) > 0
+    || dossier.revenu_fiscal_co != null;
 
-  return {
-    revenuMensuel: Number(dossier.revenu) + Number(dossier.revenu_coemprunteur),
-    sourceRevenu: "revenus déclarés (aucune validation humaine)",
-  };
+  return revenuFoyerPourSimulation(
+    {
+      declare: Number(dossier.revenu),
+      fiscal: dossier.revenu_fiscal != null ? Number(dossier.revenu_fiscal) : null,
+      retenuHbase: retenuHbaseEmp,
+      revenuRetenuColonne: dossier.revenu_retenu != null ? Number(dossier.revenu_retenu) : null,
+    },
+    aCo
+      ? {
+        declare: Number(dossier.revenu_coemprunteur),
+        fiscal: dossier.revenu_fiscal_co != null ? Number(dossier.revenu_fiscal_co) : null,
+        retenuHbase: retenuHbaseCo,
+      }
+      : null,
+  );
 }
 
 export async function gererCredits(dossierId: string, form: FormData) {
@@ -123,47 +120,59 @@ export async function gererCredits(dossierId: string, form: FormData) {
     if (taux < 0 || taux > 30 || duree < 1 || duree > 30 || !Number.isInteger(duree)) {
       throw new Error("Bornes hypothèses (taux 0–30 %, durée 1–30 ans entière).");
     }
-    const { rows: [dossier] } = await db.query(
-      `SELECT prix, apport, revenu, revenu_coemprunteur, charges, revenu_retenu,
-              revenu_fiscal, revenu_fiscal_co, nom_emprunteur, nom_coemprunteur, created_at
-       FROM dossiers WHERE id::text = $1`,
-      [dossierId],
-    );
-    if (!dossier) throw new Error("Dossier introuvable.");
-    const { rows: [max] } = await db.query(
-      `SELECT COALESCE(MAX(numero), 0) AS n FROM simulations WHERE dossier_id::text = $1`,
-      [dossierId],
-    );
-    const { revenuMensuel, sourceRevenu } = await revenuMensuelPourSimulation(dossierId, dossier);
-    const hypotheses: HypothesesSimulation = {
-      tauxHypothese: taux,
-      dureeAnnees: duree,
-      prix: dossier.prix,
-      apport: dossier.apport,
-      revenuMensuel,
-      encoursMensuels: Number(dossier.charges),
-      fraisAcquisition,
-      fraisGarantie,
-      assuranceMensuelleIncluse: true,
-      vue: "mensualite_capitale",
-      noteHypotheses:
-        `Taux = hypothèse de calcul (pas une offre). Frais d’acquisition / garantie documentés. `
-        + `Revenu mensuel simulation : ${sourceRevenu}.`,
-    };
-    const resultat = calculerSimulation(hypotheses);
-    const numero = Number(max.n) + 1;
-    await db.query(
-      `INSERT INTO simulations (id, dossier_id, numero, label, hypotheses, resultat, auteur)
-       VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb, 'courtier')`,
-      [
-        randomUUID(),
-        dossierId,
-        numero,
-        `V${numero} — taux ${taux.toFixed(2)} % (hypothèse)`,
-        JSON.stringify(hypotheses),
-        JSON.stringify(resultat),
-      ],
-    );
+
+    const client = await db.connect();
+    try {
+      await client.query("BEGIN");
+      // Sérialise l’allocation de numéro de version (évite collision UNIQUE sous clics parallèles).
+      const { rows: [dossier] } = await client.query(
+        `SELECT prix, apport, revenu, revenu_coemprunteur, charges, revenu_retenu,
+                revenu_fiscal, revenu_fiscal_co, nom_emprunteur, nom_coemprunteur, created_at
+         FROM dossiers WHERE id::text = $1 FOR UPDATE`,
+        [dossierId],
+      );
+      if (!dossier) throw new Error("Dossier introuvable.");
+      const { rows: [max] } = await client.query(
+        `SELECT COALESCE(MAX(numero), 0) AS n FROM simulations WHERE dossier_id::text = $1`,
+        [dossierId],
+      );
+      const { revenuMensuel, sourceRevenu } = await revenuMensuelPourSimulation(dossierId, dossier);
+      const hypotheses: HypothesesSimulation = {
+        tauxHypothese: taux,
+        dureeAnnees: duree,
+        prix: dossier.prix,
+        apport: dossier.apport,
+        revenuMensuel,
+        encoursMensuels: Number(dossier.charges),
+        fraisAcquisition,
+        fraisGarantie,
+        assuranceMensuelleIncluse: true,
+        vue: "mensualite_capitale",
+        noteHypotheses:
+          `Taux = hypothèse de calcul (pas une offre). Frais d’acquisition / garantie documentés. `
+          + `Revenu mensuel simulation : ${sourceRevenu}.`,
+      };
+      const resultat = calculerSimulation(hypotheses);
+      const numero = Number(max.n) + 1;
+      await client.query(
+        `INSERT INTO simulations (id, dossier_id, numero, label, hypotheses, resultat, auteur)
+         VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb, 'courtier')`,
+        [
+          randomUUID(),
+          dossierId,
+          numero,
+          `V${numero} — taux ${taux.toFixed(2)} % (hypothèse)`,
+          JSON.stringify(hypotheses),
+          JSON.stringify(resultat),
+        ],
+      );
+      await client.query("COMMIT");
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
   } else {
     throw new Error("Action inconnue.");
   }
