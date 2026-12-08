@@ -326,6 +326,41 @@ button:disabled { opacity: .7; cursor: wait; transform: none; }
 }
 .depot-text { min-width: 0; display: grid; gap: .15rem; }
 .depot-text small { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.depot-erreur {
+  position: absolute;
+  left: .75rem;
+  right: .75rem;
+  bottom: .35rem;
+  margin: 0;
+  font-size: .78rem;
+  color: var(--danger-ink);
+}
+.justif-org { margin-top: 1.1rem; }
+.justif-groupe {
+  margin: .75rem 0 1rem;
+  padding: .85rem .9rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--surface) 92%, var(--accent-soft));
+}
+.justif-groupe-entete {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem .75rem;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: .55rem;
+}
+.justif-mois { margin: 0 0 .65rem; font-size: .88rem; }
+.alerte-lisibilite {
+  color: var(--warn-ink);
+  background: var(--warn-bg);
+  padding: .2rem .45rem;
+  border-radius: .35rem;
+  display: inline-block;
+  margin-top: .25rem;
+  font-size: .85rem;
+}
 .remove-file {
   min-width: 2.75rem;
   min-height: 2.75rem;

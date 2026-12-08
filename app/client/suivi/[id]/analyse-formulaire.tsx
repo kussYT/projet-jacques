@@ -78,13 +78,14 @@ export default function FormulaireAnalyse({
       <label>Année des 12 bulletins<input name="annee" type="number" min={2000} max={2100}
         defaultValue={annee ?? new Date().getFullYear() - 1} readOnly={!!annee} required /></label>
       {slots.map(({ name, label }) => (
-        <label key={name}>{label}<input name={name} type="file" multiple /></label>
+        <label key={name}>{label}<input name={name} type="file" multiple accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" /></label>
       ))}
     </div>
     <p className="muted">
-      Données fictives. Tous formats acceptés (hors exécutables) — conversion PDF/image quand possible.
+      Données fictives. Formats acceptés : PDF, JPEG ou PNG.
       Jusqu’à {maxPagesLot} pages lisibles et 25 Mo par envoi. Un corpus plus long doit être découpé par type.
       Un même fichier n’est pas déposé deux fois. Champ illisible ou fichier « non lisible automatiquement » = à traiter à la main, jamais inventé.
+      Photo floue : conservée et signalée au courtier — aucune relance OCR automatique ni notification client.
     </p>
     <button disabled={envoi}>{envoi ? "Analyse en cours…" : "Déposer et analyser les documents"}</button>
     <p aria-live="polite">{message}</p>

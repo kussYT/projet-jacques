@@ -1,13 +1,18 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { bulletinDemo, estimation, euros } from "@/lib/estimation";
-import { biens, categoriesPieces, dateParis, justificatifs, pieceCDI, situations, tailleDossier, taillePiece } from "@/lib/dossier";
-import { checklistPieces, libelleMoisCourt, moisBulletinsSalaries } from "@/lib/checklist-pieces";
+import { biens, dateParis, situations, tailleDossier, taillePiece } from "@/lib/dossier";
+import {
+  groupesJustificatifs,
+  libelleMoisCourt,
+  type CompteChecklist,
+  type CreditChecklist,
+} from "@/lib/checklist-pieces";
 import { cabinetsDemo, situationsFamiliales } from "@/lib/personnes";
+import { LIBELLE_FORMATS_DEPOT } from "@/lib/formats-depot-client";
 import { deposer } from "./actions";
-import { facesIdentite } from "@/lib/identite";
 import Depot from "./depot";
 
 const BROUILLON_CLE = "jacques-demo-brouillon-v1";
@@ -34,6 +39,8 @@ type Brouillon = {
   revenuCoemprunteur: number;
   situationFamiliale: string;
   cabinet: string;
+  nbCredits: number;
+  compteJoint: boolean;
 };
 
 const defauts: Brouillon = {
@@ -49,6 +56,8 @@ const defauts: Brouillon = {
   revenuCoemprunteur: 0,
   situationFamiliale: "concubinage",
   cabinet: "cabinet-fictif-nord",
+  nbCredits: 0,
+  compteJoint: false,
 };
 
 function sauverBrouillon(data: Brouillon) {
@@ -83,25 +92,101 @@ export default function Formulaire() {
   const [nom, setNom] = useState(defauts.nom);
   const [nomEmprunteur, setNomEmprunteur] = useState(defauts.nomEmprunteur);
   const [nomCoemprunteur, setNomCoemprunteur] = useState(defauts.nomCoemprunteur);
+  const [nbCredits, setNbCredits] = useState(defauts.nbCredits);
+  const [compteJoint, setCompteJoint] = useState(defauts.compteJoint);
+  const [recues, setRecues] = useState<Set<string>>(() => new Set());
   const [erreur, setErreur] = useState("");
   const [envoi, setEnvoi] = useState(false);
   const [brouillonMsg, setBrouillonMsg] = useState("");
-  const resultat = estimation(valeurs.prix, valeurs.apport, valeurs.duree || 1, valeurs.taux, valeurs.revenu + (coemprunteur ? revenuCoemprunteur : 0), valeurs.charges);
+  const resultat = estimation(
+    valeurs.prix,
+    valeurs.apport,
+    valeurs.duree || 1,
+    valeurs.taux,
+    valeurs.revenu + (coemprunteur ? revenuCoemprunteur : 0),
+    valeurs.charges,
+  );
 
   const reference = dateParis();
-  const requise = situation === "cdi" ? pieceCDI(debut) : null;
-  const requiseCo = coemprunteur && situationCo === "cdi" ? pieceCDI(debutCo, true) : null;
-  const requises = [requise, requiseCo].filter(Boolean) as string[];
-  const moisSalaries = moisBulletinsSalaries(reference);
-  const checklist = checklistPieces([
-    { role: "emprunteur", situation, debutCdi: debut || null, credits: valeurs.charges > 0 ? 1 : 0 },
-    ...(coemprunteur ? [{ role: "coemprunteur" as const, situation: situationCo, debutCdi: debutCo || null }] : []),
-  ], reference, { avisCommun: coemprunteur });
+  const entrees = useMemo(() => [
+    {
+      role: "emprunteur" as const,
+      situation,
+      debutCdi: debut || null,
+      nom: nomEmprunteur,
+    },
+    ...(coemprunteur
+      ? [{
+        role: "coemprunteur" as const,
+        situation: situationCo,
+        debutCdi: debutCo || null,
+        nom: nomCoemprunteur,
+      }]
+      : []),
+  ], [situation, debut, nomEmprunteur, coemprunteur, situationCo, debutCo, nomCoemprunteur]);
+
+  const comptes: CompteChecklist[] = useMemo(() => {
+    const liste: CompteChecklist[] = [
+      {
+        id: "compte_emp_1",
+        libelle: `Compte personnel · ${nomEmprunteur || "Emprunteur"}`,
+        type: "personnel",
+        role: "emprunteur",
+      },
+    ];
+    if (coemprunteur) {
+      liste.push({
+        id: "compte_co_1",
+        libelle: `Compte personnel · ${nomCoemprunteur || "Co-emprunteur"}`,
+        type: "personnel",
+        role: "coemprunteur",
+      });
+    }
+    if (compteJoint && coemprunteur) {
+      liste.push({
+        id: "compte_joint_1",
+        libelle: "Compte joint",
+        type: "joint",
+      });
+    }
+    return liste;
+  }, [coemprunteur, compteJoint, nomEmprunteur, nomCoemprunteur]);
+
+  const credits: CreditChecklist[] = useMemo(
+    () => Array.from({ length: Math.max(0, Math.min(5, nbCredits)) }, (_, i) => ({
+      id: `pret_${i + 1}`,
+      libelle: `Crédit ${i + 1}`,
+    })),
+    [nbCredits],
+  );
+
+  const groupes = useMemo(
+    () => groupesJustificatifs(entrees, reference, {
+      avisCommun: coemprunteur,
+      comptes,
+      credits,
+      recues,
+    }),
+    [entrees, reference, coemprunteur, comptes, credits, recues],
+  );
 
   const persister = (patch: Partial<Brouillon> = {}) => {
     sauverBrouillon({
-      nom, nomEmprunteur, nomCoemprunteur, valeurs, situation, situationCo, debut, debutCo,
-      coemprunteur, revenuCoemprunteur, situationFamiliale, cabinet, ...patch,
+      nom,
+      nomEmprunteur,
+      nomCoemprunteur,
+      valeurs,
+      situation,
+      situationCo,
+      debut,
+      debutCo,
+      coemprunteur,
+      revenuCoemprunteur,
+      situationFamiliale,
+      cabinet,
+      nbCredits,
+      compteJoint,
+      ...patch,
     });
   };
 
@@ -123,46 +208,66 @@ export default function Formulaire() {
     setRevenuCoemprunteur(data.revenuCoemprunteur);
     setSituationFamiliale(data.situationFamiliale);
     setCabinet(data.cabinet);
+    setNbCredits(data.nbCredits ?? 0);
+    setCompteJoint(Boolean(data.compteJoint));
     setBrouillonMsg("Brouillon local repris (reprise après coupure).");
   };
 
+  const marquerRempli = (cle: string, rempli: boolean) => {
+    setRecues((prev) => {
+      const next = new Set(prev);
+      if (rempli) next.add(cle);
+      else next.delete(cle);
+      return next;
+    });
+  };
+
+  const groupesParOrganisation = {
+    personne: groupes.filter((g) => g.organisation === "personne"),
+    commun: groupes.filter((g) => g.organisation === "commun"),
+    compte: groupes.filter((g) => g.organisation === "compte"),
+    credit: groupes.filter((g) => g.organisation === "credit"),
+  };
+
   return (
-    <form onSubmit={async (event) => {
-      event.preventDefault();
-      if (envoi) return;
-      setErreur("");
-      const form = new FormData(event.currentTarget);
-      const fichiers = [...Object.keys(justificatifs), ...Object.keys(facesIdentite), ...requises].map((categorie) => ({
-        fichier: form.get(categorie), libelle: categoriesPieces[categorie],
-      }));
-      let total = 0;
-      for (const { fichier, libelle } of fichiers) {
-        if (!(fichier instanceof File)) continue;
-        if (fichier.size > taillePiece) {
-          setErreur(libelle + " — 10 Mo maximum.");
+    <form
+      onSubmit={async (event) => {
+        event.preventDefault();
+        if (envoi) return;
+        setErreur("");
+        const form = new FormData(event.currentTarget);
+        const slots = groupes.flatMap((g) => g.slots);
+        let total = 0;
+        for (const slot of slots) {
+          const fichier = form.get(slot.cle);
+          if (!(fichier instanceof File) || !fichier.size) continue;
+          if (fichier.size > taillePiece) {
+            setErreur(`${slot.libelle} — 10 Mo maximum.`);
+            return;
+          }
+          total += fichier.size;
+        }
+        if (total > tailleDossier) {
+          setErreur("Les pièces jointes dépassent 25 Mo au total.");
           return;
         }
-        total += fichier.size;
-      }
-      if (total > tailleDossier) {
-        setErreur("Les pièces jointes dépassent 25 Mo au total.");
-        return;
-      }
-      setEnvoi(true);
-      try {
-        const resultatDepot = await deposer(form);
-        if (resultatDepot.erreur) {
-          setErreur(resultatDepot.erreur);
-        } else {
-          localStorage.removeItem(BROUILLON_CLE);
-          router.push(`/client/suivi/${resultatDepot.id}`);
-          return;
+        setEnvoi(true);
+        try {
+          const resultatDepot = await deposer(form);
+          if (resultatDepot.erreur) {
+            setErreur(resultatDepot.erreur);
+          } else {
+            localStorage.removeItem(BROUILLON_CLE);
+            router.push(`/client/suivi/${resultatDepot.id}`);
+            return;
+          }
+        } catch {
+          setErreur("Le dossier n’a pas pu être envoyé. Vérifie les champs et la pièce jointe, puis réessaie.");
         }
-      } catch {
-        setErreur("Le dossier n’a pas pu être envoyé. Vérifie les champs et la pièce jointe, puis réessaie.");
-      }
-      setEnvoi(false);
-    }} className="client-grid">
+        setEnvoi(false);
+      }}
+      className="client-grid"
+    >
       <section className="projet">
         <h2>Projet et situation</h2>
         <p className="muted">Les champs sont enregistrés localement à chaque saisie. Après une coupure réseau, utilisez « Reprendre le brouillon ».</p>
@@ -200,9 +305,28 @@ export default function Formulaire() {
                 persister({ valeurs: next });
               }} required />
           </label>)}
+          <label>Nombre de crédits en cours (tableaux d’amortissement)
+            <input
+              name="nbCredits"
+              type="number"
+              min={0}
+              max={5}
+              value={nbCredits}
+              onChange={(event) => {
+                const next = Math.max(0, Math.min(5, Number(event.target.value) || 0));
+                setNbCredits(next);
+                persister({ nbCredits: next });
+              }}
+            />
+          </label>
         </div>
         <label className="check"><input name="coemprunteur" type="checkbox" checked={coemprunteur}
-          onChange={(event) => { setCoemprunteur(event.target.checked); persister({ coemprunteur: event.target.checked }); }} /> Ajouter un co-emprunteur</label>
+          onChange={(event) => {
+            const on = event.target.checked;
+            setCoemprunteur(on);
+            if (!on) setCompteJoint(false);
+            persister({ coemprunteur: on, compteJoint: on ? compteJoint : false });
+          }} /> Ajouter un co-emprunteur</label>
         {coemprunteur && <div className="champs">
           <label>Prénom et nom du co-emprunteur
             <input name="nomCoemprunteur" value={nomCoemprunteur} onChange={(e) => { setNomCoemprunteur(e.target.value); persister({ nomCoemprunteur: e.target.value }); }} maxLength={100} required />
@@ -215,6 +339,8 @@ export default function Formulaire() {
           </label>}
           <label>Revenus mensuels du co-emprunteur (€)<input name="revenuCoemprunteur" type="number" min={0} max={100000000}
             value={revenuCoemprunteur} onChange={(event) => { setRevenuCoemprunteur(event.target.valueAsNumber || 0); persister({ revenuCoemprunteur: event.target.valueAsNumber || 0 }); }} required /></label>
+          <label className="check"><input name="compteJoint" type="checkbox" checked={compteJoint}
+            onChange={(event) => { setCompteJoint(event.target.checked); persister({ compteJoint: event.target.checked }); }} /> Ajouter un compte joint (3 relevés, un dépôt pour les deux)</label>
         </div>}
       </section>
       <section className="estimation">
@@ -227,44 +353,60 @@ export default function Formulaire() {
           <div><dt>Capacité d’emprunt (capital estimé)</dt><dd>{euros.format(resultat.capacite)}</dd></div>
         </dl>
         <p className="muted">Hypothèses de démo. Assurance à 0,30 %, taux d’effort de 35 % pour la capacité. Frais d’acquisition / garantie : versionnés côté courtier (JACQ-41).</p>
-        <h3>Bulletins demandés (hypothèse H-déc)</h3>
-        <p className="muted">Décembre N−1 + trois derniers mois, dédupliqués — non validé par Jacques.</p>
-        <ul className="checklist-mois">
-          {moisSalaries.map((mois) => <li key={mois}>{libelleMoisCourt(mois)}</li>)}
-        </ul>
-        <h3>Checklist pièces</h3>
-        <ul className="checklist-pieces">
-          {checklist.slice(0, 12).map((slot) => (
-            <li key={slot.cle}><strong>{slot.libelle}</strong></li>
-          ))}
-          {checklist.length > 12 && <li className="muted">+ {checklist.length - 12} autre(s) emplacement(s)</li>}
-        </ul>
       </section>
-      <section className="justificatifs">
-        <h2>Justificatifs fictifs</h2>
+      <section className="justificatifs" data-testid="justificatifs-client">
+        <h2>Justificatifs</h2>
         <label className="check"><input name="bulletin" type="checkbox" defaultChecked /> Joindre le bulletin de démonstration ({euros.format(bulletinDemo.revenu)} nets)</label>
-        <p className="muted">PDF, JPEG ou PNG, jusqu’à 10 Mo par pièce et 25 Mo pour l’envoi initial. Photos : rotation EXIF respectée ; flou/sombre signalé sans relance auto.</p>
-        <h3>Carte d’identité</h3>
-        <p className="muted">Ajoute le recto et le verso en PDF, JPEG ou PNG. Tu peux les compléter après l’envoi.</p>
-        <div className="depots">
-          {Object.entries(facesIdentite).map(([categorie, libelle]) => <Depot key={categorie} categorie={categorie} libelle={libelle} />)}
-        </div>
-        {requises.length > 0 && <>
-          <h3>Pièces requises selon le CDI</h3>
-          <p className="muted">Tu peux envoyer ton dossier incomplet et ajouter ces pièces depuis le suivi.</p>
-          <div className="depots">
-            {requises.map((categorie) => <Depot key={categorie} categorie={categorie} libelle={categoriesPieces[categorie]} />)}
-          </div>
-        </>}
-        <h3>Autres justificatifs</h3>
-        <div className="depots">
-          {Object.entries(justificatifs).filter(([categorie]) => categorie !== "identite").map(([categorie, libelle]) => (
-            <Depot key={categorie} categorie={categorie} libelle={libelle} />
-          ))}
-        </div>
+        <p className="muted">
+          {LIBELLE_FORMATS_DEPOT}, jusqu’à 10 Mo par pièce et 25 Mo pour l’envoi initial.
+          Tu peux envoyer un dossier incomplet et le compléter ensuite depuis le suivi.
+          Photo floue : conservée et signalée au courtier — aucune relance automatique.
+        </p>
+        {(["personne", "commun", "compte", "credit"] as const).map((org) => {
+          const liste = groupesParOrganisation[org];
+          if (!liste.length) return null;
+          const titreOrg = org === "personne"
+            ? "Par personne"
+            : org === "commun"
+              ? "Pièces communes du foyer"
+              : org === "compte"
+                ? "Par compte bancaire"
+                : "Par crédit";
+          return (
+            <div key={org} className="justif-org" data-organisation={org}>
+              <h3>{titreOrg}</h3>
+              {liste.map((groupe) => (
+                <article key={groupe.id} className="justif-groupe" data-groupe={groupe.id} data-recu={groupe.recu} data-attendu={groupe.attendu}>
+                  <header className="justif-groupe-entete">
+                    <strong>{groupe.titre}</strong>
+                    <span className="muted">{groupe.contexte}</span>
+                  </header>
+                  {groupe.moisAttendus && groupe.moisAttendus.length > 0 && (
+                    <p className="muted justif-mois">
+                      Mois attendus : {groupe.moisAttendus.map((m) => libelleMoisCourt(m)).join(" · ")}
+                      {" "}(décembre N−1 pour le cumul annuel, sans doublon si déjà dans les 3 derniers)
+                    </p>
+                  )}
+                  <div className="depots">
+                    {groupe.slots.map((slot) => (
+                      <Depot
+                        key={slot.cle}
+                        categorie={slot.cle}
+                        libelle={slot.libelle}
+                        onChangeFilled={marquerRempli}
+                      />
+                    ))}
+                  </div>
+                </article>
+              ))}
+            </div>
+          );
+        })}
+
         <label className="check"><input name="confirmation" type="checkbox" required /> Je confirme que ce dossier contient uniquement des données fictives.</label>
         {erreur && <p role="alert">{erreur}</p>}
         <button className="submit" disabled={envoi}>{envoi ? "Envoi en cours…" : "Envoyer le dossier"}</button>
+        <p className="muted">Les pièces manquantes restent demandées après l’envoi — aucun blocage si la liste est incomplète.</p>
       </section>
     </form>
   );

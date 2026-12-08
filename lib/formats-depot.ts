@@ -30,6 +30,19 @@ export type FormatDetecte = {
   extension: string;
 };
 
+/** Formats autorisés pour le dépôt client (demande Marius / JACQ-97). */
+export const FAMILLES_DEPOT_CLIENT: ReadonlySet<FamilleFormat> = new Set(["pdf", "jpeg", "png"]);
+
+export const LIBELLE_FORMATS_DEPOT = "PDF, JPEG ou PNG";
+
+export const messageFormatDepotRefuse =
+  `Format non accepté. Envoie un fichier ${LIBELLE_FORMATS_DEPOT} uniquement.`;
+
+/** Garde dépôt client : seuls PDF / JPEG / PNG passent (normalisation PR #21 conservée hors filtre). */
+export function formatDepotClientAccepte(format: FormatDetecte): boolean {
+  return FAMILLES_DEPOT_CLIENT.has(format.famille);
+}
+
 export type StatutLecture = "lisible" | "converti" | "manuel";
 
 export type ResultatNormalisation = {

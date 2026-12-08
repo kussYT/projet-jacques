@@ -519,12 +519,12 @@ export default async function Courtier({
             <ul className="pieces">
               {autresPieces.map((piece) => <li key={piece.categorie + piece.personne_role}>
                 <Link href={`/piece/${selection.id}?categorie=${encodeURIComponent(piece.categorie)}`} target="_blank">
-                  <span><strong>{categoriesPieces[piece.categorie] ?? "Pièce complémentaire"}</strong>
+                  <span><strong>{categoriesPieces[piece.categorie] ?? piece.categorie.replace(/_/g, " ")}</strong>
                     <small>{piece.nom} · {rolesPersonne[piece.personne_role as keyof typeof rolesPersonne] ?? piece.personne_role}
                       {piece.statut_lecture === "manuel"
                         ? ` · ${piece.detail_lecture || "Non lisible automatiquement, à traiter à la main"}`
                         : piece.statut_lecture === "converti" ? " · converti pour lecture"
-                          : piece.motif_lisibilite ? ` · ${piece.motif_lisibilite}` : ""}</small>
+                          : piece.motif_lisibilite ? ` · ${piece.motif_lisibilite} (signalé, pas de relance auto)` : ""}</small>
                   </span>
                 </Link>
               </li>)}
