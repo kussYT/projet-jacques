@@ -218,15 +218,21 @@ export function zipSembleDangereux(contenu: Buffer): boolean {
   while (offset + 30 <= contenu.length && fichiers < 64) {
     if (contenu[offset] !== 0x50 || contenu[offset + 1] !== 0x4b) break;
     if (contenu[offset + 2] !== 0x03 || contenu[offset + 3] !== 0x04) break;
+    const flags = contenu.readUInt16LE(offset + 6);
     const comp = contenu.readUInt32LE(offset + 18);
     const uncomp = contenu.readUInt32LE(offset + 22);
     const nameLen = contenu.readUInt16LE(offset + 26);
     const extraLen = contenu.readUInt16LE(offset + 28);
+    // GP bit 3 = data descriptor : tailles locales à 0 → on refuse (contourne le ratio).
+    if (flags & 0x0008) return true;
+    if (comp === 0 && uncomp === 0 && nameLen > 0) return true;
     declare += uncomp;
     fichiers += 1;
     if (uncomp > 50 * 1024 * 1024) return true;
     if (comp > 0 && uncomp / comp > 100 && uncomp > 10 * 1024 * 1024) return true;
-    offset += 30 + nameLen + extraLen + comp;
+    const suivant = offset + 30 + nameLen + extraLen + comp;
+    if (suivant <= offset || suivant > contenu.length) return true;
+    offset = suivant;
   }
   return declare > 200 * 1024 * 1024;
 }
@@ -352,25 +358,86 @@ function lancerLimite(
 }
 
 let cacheUnshareNet: boolean | null = null;
+let cacheBwrap: boolean | null = null;
 
-/** true si `unshare --net` fonctionne (mitige SSRF). Cache le résultat. */
+async function sondeOk(commande: string, args: string[]): Promise<boolean> {
+  try {
+    const { code } = await lancerLimite(commande, args, { cwd: tmpdir(), timeoutMs: 3_000 });
+    return code === 0;
+  } catch {
+    return false;
+  }
+}
+
+/** true si `unshare --net` fonctionne. */
 async function unshareNetDisponible(): Promise<boolean> {
   if (cacheUnshareNet !== null) return cacheUnshareNet;
   if (!(await commandeDansPath("unshare"))) {
     cacheUnshareNet = false;
     return false;
   }
-  try {
-    const { code } = await lancerLimite(
-      "unshare",
-      ["--net", "--map-root-user", "--", "true"],
-      { cwd: tmpdir(), timeoutMs: 3_000 },
-    );
-    cacheUnshareNet = code === 0;
-  } catch {
-    cacheUnshareNet = false;
-  }
+  cacheUnshareNet = await sondeOk("unshare", ["--net", "--map-root-user", "--", "true"]);
   return cacheUnshareNet;
+}
+
+/** bubblewrap : isolation FS + réseau si présent sur le VPS. */
+async function bwrapDisponible(): Promise<boolean> {
+  if (cacheBwrap !== null) return cacheBwrap;
+  if (!(await commandeDansPath("bwrap"))) {
+    cacheBwrap = false;
+    return false;
+  }
+  cacheBwrap = await sondeOk("bwrap", ["--unshare-net", "--ro-bind", "/", "/", "--dev", "/dev", "true"]);
+  return cacheBwrap;
+}
+
+async function ecrireProfilLibreOffice(profileRoot: string) {
+  const userDir = join(profileRoot, "user");
+  await mkdir(userDir, { recursive: true });
+  // Macros désactivées (niveau très élevé) — réduit l’exécution de code embarqué.
+  await writeFile(
+    join(userDir, "registrymodifications.xcu"),
+    `<?xml version="1.0" encoding="UTF-8"?>
+<oor:items xmlns:oor="http://openoffice.org/2001/registry" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <item oor:path="/org.openoffice.Office.Common/Security/Scripting">
+    <prop oor:name="MacroSecurityLevel" oor:op="fuse"><value>3</value></prop>
+  </item>
+</oor:items>
+`,
+    "utf8",
+  );
+}
+
+type LancementIsole = { commande: string; args: string[] };
+
+async function lancementLibreOfficeIsole(
+  bin: string,
+  loArgs: string[],
+  dossier: string,
+): Promise<LancementIsole | null> {
+  if (await bwrapDisponible()) {
+    // FS : root en lecture seule, seul le tmp de conversion est en écriture ; pas de réseau.
+    return {
+      commande: "bwrap",
+      args: [
+        "--die-with-parent",
+        "--new-session",
+        "--unshare-net",
+        "--ro-bind", "/", "/",
+        "--dev", "/dev",
+        "--bind", dossier, dossier,
+        "--chdir", dossier,
+        bin,
+        ...loArgs,
+      ],
+    };
+  }
+  // Pas de jail FS : on exige au moins l’isolation réseau, sinon pas de conversion.
+  if (!(await unshareNetDisponible())) return null;
+  return {
+    commande: "unshare",
+    args: ["--net", "--map-root-user", "--", bin, ...loArgs],
+  };
 }
 
 async function convertirOfficeEnPdf(contenu: Buffer, extension: string): Promise<Buffer | null> {
@@ -379,7 +446,7 @@ async function convertirOfficeEnPdf(contenu: Buffer, extension: string): Promise
   const dossier = await mkdtemp(join(tmpdir(), "jacques-conv-"));
   try {
     const profile = join(dossier, "lo-profile");
-    await mkdir(profile, { recursive: true });
+    await ecrireProfilLibreOffice(profile);
     const source = join(dossier, `source.${extension}`);
     await writeFile(source, contenu);
     const loArgs = [
@@ -394,12 +461,10 @@ async function convertirOfficeEnPdf(contenu: Buffer, extension: string): Promise
       "--outdir", dossier,
       source,
     ];
-    const isole = await unshareNetDisponible();
-    await lancerLimite(
-      isole ? "unshare" : bin,
-      isole ? ["--net", "--map-root-user", "--", bin, ...loArgs] : loArgs,
-      { cwd: dossier, timeoutMs: TIMEOUT_CONVERSION_MS },
-    );
+    const lance = await lancementLibreOfficeIsole(bin, loArgs, dossier);
+    // Sans bwrap ni unshare --net : on refuse de convertir (statut manuel côté appelant).
+    if (!lance) return null;
+    await lancerLimite(lance.commande, lance.args, { cwd: dossier, timeoutMs: TIMEOUT_CONVERSION_MS });
     const pdf = await readFile(join(dossier, "source.pdf"));
     if (!pdf.subarray(0, 5).toString().startsWith("%PDF")) return null;
     return pdf;
