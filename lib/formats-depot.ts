@@ -1,9 +1,10 @@
 /** Détection / blocage / normalisation formats dépôt (JACQ-90+). Données fictives uniquement. */
 
 import { spawn } from "node:child_process";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import sharp from "sharp";
 
 export type FamilleFormat =
@@ -266,22 +267,51 @@ function pdfDepuisTexte(texte: string): Buffer {
   return Buffer.from(corps, "latin1");
 }
 
+async function commandeDansPath(cmd: string): Promise<boolean> {
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const enfant = spawn("which", [cmd], { stdio: ["ignore", "pipe", "ignore"] });
+      let out = "";
+      enfant.stdout?.on("data", (c: Buffer) => { out += c.toString(); });
+      enfant.on("error", reject);
+      enfant.on("close", (code) => (code === 0 && out.trim() ? resolve() : reject(new Error("absent"))));
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 async function trouverLibreOffice(): Promise<string | null> {
   for (const candidat of ["soffice", "libreoffice"]) {
-    try {
-      await new Promise<void>((resolve, reject) => {
-        const enfant = spawn("which", [candidat], { stdio: ["ignore", "pipe", "ignore"] });
-        let out = "";
-        enfant.stdout?.on("data", (c: Buffer) => { out += c.toString(); });
-        enfant.on("error", reject);
-        enfant.on("close", (code) => (code === 0 && out.trim() ? resolve() : reject(new Error("absent"))));
-      });
-      return candidat;
-    } catch {
-      /* suivant */
-    }
+    if (await commandeDansPath(candidat)) return candidat;
   }
   return null;
+}
+
+/** Env minimal — ne pas hériter process.env (secrets / URL internes). */
+function envConversionLibreOffice(cwd: string): NodeJS.ProcessEnv {
+  return {
+    NODE_ENV: "production",
+    PATH: "/usr/local/bin:/usr/bin:/bin",
+    HOME: cwd,
+    LANG: "C",
+    LC_ALL: "C",
+    TMPDIR: cwd,
+    TEMP: cwd,
+    TMP: cwd,
+    SAL_DISABLE_OPENCL: "1",
+    SAL_NOOPENGL: "1",
+  };
+}
+
+function tuerGroupeProcessus(pid: number | undefined) {
+  if (!pid) return;
+  try {
+    process.kill(-pid, "SIGKILL");
+  } catch {
+    try { process.kill(pid, "SIGKILL"); } catch { /* déjà mort */ }
+  }
 }
 
 function lancerLimite(
@@ -290,19 +320,18 @@ function lancerLimite(
   options: { cwd: string; timeoutMs: number },
 ): Promise<{ code: number | null; stderr: string }> {
   return new Promise((resolve, reject) => {
+    // detached → nouveau groupe de processus : le timeout tue soffice.bin enfants aussi.
     const enfant = spawn(commande, args, {
       cwd: options.cwd,
-      env: {
-        ...process.env,
-        PATH: "/usr/local/bin:/usr/bin:/bin",
-        HOME: options.cwd,
-        LANG: "C",
-      },
+      env: envConversionLibreOffice(options.cwd),
       stdio: ["ignore", "ignore", "pipe"] as const,
+      detached: true,
     });
     let stderr = "";
+    let termine = false;
     const timer = setTimeout(() => {
-      enfant.kill("SIGKILL");
+      if (termine) return;
+      tuerGroupeProcessus(enfant.pid);
       reject(new Error("timeout conversion"));
     }, options.timeoutMs);
     enfant.stderr?.on("data", (c: Buffer) => {
@@ -311,13 +340,37 @@ function lancerLimite(
     });
     enfant.on("error", (err: Error) => {
       clearTimeout(timer);
+      termine = true;
       reject(err);
     });
     enfant.on("close", (code: number | null) => {
       clearTimeout(timer);
+      termine = true;
       resolve({ code, stderr });
     });
   });
+}
+
+let cacheUnshareNet: boolean | null = null;
+
+/** true si `unshare --net` fonctionne (mitige SSRF). Cache le résultat. */
+async function unshareNetDisponible(): Promise<boolean> {
+  if (cacheUnshareNet !== null) return cacheUnshareNet;
+  if (!(await commandeDansPath("unshare"))) {
+    cacheUnshareNet = false;
+    return false;
+  }
+  try {
+    const { code } = await lancerLimite(
+      "unshare",
+      ["--net", "--map-root-user", "--", "true"],
+      { cwd: tmpdir(), timeoutMs: 3_000 },
+    );
+    cacheUnshareNet = code === 0;
+  } catch {
+    cacheUnshareNet = false;
+  }
+  return cacheUnshareNet;
 }
 
 async function convertirOfficeEnPdf(contenu: Buffer, extension: string): Promise<Buffer | null> {
@@ -325,18 +378,28 @@ async function convertirOfficeEnPdf(contenu: Buffer, extension: string): Promise
   if (!bin) return null;
   const dossier = await mkdtemp(join(tmpdir(), "jacques-conv-"));
   try {
+    const profile = join(dossier, "lo-profile");
+    await mkdir(profile, { recursive: true });
     const source = join(dossier, `source.${extension}`);
     await writeFile(source, contenu);
-    await lancerLimite(bin, [
+    const loArgs = [
+      `-env:UserInstallation=${pathToFileURL(profile).href}`,
       "--headless",
       "--nologo",
       "--nolockcheck",
       "--nodefault",
       "--norestore",
+      "--nofirststartwizard",
       "--convert-to", "pdf",
       "--outdir", dossier,
       source,
-    ], { cwd: dossier, timeoutMs: TIMEOUT_CONVERSION_MS });
+    ];
+    const isole = await unshareNetDisponible();
+    await lancerLimite(
+      isole ? "unshare" : bin,
+      isole ? ["--net", "--map-root-user", "--", bin, ...loArgs] : loArgs,
+      { cwd: dossier, timeoutMs: TIMEOUT_CONVERSION_MS },
+    );
     const pdf = await readFile(join(dossier, "source.pdf"));
     if (!pdf.subarray(0, 5).toString().startsWith("%PDF")) return null;
     return pdf;

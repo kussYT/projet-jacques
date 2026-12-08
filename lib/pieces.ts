@@ -44,7 +44,8 @@ export async function lirePiece(fichier: File, libelle: string, categorie?: stri
   if (danger) return { erreur: `${libelle} — ${danger}` } as const;
 
   const format = detecterFormat(contenu, nom);
-  if (format.famille === "zip" && zipSembleDangereux(contenu)) {
+  // OOXML/ODF = ZIP : même heuristique anti-bomb avant LibreOffice.
+  if ((format.famille === "zip" || format.famille === "office_ouvert") && zipSembleDangereux(contenu)) {
     return { erreur: `${libelle} — archive ZIP trop volumineuse ou suspecte (protection ZIP bomb).` } as const;
   }
 
