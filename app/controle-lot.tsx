@@ -4,16 +4,33 @@ import { interpreterDocument } from "@/app/courtier/interpreter-document";
 import { dedupeExtraits, libellesInterpretation, type Interpretation } from "@/lib/interpretation-documentaire";
 import Link from "next/link";
 import { couverture, euroCentimes, libelleMois, libellesTypePiece, titulaire, type FichierLu, type LotLu } from "@/lib/lecture-dossier";
+import { recouperDossier } from "@/lib/recoupement-dossier";
 
 const etatsIA = {
   indisponible: "Lecture IA indisponible. Réessayer ou consulter la pièce.",
   illisible: "Texte illisible ou trop long. Consulter la pièce.",
   a_verifier: "Lecture IA à vérifier sur la pièce source.",
+  schema_invalide: "Réponse IA hors schéma. Consulter la pièce.",
+  desactive: "Double lecture IA désactivée.",
+};
+
+const libellesStatut = {
+  accord: "accord script/IA",
+  desaccord: "désaccord — valeur script conservée",
+  script_seul: "script seul",
+  ia_seule: "IA seule — à confirmer",
+  absent: "absent",
 };
 
 type PageAvecInterpretation = FichierLu["pages"][number] & { interpretation?: Interpretation | null };
 
 const types = libellesTypePiece;
+
+function formaterValeurChamp(valeur: string | number | null) {
+  if (valeur == null) return "—";
+  if (typeof valeur === "number") return euroCentimes(valeur);
+  return valeur;
+}
 
 export default function ControleLot({
   lot, courtier = false, revues = [], nomCoemprunteur = null,
@@ -46,6 +63,7 @@ export default function ControleLot({
         .map(({ valeur }) => ({ fichier, page, valeur }));
     })) : [];
   const employeursDifferents = new Set(employeurs.map(({ valeur }) => valeur.toLocaleLowerCase("fr"))).size > 1;
+  const ecartsRecoupement = courtier ? recouperDossier(lot) : [];
 
   return <div className="lot-resultat">
     <div className="resume-entete"><h3>Bulletins de {lot.annee} · emprunteur</h3><span className="statut">{lus} mois lus sur 12</span></div>
@@ -72,7 +90,27 @@ export default function ControleLot({
     </>}
     {courtier && <>
       <h3>Rapport de vérification des pièces</h3>
-      <p className="muted">Contrôles du lot ci-dessus. L’interprétation IA par pièce fournit des extraits à vérifier avant validation.</p>
+      <p className="muted">Contrôles du lot ci-dessus. Double lecture script/IA et interprétation fournissent des propositions à vérifier ; la décision humaine et la preuve au clic restent prioritaires.</p>
+      {ecartsRecoupement.length > 0 && <>
+        <h4>Recoupement inter-documents</h4>
+        <ul className="pieces">
+          {ecartsRecoupement.map((ecart) => (
+            <li key={ecart.cle}>
+              <p className={ecart.severite === "alerte" ? "lot-alerte" : "muted"}>{ecart.message}</p>
+              <small>
+                {ecart.preuves.map((preuve, index) => (
+                  <span key={`${preuve.fichierId}-${preuve.page}-${index}`}>
+                    {index > 0 ? " · " : ""}
+                    <Link href={`/document-analyse/${preuve.fichierId}#page=${preuve.page}`} target="_blank">
+                      {preuve.libelle} p.{preuve.page}
+                    </Link>
+                  </span>
+                ))}
+              </small>
+            </li>
+          ))}
+        </ul>
+      </>}
       {employeursDifferents && <p className="lot-alerte">Plusieurs libellés d’employeur à rapprocher :
         {employeurs.map(({ fichier, page, valeur }, index) => (
           <span key={index}> <Link href={`/document-analyse/${fichier.id}#page=${page.page}`} target="_blank">{valeur} · page {page.page}</Link></span>
@@ -106,6 +144,11 @@ export default function ControleLot({
                   {page.dureeBail ? ` · Durée ${page.dureeBail}` : ""}
                 </small>}
                 {page.champsManquants?.length ? <small> À saisir : {page.champsManquants.join(", ")}</small> : null}
+                {page.doubleLecture?.champs?.length ? <small>
+                  {" · "}Double lecture : {page.doubleLecture.champs.filter((c) => c.statut === "accord").length} accords
+                  {" / "}{page.doubleLecture.champs.filter((c) => c.statut === "desaccord").length} désaccords
+                  {" / "}{page.doubleLecture.champs.filter((c) => c.statut === "ia_seule" || c.statut === "script_seul").length} unilatéraux
+                </small> : null}
               </span>
             </Link>
           </li>
@@ -120,13 +163,35 @@ export default function ControleLot({
           <ul className="pieces">
             {fichier.pages.map((page: PageAvecInterpretation) => {
               const resultat = page.interpretation;
-              if (!resultat && fichier.type !== "bulletin") return null;
+              const double = page.doubleLecture;
+              if (!resultat && !double && fichier.type !== "bulletin") return null;
               const net = lireNet(resultat);
               const historique = revues.filter((revue) => revue.fichier_id === fichier.id && revue.page === page.page);
               return <li key={page.page}>
                 <Link href={`/document-analyse/${fichier.id}#page=${page.page}`} target="_blank">
                   Page {page.page} · ouvrir la pièce source
                 </Link>
+                {double && <>
+                  <p className="muted">Double lecture · état IA : {
+                    double.iaEtat === "lu" ? "lu"
+                      : etatsIA[double.iaEtat as keyof typeof etatsIA] ?? double.iaEtat
+                  }</p>
+                  {double.champs.length > 0 && <dl className="extraits-piece">
+                    {double.champs.map((champ) => (
+                      <div key={champ.champ}>
+                        <dt>
+                          {champ.champ} · {formaterValeurChamp(champ.valeur)}
+                          {" · "}{libellesStatut[champ.statut]}
+                          {champ.confiance === "haute" ? " · confiance haute" : " · à vérifier"}
+                        </dt>
+                        <dd>
+                          script {formaterValeurChamp(champ.script)}
+                          {" · "}IA {formaterValeurChamp(champ.ia)}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>}
+                </>}
                 {resultat?.etat === "lu" && resultat.etatModele && <p>{etatsIA[resultat.etatModele]}</p>}
                 {resultat?.etat === "lu" ? <dl className="extraits-piece">
                   {dedupeExtraits(resultat.extraits).map(({ champ, valeur, citation, origine }, index) => (

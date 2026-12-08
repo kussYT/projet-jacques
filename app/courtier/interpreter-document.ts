@@ -10,6 +10,15 @@ import {
   type Interpretation,
 } from "@/lib/interpretation-documentaire";
 import { lecteurDossier, maxPagesLot } from "@/lib/ocr-dossier";
+import { doubleLecturePages } from "@/lib/double-lecture";
+import { lireConfigOllama } from "@/lib/ollama-config";
+import type { PageLue, TypePieceAnalyse } from "@/lib/lecture-dossier";
+import type { Interpretation as InterpretationPage } from "@/lib/interpretation-documentaire";
+
+type PageStockee = PageLue & {
+  interpretation?: InterpretationPage | null;
+  modeleInterpretation?: string;
+};
 
 export async function interpreterDocument(id: string) {
   await exigerAccesDemo();
@@ -17,7 +26,7 @@ export async function interpreterDocument(id: string) {
   if (!modele || /cloud/i.test(modele) || !/^[0-9a-f-]{36}$/i.test(id)) return;
   const db = await database();
   const { rows: [fichier] } = await db.query(
-    "SELECT contenu, media_type FROM fichiers_analyses WHERE id::text = $1", [id],
+    "SELECT contenu, media_type, type, pages FROM fichiers_analyses WHERE id::text = $1", [id],
   );
   if (!fichier) return;
 
@@ -30,37 +39,66 @@ export async function interpreterDocument(id: string) {
 
   const lecteur = lecteurDossier();
   const textes = new Map<number, string>();
-  const interpretations: Record<number, Interpretation> = {};
+  const typePiece = fichier.type as TypePieceAnalyse;
+  const pagesScript = (Array.isArray(fichier.pages) ? fichier.pages : []) as PageStockee[];
+
   try {
     await lecteur.lire(fichier.contenu, fichier.media_type, maxPagesLot,
       (numero, texte) => {
         if (!pagesHumaines.has(numero)) textes.set(numero, texte);
+      }, typePiece);
+
+    const config = lireConfigOllama();
+    let pagesMaj: PageStockee[] = pagesScript;
+    if (config.active && textes.size) {
+      const bases = pagesScript.filter((p) => textes.has(p.page));
+      const reconciliees = await doubleLecturePages({
+        pages: bases,
+        textes,
+        type: typePiece,
+        config,
       });
+      const parPage = new Map(reconciliees.map((p) => [p.page, p]));
+      pagesMaj = pagesScript.map((p) =>
+        pagesHumaines.has(p.page) ? p : (parPage.get(p.page) ?? p),
+      );
+    }
+
+    const interpretations: Record<number, Interpretation> = {};
     for (const [numero, texte] of textes) {
-      // Un signal par page : cold start ~60 s ne doit pas consommer le budget des suivantes.
       interpretations[numero] = await interpreterPageDocumentaire(
         texte, modele, signalInterpretation(),
       );
     }
+
+    const pagesFinales: PageStockee[] = pagesMaj.map((page) => {
+      if (pagesHumaines.has(page.page)) return page;
+      const interpretation = interpretations[page.page];
+      if (!interpretation) {
+        return {
+          ...page,
+          interpretation: page.interpretation ?? { etat: "indisponible" as const },
+          modeleInterpretation: modele,
+        };
+      }
+      if (interpretation.etat === "lu") {
+        return { ...page, interpretation, modeleInterpretation: modele };
+      }
+      if (page.interpretation?.etat === "lu") {
+        return page;
+      }
+      return { ...page, interpretation, modeleInterpretation: modele };
+    });
+
+    await db.query(
+      "UPDATE fichiers_analyses SET pages = $2::jsonb WHERE id::text = $1",
+      [id, JSON.stringify(pagesFinales)],
+    );
   } catch {
     textes.clear();
   } finally {
     await lecteur.fermer().catch(() => undefined);
   }
 
-  await db.query(
-    `UPDATE fichiers_analyses SET pages = (
-       SELECT jsonb_agg(CASE
-         WHEN (page->>'page')::int = ANY($4::int[]) THEN page
-         WHEN $2::jsonb -> (page ->> 'page') ->> 'etat' = 'lu' THEN
-           page || jsonb_build_object('interpretation', $2::jsonb -> (page ->> 'page'), 'modeleInterpretation', $3::text)
-         WHEN page -> 'interpretation' ->> 'etat' = 'lu' THEN page
-         ELSE page || jsonb_build_object('interpretation', COALESCE(
-           $2::jsonb -> (page ->> 'page'), '{"etat":"indisponible"}'::jsonb), 'modeleInterpretation', $3::text)
-         END ORDER BY ordre)
-       FROM jsonb_array_elements(pages) WITH ORDINALITY AS p(page, ordre)
-     ) WHERE id::text = $1`,
-    [id, JSON.stringify(interpretations), modele, [...pagesHumaines]],
-  );
   revalidatePath("/courtier");
 }

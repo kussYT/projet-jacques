@@ -39,6 +39,18 @@ export type PageLue = {
   prixAcquisition?: number | null;
   suggestionRole?: "emprunteur" | "coemprunteur" | null;
   champsManquants?: string[];
+  /** Double lecture script↔IA (JACQ-87) — optionnel, jamais inventé. */
+  doubleLecture?: {
+    iaEtat: "lu" | "indisponible" | "illisible" | "schema_invalide" | "desactive";
+    champs: {
+      champ: string;
+      script: string | number | null;
+      ia: string | number | null;
+      valeur: string | number | null;
+      statut: "accord" | "desaccord" | "script_seul" | "ia_seule" | "absent";
+      confiance: "haute" | "a_verifier";
+    }[];
+  };
 };
 
 const normaliser = (texte: string) => texte.normalize("NFD").replace(/\p{Diacritic}/gu, "").toUpperCase();

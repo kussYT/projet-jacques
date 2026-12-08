@@ -9,6 +9,8 @@ import { lirePiece } from "@/lib/pieces";
 import { lecteurDossier, maxPagesLot } from "@/lib/ocr-dossier";
 import { tailleDossier } from "@/lib/dossier";
 import type { FichierLu } from "@/lib/lecture-dossier";
+import { doubleLecturePages } from "@/lib/double-lecture";
+import { lireConfigOllama } from "@/lib/ollama-config";
 
 export async function analyserLot(id: string, form: FormData) {
   await exigerAccesDemo();
@@ -74,7 +76,16 @@ export async function analyserLot(id: string, form: FormData) {
         continue;
       }
       try {
-        const pages = await lecteur.lire(lu.contenu, lu.type, pagesRestantes, undefined, type);
+        const textes = new Map<number, string>();
+        let pages = await lecteur.lire(
+          lu.contenu, lu.type, pagesRestantes,
+          (numero, texte) => { textes.set(numero, texte); },
+          type,
+        );
+        const configOllama = lireConfigOllama();
+        if (configOllama.active) {
+          pages = await doubleLecturePages({ pages, textes, type, config: configOllama });
+        }
         pagesRestantes -= pages.length;
         resultats.push({
           id: randomUUID(), nom: lu.nom, type, pages, media: lu.type, contenu: lu.contenu,
