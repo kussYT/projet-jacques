@@ -356,9 +356,9 @@ dd {
   font-weight: 750;
   line-height: 1.2;
   font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word; /* pas anywhere : casse les euros chiffre par chiffre */
 }
-dd.montant, .mesures .montant {
+dd.montant, .mesures dd, .estimation dd, .projet-chiffres dd {
   overflow-wrap: normal;
   white-space: nowrap;
 }
@@ -511,8 +511,15 @@ dd.montant, .mesures .montant {
   .justificatifs { grid-area: pieces; }
   .courtier { grid-template-columns: minmax(12rem, 0.9fr) minmax(0, 3fr); gap: 1.25rem; }
   .courtier.courtier-preuve-ouverte {
-    /* Mid-desktop (~1024–1440) : preuve plus large, inbox plus compacte. */
-    grid-template-columns: minmax(9.5rem, 0.7fr) minmax(0, 1.15fr) minmax(20rem, 1.35fr);
+    /* Mid-desktop (~1024–1440) : preuve lisible, inbox compacte, détails sans écraser les €. */
+    grid-template-columns: minmax(8.5rem, 0.55fr) minmax(18rem, 1.2fr) minmax(22rem, 1.25fr);
+  }
+  .courtier.courtier-preuve-ouverte .details {
+    grid-template-columns: 1fr;
+    grid-template-areas: "resume" "revenus" "simulation" "documents" "suivi";
+  }
+  .courtier.courtier-preuve-ouverte .estimation .mesures {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .inbox { position: sticky; top: 5.25rem; }
   .dossiers { display: grid; max-height: 65vh; overflow-y: auto; }
@@ -536,10 +543,10 @@ dd.montant, .mesures .montant {
 .preuve-cadre {
   position: relative;
   overflow: auto;
-  border: 1px solid #d5ddd8;
+  border: 1px solid #cfd8d2;
   border-radius: var(--radius-sm);
-  background: #f4f6f5;
-  box-shadow: inset 0 0 0 1px #eef2ef;
+  background: #eef2ef;
+  padding: .35rem;
   min-height: 18rem;
   color-scheme: light;
 }
@@ -548,7 +555,8 @@ dd.montant, .mesures .montant {
   width: calc(100% * var(--preuve-zoom, 1));
   min-height: 18rem;
   height: 55vh;
-  border: 0;
+  border: 1px solid #dde5e0;
+  border-radius: .25rem;
   background: #fff;
 }
 .preuve-surbrillance {
