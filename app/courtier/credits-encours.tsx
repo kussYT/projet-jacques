@@ -251,10 +251,10 @@ export default function CreditsEncours({
           <input name="dureeAnnees" type="number" min={1} max={30} defaultValue={25} required />
         </label>
         <label>Frais d’acquisition (€)
-          <input name="fraisAcquisition" type="number" min={0} max={100000000} defaultValue={18000} required />
+          <input name="fraisAcquisition" type="number" min={0} max={100000000} step={1} defaultValue={18000} required />
         </label>
         <label>Frais de garantie (€)
-          <input name="fraisGarantie" type="number" min={0} max={100000000} defaultValue={3500} required />
+          <input name="fraisGarantie" type="number" min={0} max={100000000} step={1} defaultValue={3500} required />
         </label>
         <button name="action" value="nouvelle-simulation">Enregistrer une nouvelle version</button>
       </form>

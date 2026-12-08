@@ -4,7 +4,79 @@ import { randomUUID } from "node:crypto";
 import { exigerAccesDemo } from "@/lib/acces-demo";
 import { revalidatePath } from "next/cache";
 import { database } from "@/lib/db";
+import { lotDocumentaire, revuesNet } from "@/lib/lots";
+import { calculerRevenuRetenu, montantsFoyerPourEstimation } from "@/lib/revenu-retenu";
 import { calculerSimulation, type HypothesesSimulation } from "@/lib/simulation";
+
+const FRAIS_MAX = 100_000_000;
+
+function borneFrais(n: number, label: string) {
+  if (!Number.isFinite(n) || n < 0 || n > FRAIS_MAX || !Number.isInteger(n)) {
+    throw new Error(`${label} invalide (entier €, 0…${FRAIS_MAX}).`);
+  }
+  return n;
+}
+
+/** Priorité alignée UI courtier : fiscal → H-base (revues) → revenu_retenu → déclaré. */
+async function revenuMensuelPourSimulation(dossierId: string, dossier: {
+  revenu: number;
+  revenu_coemprunteur: number;
+  revenu_retenu: number | null;
+  revenu_fiscal: string | number | null;
+  revenu_fiscal_co: string | number | null;
+  nom_emprunteur: string | null;
+  nom_coemprunteur: string | null;
+  created_at: Date;
+}): Promise<{ revenuMensuel: number; sourceRevenu: string }> {
+  if (dossier.revenu_fiscal != null || dossier.revenu_fiscal_co != null) {
+    const emp = dossier.revenu_fiscal != null ? Number(dossier.revenu_fiscal) : Number(dossier.revenu);
+    const co = dossier.revenu_fiscal_co != null
+      ? Number(dossier.revenu_fiscal_co)
+      : Number(dossier.revenu_coemprunteur);
+    return {
+      revenuMensuel: emp + co,
+      sourceRevenu: "revenu fiscal retenu",
+    };
+  }
+
+  const lot = await lotDocumentaire(dossierId);
+  const revues = await revuesNet(dossierId);
+  if (lot) {
+    const referenceISO = new Intl.DateTimeFormat("en-CA", {
+      year: "numeric", month: "2-digit", timeZone: "Europe/Paris",
+    }).format(dossier.created_at);
+    const nomEmprunteur = dossier.nom_emprunteur?.trim() || lot.nom;
+    const nomCo = dossier.nom_coemprunteur?.trim() || null;
+    const lignes = calculerRevenuRetenu({
+      lot,
+      nomEmprunteur,
+      nomCoemprunteur: nomCo,
+      revenuDeclare: Number(dossier.revenu),
+      revenuDeclareCo: Number(dossier.revenu_coemprunteur),
+      referenceISO: referenceISO.length === 7 ? `${referenceISO}-01` : referenceISO,
+      revues,
+    });
+    const foyer = montantsFoyerPourEstimation(lignes);
+    if (foyer.source === "retenu_valide") {
+      return {
+        revenuMensuel: foyer.emprunteur + foyer.coemprunteur,
+        sourceRevenu: "revenu retenu (validations humaines H-base)",
+      };
+    }
+  }
+
+  if (dossier.revenu_retenu != null) {
+    return {
+      revenuMensuel: Number(dossier.revenu_retenu) + Number(dossier.revenu_coemprunteur),
+      sourceRevenu: "revenu_retenu dossier + co déclaré",
+    };
+  }
+
+  return {
+    revenuMensuel: Number(dossier.revenu) + Number(dossier.revenu_coemprunteur),
+    sourceRevenu: "revenus déclarés (aucune validation humaine)",
+  };
+}
 
 export async function gererCredits(dossierId: string, form: FormData) {
   await exigerAccesDemo();
@@ -44,15 +116,17 @@ export async function gererCredits(dossierId: string, form: FormData) {
     );
   } else if (action === "nouvelle-simulation") {
     const taux = Number(form.get("tauxHypothese"));
-    const fraisAcquisition = Number(form.get("fraisAcquisition"));
-    const fraisGarantie = Number(form.get("fraisGarantie"));
+    const fraisAcquisition = borneFrais(Number(form.get("fraisAcquisition")), "Frais d’acquisition");
+    const fraisGarantie = borneFrais(Number(form.get("fraisGarantie")), "Frais de garantie");
     const duree = Number(form.get("dureeAnnees"));
-    if (![taux, fraisAcquisition, fraisGarantie, duree].every((n) => Number.isFinite(n))) {
-      throw new Error("Hypothèses invalides.");
+    if (!Number.isFinite(taux) || !Number.isFinite(duree)) throw new Error("Hypothèses invalides.");
+    if (taux < 0 || taux > 30 || duree < 1 || duree > 30 || !Number.isInteger(duree)) {
+      throw new Error("Bornes hypothèses (taux 0–30 %, durée 1–30 ans entière).");
     }
-    if (taux < 0 || taux > 30 || duree < 1 || duree > 30) throw new Error("Bornes hypothèses.");
     const { rows: [dossier] } = await db.query(
-      `SELECT prix, apport, revenu, revenu_coemprunteur, charges FROM dossiers WHERE id::text = $1`,
+      `SELECT prix, apport, revenu, revenu_coemprunteur, charges, revenu_retenu,
+              revenu_fiscal, revenu_fiscal_co, nom_emprunteur, nom_coemprunteur, created_at
+       FROM dossiers WHERE id::text = $1`,
       [dossierId],
     );
     if (!dossier) throw new Error("Dossier introuvable.");
@@ -60,19 +134,21 @@ export async function gererCredits(dossierId: string, form: FormData) {
       `SELECT COALESCE(MAX(numero), 0) AS n FROM simulations WHERE dossier_id::text = $1`,
       [dossierId],
     );
+    const { revenuMensuel, sourceRevenu } = await revenuMensuelPourSimulation(dossierId, dossier);
     const hypotheses: HypothesesSimulation = {
       tauxHypothese: taux,
       dureeAnnees: duree,
       prix: dossier.prix,
       apport: dossier.apport,
-      revenuMensuel: Number(dossier.revenu) + Number(dossier.revenu_coemprunteur),
+      revenuMensuel,
       encoursMensuels: Number(dossier.charges),
       fraisAcquisition,
       fraisGarantie,
       assuranceMensuelleIncluse: true,
       vue: "mensualite_capitale",
       noteHypotheses:
-        "Taux = hypothèse de calcul (pas une offre). Frais d’acquisition / garantie documentés pour comparaison.",
+        `Taux = hypothèse de calcul (pas une offre). Frais d’acquisition / garantie documentés. `
+        + `Revenu mensuel simulation : ${sourceRevenu}.`,
     };
     const resultat = calculerSimulation(hypotheses);
     const numero = Number(max.n) + 1;
