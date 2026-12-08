@@ -16,7 +16,21 @@ export async function analyserLot(id: string, form: FormData) {
   const annee = Number(form.get("annee"));
   const roleBrut = String(form.get("personneRole") ?? "emprunteur");
   const personneRole = roleBrut === "coemprunteur" || roleBrut === "commun" ? roleBrut : "emprunteur";
-  const typeFichiers = [["identite", "carte"], ["bulletin", "bulletins"], ["fiscal", "fiscal"]] as const;
+  const typeFichiers = [
+    ["identite", "carte"],
+    ["bulletin", "bulletins"],
+    ["fiscal", "fiscal"],
+    ["bail", "bail"],
+    ["compromis", "compromis"],
+    ["caf", "caf"],
+    ["livret", "livret"],
+    ["cadastre", "cadastre"],
+    ["plan", "plan"],
+    ["facture", "facture"],
+    ["releve", "releve"],
+    ["tableau", "tableau"],
+    ["offre", "offre"],
+  ] as const;
   const fichiers = typeFichiers.flatMap(([type, champ]) => form.getAll(champ).flatMap(
     (fichier) => fichier instanceof File && fichier.size ? [{ type, fichier }] : [],
   ));
@@ -24,7 +38,9 @@ export async function analyserLot(id: string, form: FormData) {
     return { erreur: "Renseigne le nom complet et l’année des bulletins à contrôler." };
   }
   if (!fichiers.length || fichiers.length > maxPagesLot || fichiers.reduce((a, b) => a + b.fichier.size, 0) > tailleDossier) {
-    return { erreur: "Ajoute au moins un fichier, dans la limite de 18 pages et 25 Mo par envoi." };
+    return {
+      erreur: `Ajoute au moins un fichier, dans la limite de ${maxPagesLot} pages et 25 Mo par envoi. Découpe le dossier par type si besoin.`,
+    };
   }
   const db = await database();
   const { rows: [dossier] } = await db.query(
@@ -58,14 +74,16 @@ export async function analyserLot(id: string, form: FormData) {
         continue;
       }
       try {
-        const pages = await lecteur.lire(lu.contenu, lu.type, pagesRestantes);
+        const pages = await lecteur.lire(lu.contenu, lu.type, pagesRestantes, undefined, type);
         pagesRestantes -= pages.length;
         resultats.push({
           id: randomUUID(), nom: lu.nom, type, pages, media: lu.type, contenu: lu.contenu,
           hash: lu.hash, personneRole,
         });
       } catch {
-        return { erreur: `${lu.nom} — lecture impossible. Vérifie que le fichier s’ouvre et envoie au plus 18 pages à la fois.` };
+        return {
+          erreur: `${lu.nom} — lecture impossible. Vérifie que le fichier s’ouvre et envoie au plus ${maxPagesLot} pages à la fois (découpe par type).`,
+        };
       }
     }
   } finally {

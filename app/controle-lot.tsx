@@ -3,7 +3,7 @@ import { lireNet, type RevueNet } from "@/lib/net-verifie";
 import { interpreterDocument } from "@/app/courtier/interpreter-document";
 import { dedupeExtraits, libellesInterpretation, type Interpretation } from "@/lib/interpretation-documentaire";
 import Link from "next/link";
-import { couverture, euroCentimes, libelleMois, titulaire, type FichierLu, type LotLu } from "@/lib/lecture-dossier";
+import { couverture, euroCentimes, libelleMois, libellesTypePiece, titulaire, type FichierLu, type LotLu } from "@/lib/lecture-dossier";
 
 const etatsIA = {
   indisponible: "Lecture IA indisponible. Réessayer ou consulter la pièce.",
@@ -13,15 +13,7 @@ const etatsIA = {
 
 type PageAvecInterpretation = FichierLu["pages"][number] & { interpretation?: Interpretation | null };
 
-const types: Record<FichierLu["type"], string> = {
-  identite: "Identité",
-  bulletin: "Bulletin",
-  fiscal: "Fiscal",
-  releve: "Relevé",
-  tableau: "Tableau d’amortissement",
-  compromis: "Compromis",
-  offre: "Offre de prêt",
-};
+const types = libellesTypePiece;
 
 export default function ControleLot({
   lot, courtier = false, revues = [], nomCoemprunteur = null,
@@ -108,6 +100,12 @@ export default function ControleLot({
                   {" · "}Versé {page.netVerse === null ? "à vérifier" : euroCentimes(page.netVerse)}
                   {" · "}Avant impôt {page.netAvantImpot === null ? "à vérifier" : euroCentimes(page.netAvantImpot)}
                 </small>}
+                {fichier.type === "bail" && <small>
+                  Loyer {page.loyerMensuel == null ? "à vérifier" : euroCentimes(page.loyerMensuel)}
+                  {" · "}Charges {page.chargesLocatives == null ? "—" : euroCentimes(page.chargesLocatives)}
+                  {page.dureeBail ? ` · Durée ${page.dureeBail}` : ""}
+                </small>}
+                {page.champsManquants?.length ? <small> À saisir : {page.champsManquants.join(", ")}</small> : null}
               </span>
             </Link>
           </li>
