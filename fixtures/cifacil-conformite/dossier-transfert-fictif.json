@@ -1,0 +1,139 @@
+{
+  "schema": "jacques-dossier-fictif-v1",
+  "dossierId": "f6a11111-1111-4111-8111-1111111111a1",
+  "reference": "DEMO-PHASE6-A",
+  "ouvertLe": "2026-02-10T09:00:00.000Z",
+  "cabinetId": "cabinet-fictif-nord",
+  "agenceId": "orpi-a-fictif",
+  "statut": "etude",
+  "personnes": [
+    {
+      "role": "emprunteur",
+      "civilite": "Mme",
+      "nom": "Martin",
+      "prenom": "Camille",
+      "dateNaissance": "1990-05-12",
+      "adresse": "12 rue des Lilas fictive",
+      "codePostal": "59000",
+      "ville": "Lille"
+    }
+  ],
+  "champsVerifies": [
+    {
+      "zone": "revenus",
+      "champ": "net_imposable_mensuel",
+      "valeur": "2450.00",
+      "unite": "EUR",
+      "source": "bulletin",
+      "page": 1,
+      "statutRevue": "valide_humain",
+      "verifiePar": "courtier-nord",
+      "verifieLe": "2026-02-11T10:15:00.000Z"
+    },
+    {
+      "zone": "revenus",
+      "champ": "cumul_annuel_bulletin",
+      "valeur": "29400.00",
+      "unite": "EUR",
+      "source": "bulletin",
+      "page": 1,
+      "statutRevue": "valide_humain",
+      "verifiePar": "courtier-nord",
+      "verifieLe": "2026-02-11T10:16:00.000Z"
+    },
+    {
+      "zone": "fiscalite",
+      "champ": "revenus_globaux_avis",
+      "valeur": "28900.00",
+      "unite": "EUR",
+      "source": "avis_fiscal",
+      "page": 2,
+      "statutRevue": "a_expliquer",
+      "verifiePar": "courtier-nord",
+      "verifieLe": "2026-02-11T10:20:00.000Z"
+    },
+    {
+      "zone": "emploi",
+      "champ": "employeur",
+      "valeur": "Entreprise Fictive Nord SA",
+      "source": "bulletin",
+      "page": 1,
+      "statutRevue": "valide_humain",
+      "verifiePar": "courtier-nord",
+      "verifieLe": "2026-02-11T10:18:00.000Z"
+    }
+  ],
+  "pieces": [
+    {
+      "pieceId": "f6b11111-1111-4111-8111-1111111111b1",
+      "categorie": "bulletin",
+      "libelle": "Bulletin décembre 2025 — Camille Martin (fictif)",
+      "personneRole": "emprunteur",
+      "mois": "2025-12",
+      "nomFichier": "camille-martin-bulletin-2025-12.pdf",
+      "pages": 2,
+      "cheminFixture": "fixtures/cifacil-conformite/pieces/camille-martin-bulletin-2025-12.pdf",
+      "etat": "lisible"
+    },
+    {
+      "pieceId": "f6b11111-1111-4111-8111-1111111111b2",
+      "categorie": "avis_fiscal",
+      "libelle": "Avis 2025 — Camille Martin (fictif)",
+      "personneRole": "emprunteur",
+      "mois": null,
+      "nomFichier": "camille-martin-avis-2025.pdf",
+      "pages": 3,
+      "cheminFixture": "fixtures/cifacil-conformite/pieces/camille-martin-avis-2025.pdf",
+      "etat": "lisible"
+    },
+    {
+      "pieceId": "f6b11111-1111-4111-8111-1111111111b3",
+      "categorie": "identite",
+      "libelle": "CNI Camille Martin (fictif)",
+      "personneRole": "emprunteur",
+      "mois": null,
+      "nomFichier": "camille-martin-cni.pdf",
+      "pages": 1,
+      "cheminFixture": "fixtures/cifacil-conformite/pieces/camille-martin-cni.pdf",
+      "etat": "recue"
+    }
+  ],
+  "extractions": [
+    {
+      "extractionId": "f6e11111-1111-4111-8111-1111111111e1",
+      "pieceId": "f6b11111-1111-4111-8111-1111111111b1",
+      "methode": "regle+ollama_local",
+      "contenu": { "net_imposable": "2450.00", "page": 1 }
+    }
+  ],
+  "caches": [
+    { "cacheId": "f6c11111-1111-4111-8111-1111111111c1", "cle": "ocr:f6b11111-1111-4111-8111-1111111111b1", "octets": 1200 }
+  ],
+  "exports": [],
+  "journal": [
+    {
+      "at": "2026-02-10T09:00:00.000Z",
+      "acteur": "client-demo",
+      "evenement": "ouverture_dossier",
+      "detail": "Dossier fictif Phase 6"
+    },
+    {
+      "at": "2026-02-10T09:05:00.000Z",
+      "acteur": "client-demo",
+      "evenement": "depot_piece",
+      "detail": "bulletin 2025-12"
+    },
+    {
+      "at": "2026-02-11T10:15:00.000Z",
+      "acteur": "courtier-nord",
+      "evenement": "validation_champ",
+      "detail": "net_imposable_mensuel"
+    }
+  ],
+  "mesureRessaisie": {
+    "champsMappes": 4,
+    "champsEncoreManuelsEstimes": 6,
+    "piecesClassees": 3,
+    "note": "Hypothèse H-cif — à mesurer avec Jacques sur reprise manuelle Cifacil ; non validé"
+  }
+}

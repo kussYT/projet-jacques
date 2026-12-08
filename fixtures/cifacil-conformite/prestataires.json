@@ -1,0 +1,93 @@
+{
+  "schema": "jacques-prestataires-v1",
+  "statut": "draft_non_valide",
+  "misAJourLe": "2026-12-08",
+  "choixIa": {
+    "moteur": "ollama_local",
+    "endpoint": "127.0.0.1:11434",
+    "iaExterne": false,
+    "note": "Aucun envoi de pièce vers une IA cloud. Choix documenté pour registre et notices."
+  },
+  "prestataires": [
+    {
+      "id": "P1",
+      "nom": "Hebergeur VPS demo test",
+      "role": "hebergement_app_pg",
+      "paysHypothese": "FR",
+      "donnees": "dossiers_fictifs_demo",
+      "entrainementIa": false,
+      "contratArt28": "a_produire",
+      "clausesManquantes": ["retention", "support", "sous_traitants_ulterieurs"]
+    },
+    {
+      "id": "P2",
+      "nom": "Stockage fichiers pieces",
+      "role": "volume_app",
+      "paysHypothese": "FR",
+      "donnees": "binaires_pieces_fictives",
+      "entrainementIa": false,
+      "contratArt28": "inclus_vps_a_confirmer",
+      "clausesManquantes": ["purge", "acces_support"]
+    },
+    {
+      "id": "P3",
+      "nom": "Ollama local",
+      "role": "interpretation_documentaire",
+      "paysHypothese": "local",
+      "donnees": "texte_extrait",
+      "entrainementIa": false,
+      "contratArt28": "na_pas_de_tiers",
+      "clausesManquantes": []
+    },
+    {
+      "id": "P4",
+      "nom": "Tesseract / PDF.js",
+      "role": "ocr_local",
+      "paysHypothese": "local",
+      "donnees": "images_pages",
+      "entrainementIa": false,
+      "contratArt28": "na",
+      "clausesManquantes": []
+    },
+    {
+      "id": "P5",
+      "nom": "Canal email SMS relances",
+      "role": "notification_statut",
+      "paysHypothese": "ouvert",
+      "donnees": "metadonnees_sans_montant",
+      "entrainementIa": false,
+      "contratArt28": "a_produire_si_active",
+      "clausesManquantes": ["pays", "retention"]
+    },
+    {
+      "id": "P6",
+      "nom": "GitHub code public",
+      "role": "depot_code",
+      "paysHypothese": "hors_traitement_client",
+      "donnees": "aucune_donnee_client",
+      "entrainementIa": false,
+      "contratArt28": "hors_perimetre_client",
+      "clausesManquantes": ["separer_code_donnees_video"]
+    },
+    {
+      "id": "P7",
+      "nom": "Cifacil / Kereis",
+      "role": "logiciel_reseau_courtier",
+      "paysHypothese": "siege",
+      "donnees": "hors_integration_api",
+      "entrainementIa": false,
+      "contratArt28": "pas_d_api",
+      "clausesManquantes": ["mandat", "import", "droits"]
+    },
+    {
+      "id": "P8",
+      "nom": "Sauvegarde / supervision",
+      "role": "ops",
+      "paysHypothese": "ouvert",
+      "donnees": "backups_db",
+      "entrainementIa": false,
+      "contratArt28": "a_produire",
+      "clausesManquantes": ["restauration", "purge_backups"]
+    }
+  ]
+}
