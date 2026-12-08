@@ -60,16 +60,20 @@ export async function rejouerRevueNet(id: string) {
   if (!(await exigerDroitRevue(id, "lire_piece"))) return;
   const db = await database();
   const { rows: [revue] } = await db.query(
-    `SELECT r.page, r.montant_centimes, f.contenu, f.media_type FROM revues_net r
+    `SELECT r.page, r.montant_centimes, f.contenu, f.media_type,
+            f.contenu_lecture, f.media_type_lecture, f.statut_lecture
+     FROM revues_net r
      JOIN fichiers_analyses f ON f.id = r.fichier_id WHERE r.id = $1`, [id],
   );
-  if (!revue) return;
+  if (!revue || revue.statut_lecture === "manuel") return;
 
   const lecteur = lecteurDossier();
   let texte = "";
+  const media = revue.media_type_lecture || revue.media_type;
+  const contenu = revue.contenu_lecture || revue.contenu;
   try {
-    await lecteur.lire(revue.contenu, revue.media_type, maxPagesLot, (numero, contenu) => {
-      if (numero === revue.page) texte = contenu;
+    await lecteur.lire(contenu, media, maxPagesLot, (numero, contenuPage) => {
+      if (numero === revue.page) texte = contenuPage;
     });
   } finally {
     await lecteur.fermer().catch(() => undefined);
