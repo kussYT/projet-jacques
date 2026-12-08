@@ -9,6 +9,8 @@ import { lirePiece } from "@/lib/pieces";
 import { lecteurDossier, maxPagesLot } from "@/lib/ocr-dossier";
 import { tailleDossier } from "@/lib/dossier";
 import type { FichierLu } from "@/lib/lecture-dossier";
+import { doubleLecturePages } from "@/lib/double-lecture";
+import { lireConfigOllama } from "@/lib/ollama-config";
 
 export async function analyserLot(id: string, form: FormData) {
   await exigerAccesDemo();
@@ -16,7 +18,21 @@ export async function analyserLot(id: string, form: FormData) {
   const annee = Number(form.get("annee"));
   const roleBrut = String(form.get("personneRole") ?? "emprunteur");
   const personneRole = roleBrut === "coemprunteur" || roleBrut === "commun" ? roleBrut : "emprunteur";
-  const typeFichiers = [["identite", "carte"], ["bulletin", "bulletins"], ["fiscal", "fiscal"]] as const;
+  const typeFichiers = [
+    ["identite", "carte"],
+    ["bulletin", "bulletins"],
+    ["fiscal", "fiscal"],
+    ["bail", "bail"],
+    ["compromis", "compromis"],
+    ["caf", "caf"],
+    ["livret", "livret"],
+    ["cadastre", "cadastre"],
+    ["plan", "plan"],
+    ["facture", "facture"],
+    ["releve", "releve"],
+    ["tableau", "tableau"],
+    ["offre", "offre"],
+  ] as const;
   const fichiers = typeFichiers.flatMap(([type, champ]) => form.getAll(champ).flatMap(
     (fichier) => fichier instanceof File && fichier.size ? [{ type, fichier }] : [],
   ));
@@ -24,7 +40,9 @@ export async function analyserLot(id: string, form: FormData) {
     return { erreur: "Renseigne le nom complet et l’année des bulletins à contrôler." };
   }
   if (!fichiers.length || fichiers.length > maxPagesLot || fichiers.reduce((a, b) => a + b.fichier.size, 0) > tailleDossier) {
-    return { erreur: "Ajoute au moins un fichier, dans la limite de 18 pages et 25 Mo par envoi." };
+    return {
+      erreur: `Ajoute au moins un fichier, dans la limite de ${maxPagesLot} pages et 25 Mo par envoi. Découpe le dossier par type si besoin.`,
+    };
   }
   const db = await database();
   const { rows: [dossier] } = await db.query(
@@ -58,14 +76,25 @@ export async function analyserLot(id: string, form: FormData) {
         continue;
       }
       try {
-        const pages = await lecteur.lire(lu.contenu, lu.type, pagesRestantes);
+        const textes = new Map<number, string>();
+        let pages = await lecteur.lire(
+          lu.contenu, lu.type, pagesRestantes,
+          (numero, texte) => { textes.set(numero, texte); },
+          type,
+        );
+        const configOllama = lireConfigOllama();
+        if (configOllama.active) {
+          pages = await doubleLecturePages({ pages, textes, type, config: configOllama });
+        }
         pagesRestantes -= pages.length;
         resultats.push({
           id: randomUUID(), nom: lu.nom, type, pages, media: lu.type, contenu: lu.contenu,
           hash: lu.hash, personneRole,
         });
       } catch {
-        return { erreur: `${lu.nom} — lecture impossible. Vérifie que le fichier s’ouvre et envoie au plus 18 pages à la fois.` };
+        return {
+          erreur: `${lu.nom} — lecture impossible. Vérifie que le fichier s’ouvre et envoie au plus ${maxPagesLot} pages à la fois (découpe par type).`,
+        };
       }
     }
   } finally {
