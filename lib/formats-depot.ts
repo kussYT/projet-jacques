@@ -357,7 +357,6 @@ function lancerLimite(
   });
 }
 
-let cacheUnshareNet: boolean | null = null;
 let cacheBwrap: boolean | null = null;
 
 async function sondeOk(commande: string, args: string[]): Promise<boolean> {
@@ -369,25 +368,40 @@ async function sondeOk(commande: string, args: string[]): Promise<boolean> {
   }
 }
 
-/** true si `unshare --net` fonctionne. */
-async function unshareNetDisponible(): Promise<boolean> {
-  if (cacheUnshareNet !== null) return cacheUnshareNet;
-  if (!(await commandeDansPath("unshare"))) {
-    cacheUnshareNet = false;
-    return false;
-  }
-  cacheUnshareNet = await sondeOk("unshare", ["--net", "--map-root-user", "--", "true"]);
-  return cacheUnshareNet;
-}
+/**
+ * Chemins en lecture seule exposés à LibreOffice dans bwrap.
+ * Pas de `/` entier : évite file:// vers .env / home / autres tmp.
+ */
+const BWRAP_RO_BINDS = [
+  "/usr",
+  "/lib",
+  "/lib64",
+  "/bin",
+  "/sbin",
+  "/etc/fonts",
+  "/etc/libreoffice",
+  "/etc/papersize",
+  "/etc/passwd",
+  "/etc/group",
+  "/etc/nsswitch.conf",
+  "/etc/localtime",
+  "/var/cache/fontconfig",
+] as const;
 
-/** bubblewrap : isolation FS + réseau si présent sur le VPS. */
+/** bubblewrap avec jail FS minimal + sans réseau. */
 async function bwrapDisponible(): Promise<boolean> {
   if (cacheBwrap !== null) return cacheBwrap;
   if (!(await commandeDansPath("bwrap"))) {
     cacheBwrap = false;
     return false;
   }
-  cacheBwrap = await sondeOk("bwrap", ["--unshare-net", "--ro-bind", "/", "/", "--dev", "/dev", "true"]);
+  cacheBwrap = await sondeOk("bwrap", [
+    "--unshare-net",
+    "--ro-bind-try", "/usr", "/usr",
+    "--ro-bind-try", "/bin", "/bin",
+    "--dev", "/dev",
+    "true",
+  ]);
   return cacheBwrap;
 }
 
@@ -410,34 +424,38 @@ async function ecrireProfilLibreOffice(profileRoot: string) {
 
 type LancementIsole = { commande: string; args: string[] };
 
+function argsBwrapLibreOffice(bin: string, loArgs: string[], dossier: string): string[] {
+  const binds: string[] = [];
+  for (const chemin of BWRAP_RO_BINDS) {
+    binds.push("--ro-bind-try", chemin, chemin);
+  }
+  return [
+    "--die-with-parent",
+    "--new-session",
+    "--unshare-net",
+    "--unshare-pid",
+    ...binds,
+    "--dev", "/dev",
+    "--proc", "/proc",
+    "--tmpfs", "/tmp",
+    "--tmpfs", "/home",
+    "--tmpfs", "/root",
+    "--tmpfs", "/var/tmp",
+    "--bind", dossier, dossier,
+    "--chdir", dossier,
+    bin,
+    ...loArgs,
+  ];
+}
+
 async function lancementLibreOfficeIsole(
   bin: string,
   loArgs: string[],
   dossier: string,
 ): Promise<LancementIsole | null> {
-  if (await bwrapDisponible()) {
-    // FS : root en lecture seule, seul le tmp de conversion est en écriture ; pas de réseau.
-    return {
-      commande: "bwrap",
-      args: [
-        "--die-with-parent",
-        "--new-session",
-        "--unshare-net",
-        "--ro-bind", "/", "/",
-        "--dev", "/dev",
-        "--bind", dossier, dossier,
-        "--chdir", dossier,
-        bin,
-        ...loArgs,
-      ],
-    };
-  }
-  // Pas de jail FS : on exige au moins l’isolation réseau, sinon pas de conversion.
-  if (!(await unshareNetDisponible())) return null;
-  return {
-    commande: "unshare",
-    args: ["--net", "--map-root-user", "--", bin, ...loArgs],
-  };
+  // Uniquement bwrap avec FS minimal — pas de fallback unshare (file:// hôte).
+  if (!(await bwrapDisponible())) return null;
+  return { commande: "bwrap", args: argsBwrapLibreOffice(bin, loArgs, dossier) };
 }
 
 async function convertirOfficeEnPdf(contenu: Buffer, extension: string): Promise<Buffer | null> {
@@ -462,7 +480,7 @@ async function convertirOfficeEnPdf(contenu: Buffer, extension: string): Promise
       source,
     ];
     const lance = await lancementLibreOfficeIsole(bin, loArgs, dossier);
-    // Sans bwrap ni unshare --net : on refuse de convertir (statut manuel côté appelant).
+    // Sans bwrap (jail FS) : pas de conversion — statut manuel côté appelant.
     if (!lance) return null;
     await lancerLimite(lance.commande, lance.args, { cwd: dossier, timeoutMs: TIMEOUT_CONVERSION_MS });
     const pdf = await readFile(join(dossier, "source.pdf"));
