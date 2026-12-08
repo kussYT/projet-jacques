@@ -1,4 +1,5 @@
 import { reponseRefusDemo, verifierAccesDemo } from "@/lib/acces-demo";
+import { acteurDepuisRequete, dossierParId, refuserPieceSiBesoin } from "@/lib/acces-pieces";
 import { database } from "@/lib/db";
 import { bulletinDemo, euros } from "@/lib/estimation";
 
@@ -6,6 +7,12 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const refus = verifierAccesDemo(request.headers.get("authorization"));
   if (refus) return reponseRefusDemo(refus);
   const { id } = await params;
+  const acteur = acteurDepuisRequete(request);
+  const meta = await dossierParId(id);
+  if (!meta) return new Response(null, { status: 404 });
+  const bloque = refuserPieceSiBesoin(acteur, meta);
+  if (bloque) return bloque;
+
   const requete = new URL(request.url).searchParams;
   const bulletin = requete.has("bulletin");
   const categorie = requete.get("categorie");

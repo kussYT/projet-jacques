@@ -9,6 +9,7 @@ export default function Home() {
       <div className="cta-group">
         <Link className="button" href="/client">Créer un dossier <span aria-hidden="true">↗</span></Link>
         <Link className="button secondary" href="/courtier">Espace courtier <span aria-hidden="true">↗</span></Link>
+        <Link className="button secondary" href="/demo-acteur">Acteur démo cabinets <span aria-hidden="true">↗</span></Link>
       </div>
     </section>
   );

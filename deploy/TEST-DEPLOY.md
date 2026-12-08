@@ -32,13 +32,14 @@ Le script appelle `scripts/deploy-vps.sh` avec `JACQUES_REF`, puis sous l’user
 
 - sauf `JACQUES_SEED_PREUVE=0` → `node scripts/seed-preuve-clic.mjs`
 - sauf `JACQUES_SEED_DOSSIER_C=0` → `node scripts/seed-dossier-c.mjs` (Phase 4 crédits / simulation)
+- sauf `JACQUES_SEED_CABINETS=0` → `node scripts/seed-cabinets-agences.mjs` (Phase 5 cabinets / agences)
 
 Pour un SHA nu : pousser un tag léger (`git tag test/<sha-court> <sha> && git push origin test/<sha-court>`) puis `JACQUES_REF=test/<sha-court>`.
 
-Exemple Phase 4 :
+Exemple Phase 5 :
 
 ```bash
-JACQUES_REF=cursor/jacq-phase4-credits-simulation-0acc bash scripts/deploy-test-vps.sh
+JACQUES_REF=cursor/jacq-phase5-cabinets-agences-5dd7 bash scripts/deploy-test-vps.sh
 ```
 
 ## Smoke
@@ -49,6 +50,7 @@ JACQUES_REF=cursor/jacq-phase4-credits-simulation-0acc bash scripts/deploy-test-
 - Corriger un montant → revenu retenu / foyer recalculés + alerte si écart fort
 - **Confirmer la proposition** sur un autre mois → décision conservée + moyenne H-base
 - Phase 4 : dossier **… — Dossier C crédits** → échéance `ECH PRÊT` → preuve relevé ; écarter BPPF ; demande Beta ouverte ; simulations V1/V2 (taux = hypothèse)
+- Phase 5 : `/demo-acteur` → **Agence Orpi A** → dossier Léa → liens pièce → **403** ; **Courtier Sud** ne voit pas dossiers Nord ; **Responsable Nord** → agrégats sans pièces
 
 ## Ne pas faire
 
