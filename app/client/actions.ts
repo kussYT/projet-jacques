@@ -95,9 +95,10 @@ export async function deposer(form: FormData) {
     );
     for (const piece of pieces) {
       await client.query(
-        `INSERT INTO justificatifs (dossier_id, categorie, nom, media_type, contenu, motif_identite, revision_identite, motif_lisibilite, contenu_hash, personne_role)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'emprunteur')`,
-        [id, piece.categorie, piece.nom, piece.type, piece.contenu, piece.motif, piece.revision, piece.motifLisibilite ?? null, piece.hash],
+        `INSERT INTO justificatifs (dossier_id, categorie, nom, media_type, contenu, motif_identite, revision_identite, motif_lisibilite, contenu_hash, personne_role, statut_lecture, detail_lecture)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'emprunteur',$10,$11)`,
+        [id, piece.categorie, piece.nom, piece.type, piece.contenu, piece.motif, piece.revision, piece.motifLisibilite ?? null, piece.hash,
+          piece.statutLecture, piece.detailLecture],
       );
     }
     await client.query("COMMIT");

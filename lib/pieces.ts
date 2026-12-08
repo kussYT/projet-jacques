@@ -2,11 +2,32 @@ import { createHash, randomUUID } from "node:crypto";
 import { estFaceIdentite } from "./identite";
 import { motifQualiteImage } from "./qualite-image";
 import { taillePiece } from "./dossier";
+import {
+  assainirNomFichier,
+  detecterFormat,
+  messageLectureManuelle,
+  mimeStockageSur,
+  motifFichierDangereux,
+  normaliserPourLecture,
+  zipSembleDangereux,
+  type StatutLecture,
+} from "./formats-depot";
 
-const signatures = {
-  "application/pdf": (b: Buffer) => b.subarray(0, 5).toString() === "%PDF-",
-  "image/png": (b: Buffer) => b.subarray(0, 8).toString("hex") === "89504e470d0a1a0a",
-  "image/jpeg": (b: Buffer) => b.subarray(0, 3).toString("hex") === "ffd8ff",
+export type PieceLue = {
+  nom: string;
+  /** MIME de stockage de l’original (assaini). */
+  type: string;
+  /** Contenu original conservé. */
+  contenu: Buffer;
+  /** Copie PDF/JPEG/PNG pour OCR — absente si statut manuel. */
+  contenuLecture: Buffer | null;
+  mediaLecture: string | null;
+  statutLecture: StatutLecture;
+  detailLecture: string | null;
+  motif: string | null;
+  motifLisibilite: string | null;
+  hash: string;
+  revision: string | null;
 };
 
 export function hashContenu(contenu: Buffer) {
@@ -15,21 +36,41 @@ export function hashContenu(contenu: Buffer) {
 
 export async function lirePiece(fichier: File, libelle: string, categorie?: string) {
   if (fichier.size > taillePiece) return { erreur: libelle + " — 10 Mo maximum." } as const;
+  if (!fichier.size) return { erreur: libelle + " — fichier vide." } as const;
+
   const contenu = Buffer.from(await fichier.arrayBuffer());
-  if (!Object.hasOwn(signatures, fichier.type) || !signatures[fichier.type as keyof typeof signatures](contenu)) {
-    return { erreur: libelle + " — choisis un PDF, un JPEG ou un PNG valide." } as const;
+  const nom = assainirNomFichier(fichier.name || "fichier");
+  const danger = motifFichierDangereux(contenu, nom);
+  if (danger) return { erreur: `${libelle} — ${danger}` } as const;
+
+  const format = detecterFormat(contenu, nom);
+  if (format.famille === "zip" && zipSembleDangereux(contenu)) {
+    return { erreur: `${libelle} — archive ZIP trop volumineuse ou suspecte (protection ZIP bomb).` } as const;
   }
+
+  const normalisation = await normaliserPourLecture(contenu, nom);
   const identite = categorie !== undefined && estFaceIdentite(categorie);
-  // Identité : PDF multi-pages accepté (JACQ docs réels) ; JPEG/PNG gardés.
-  const image = fichier.type === "image/jpeg" || fichier.type === "image/png";
-  const motif = (identite && image) || image ? await motifQualiteImage(contenu) : null;
+  const mediaLecture = normalisation.mediaLecture;
+  const imageLecture = mediaLecture === "image/jpeg" || mediaLecture === "image/png";
+  const contenuPourQualite = imageLecture && normalisation.contenuLecture
+    ? normalisation.contenuLecture
+    : (format.famille === "jpeg" || format.famille === "png" ? contenu : null);
+  const motifQualite = contenuPourQualite ? await motifQualiteImage(contenuPourQualite) : null;
+  const motifLisibilite = normalisation.statut === "manuel"
+    ? (normalisation.detail ?? messageLectureManuelle)
+    : (!identite && imageLecture ? motifQualite : null);
+
   return {
-    nom: fichier.name.slice(0, 255),
-    type: fichier.type,
+    nom,
+    type: mimeStockageSur(format),
     contenu,
-    motif,
-    motifLisibilite: !identite && image ? motif : null,
+    contenuLecture: normalisation.contenuLecture,
+    mediaLecture: normalisation.mediaLecture,
+    statutLecture: normalisation.statut,
+    detailLecture: normalisation.detail,
+    motif: identite ? motifQualite : null,
+    motifLisibilite,
     hash: hashContenu(contenu),
     revision: identite ? randomUUID() : null,
-  } as const;
+  } satisfies PieceLue;
 }

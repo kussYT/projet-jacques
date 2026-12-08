@@ -32,10 +32,12 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       </main></html>`, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
   }
   if (!piece?.fichier || bulletin) return new Response(null, { status: 404 });
+  const media = String(piece.type_fichier || "application/octet-stream");
+  const previsualisable = media === "application/pdf" || media.startsWith("image/");
   return new Response(new Uint8Array(piece.fichier), {
     headers: {
-      "Content-Type": piece.type_fichier,
-      "Content-Disposition": "inline",
+      "Content-Type": media,
+      "Content-Disposition": previsualisable ? "inline" : "attachment",
       "X-Content-Type-Options": "nosniff",
       "Content-Security-Policy": "sandbox",
       "Cache-Control": "no-store",

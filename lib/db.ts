@@ -81,7 +81,11 @@ export async function database() {
 
     ALTER TABLE fichiers_analyses
       ADD COLUMN IF NOT EXISTS personne_role text NOT NULL DEFAULT 'emprunteur',
-      ADD COLUMN IF NOT EXISTS contenu_hash text;
+      ADD COLUMN IF NOT EXISTS contenu_hash text,
+      ADD COLUMN IF NOT EXISTS statut_lecture text NOT NULL DEFAULT 'lisible',
+      ADD COLUMN IF NOT EXISTS detail_lecture text,
+      ADD COLUMN IF NOT EXISTS contenu_lecture bytea,
+      ADD COLUMN IF NOT EXISTS media_type_lecture text;
 
     CREATE TABLE IF NOT EXISTS revues_net (
       id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -106,7 +110,9 @@ export async function database() {
       ADD COLUMN IF NOT EXISTS revision_identite uuid,
       ADD COLUMN IF NOT EXISTS personne_role text NOT NULL DEFAULT 'emprunteur',
       ADD COLUMN IF NOT EXISTS motif_lisibilite text,
-      ADD COLUMN IF NOT EXISTS contenu_hash text;
+      ADD COLUMN IF NOT EXISTS contenu_hash text,
+      ADD COLUMN IF NOT EXISTS statut_lecture text NOT NULL DEFAULT 'lisible',
+      ADD COLUMN IF NOT EXISTS detail_lecture text;
 
     ALTER TABLE revues_net
       ADD COLUMN IF NOT EXISTS auteur text NOT NULL DEFAULT 'courtier';
