@@ -245,7 +245,7 @@ export default function Formulaire() {
         <label className="check"><input name="bulletin" type="checkbox" defaultChecked /> Joindre le bulletin de démonstration ({euros.format(bulletinDemo.revenu)} nets)</label>
         <p className="muted">PDF, JPEG ou PNG, jusqu’à 10 Mo par pièce et 25 Mo pour l’envoi initial. Photos : rotation EXIF respectée ; flou/sombre signalé sans relance auto.</p>
         <h3>Carte d’identité</h3>
-        <p className="muted">Ajoute une photo du recto et du verso en JPEG ou PNG. Tu peux les compléter après l’envoi.</p>
+        <p className="muted">Ajoute le recto et le verso en PDF, JPEG ou PNG. Tu peux les compléter après l’envoi.</p>
         <div className="depots">
           {Object.entries(facesIdentite).map(([categorie, libelle]) => <Depot key={categorie} categorie={categorie} libelle={libelle} />)}
         </div>

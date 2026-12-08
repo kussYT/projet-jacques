@@ -20,11 +20,9 @@ export async function lirePiece(fichier: File, libelle: string, categorie?: stri
     return { erreur: libelle + " — choisis un PDF, un JPEG ou un PNG valide." } as const;
   }
   const identite = categorie !== undefined && estFaceIdentite(categorie);
-  if (identite && fichier.type === "application/pdf") {
-    return { erreur: libelle + " — ajoute une photo au format JPEG ou PNG." } as const;
-  }
+  // Identité : PDF multi-pages accepté (JACQ docs réels) ; JPEG/PNG gardés.
   const image = fichier.type === "image/jpeg" || fichier.type === "image/png";
-  const motif = identite || image ? await motifQualiteImage(contenu) : null;
+  const motif = (identite && image) || image ? await motifQualiteImage(contenu) : null;
   return {
     nom: fichier.name.slice(0, 255),
     type: fichier.type,

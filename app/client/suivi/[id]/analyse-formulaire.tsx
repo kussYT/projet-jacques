@@ -3,9 +3,26 @@
 import { useState } from "react";
 import { analyserLot } from "./analyse-action";
 import { tailleDossier } from "@/lib/dossier";
+import { maxPagesLot } from "@/lib/lecture-dossier";
 import { rolesPersonne } from "@/lib/personnes";
 
 const formats = "application/pdf,image/jpeg,image/png";
+
+const slots: { name: string; label: string }[] = [
+  { name: "carte", label: "Pièce d’identité (PDF, JPEG ou PNG)" },
+  { name: "bulletins", label: "Bulletins de salaire" },
+  { name: "fiscal", label: "Justificatif fiscal" },
+  { name: "bail", label: "Bail / quittance de loyer" },
+  { name: "compromis", label: "Compromis de vente" },
+  { name: "caf", label: "Attestation CAF" },
+  { name: "livret", label: "Livret de famille" },
+  { name: "cadastre", label: "Extrait cadastral" },
+  { name: "plan", label: "Plan / RDC" },
+  { name: "facture", label: "Facture / justificatif de domicile" },
+  { name: "releve", label: "Relevé bancaire" },
+  { name: "tableau", label: "Tableau d’amortissement" },
+  { name: "offre", label: "Offre de prêt" },
+];
 
 export default function FormulaireAnalyse({
   id, nom, annee, nomCoemprunteur,
@@ -62,11 +79,15 @@ export default function FormulaireAnalyse({
       </label>
       <label>Année des 12 bulletins<input name="annee" type="number" min={2000} max={2100}
         defaultValue={annee ?? new Date().getFullYear() - 1} readOnly={!!annee} required /></label>
-      <label>Pièce d’identité<input name="carte" type="file" accept={formats} multiple /></label>
-      <label>Bulletins de salaire<input name="bulletins" type="file" accept={formats} multiple /></label>
-      <label>Justificatif fiscal<input name="fiscal" type="file" accept={formats} multiple /></label>
+      {slots.map(({ name, label }) => (
+        <label key={name}>{label}<input name={name} type="file" accept={formats} multiple /></label>
+      ))}
     </div>
-    <p className="muted">Données fictives. PDF, JPEG ou PNG. Jusqu’à 18 pages et 25 Mo par envoi. Un même fichier n’est pas déposé deux fois.</p>
+    <p className="muted">
+      Données fictives. PDF, JPEG ou PNG. Jusqu’à {maxPagesLot} pages et 25 Mo par envoi.
+      Un corpus plus long doit être découpé par type (identité, bulletins, fiscal, bail…).
+      Un même fichier n’est pas déposé deux fois. Champ illisible = à saisir / corriger, jamais inventé.
+    </p>
     <button disabled={envoi}>{envoi ? "Analyse en cours…" : "Déposer et analyser les documents"}</button>
     <p aria-live="polite">{message}</p>
   </form>;
