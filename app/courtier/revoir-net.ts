@@ -1,6 +1,8 @@
 "use server";
 
 import { exigerAccesDemo } from "@/lib/acces-demo";
+import { dossierPourFichierAnalyse, pieceInterdite } from "@/lib/acces-pieces";
+import { lireActeurDemo } from "@/lib/acteur-demo";
 
 import { revalidatePath } from "next/cache";
 import { database } from "@/lib/db";
@@ -13,6 +15,9 @@ export async function revoirNet(id: string, page: number, version: string, formu
   await exigerAccesDemo();
   const decision = formulaire.get("decision");
   if (decision !== "confirmer" && decision !== "corriger" && decision !== "illisible") return;
+
+  const meta = await dossierPourFichierAnalyse(id);
+  if (!meta || pieceInterdite(await lireActeurDemo(), meta)) return;
 
   const db = await database();
   const client = await db.connect();
@@ -57,16 +62,22 @@ export async function rejouerRevueNet(id: string) {
   if (!modele || /cloud/i.test(modele) || !/^\d+$/.test(id)) return;
   const db = await database();
   const { rows: [revue] } = await db.query(
-    `SELECT r.page, r.montant_centimes, f.contenu, f.media_type FROM revues_net r
+    `SELECT r.page, r.montant_centimes, f.id AS fichier_id, f.contenu, f.media_type,
+            f.contenu_lecture, f.media_type_lecture, f.statut_lecture
+     FROM revues_net r
      JOIN fichiers_analyses f ON f.id = r.fichier_id WHERE r.id = $1`, [id],
   );
-  if (!revue) return;
+  if (!revue || revue.statut_lecture === "manuel") return;
+  const meta = await dossierPourFichierAnalyse(String(revue.fichier_id));
+  if (!meta || pieceInterdite(await lireActeurDemo(), meta)) return;
 
   const lecteur = lecteurDossier();
   let texte = "";
+  const media = revue.media_type_lecture || revue.media_type;
+  const contenu = revue.contenu_lecture || revue.contenu;
   try {
-    await lecteur.lire(revue.contenu, revue.media_type, maxPagesLot, (numero, contenu) => {
-      if (numero === revue.page) texte = contenu;
+    await lecteur.lire(contenu, media, maxPagesLot, (numero, contenuPage) => {
+      if (numero === revue.page) texte = contenuPage;
     });
   } finally {
     await lecteur.fermer().catch(() => undefined);

@@ -1,6 +1,8 @@
 "use server";
 
 import { exigerAccesDemo } from "@/lib/acces-demo";
+import { dossierPourFichierAnalyse, pieceInterdite } from "@/lib/acces-pieces";
+import { lireActeurDemo } from "@/lib/acteur-demo";
 
 import { revalidatePath } from "next/cache";
 import { database } from "@/lib/db";
@@ -24,11 +26,19 @@ export async function interpreterDocument(id: string) {
   await exigerAccesDemo();
   const modele = process.env.OLLAMA_MODELE_DOCUMENTS?.trim();
   if (!modele || /cloud/i.test(modele) || !/^[0-9a-f-]{36}$/i.test(id)) return;
+
+  const meta = await dossierPourFichierAnalyse(id);
+  if (!meta) return;
+  if (pieceInterdite(await lireActeurDemo(), meta)) return;
+
   const db = await database();
   const { rows: [fichier] } = await db.query(
-    "SELECT contenu, media_type, type, pages FROM fichiers_analyses WHERE id::text = $1", [id],
+    `SELECT contenu, media_type, type, pages, statut_lecture,
+            contenu_lecture, media_type_lecture
+     FROM fichiers_analyses WHERE id::text = $1`, [id],
   );
   if (!fichier) return;
+  if (fichier.statut_lecture === "manuel") return;
 
   // Pages déjà tranchées par un humain : ne pas relancer ni écraser (JACQ-31).
   const { rows: protegees } = await db.query<{ page: number }>(
@@ -41,9 +51,11 @@ export async function interpreterDocument(id: string) {
   const textes = new Map<number, string>();
   const typePiece = fichier.type as TypePieceAnalyse;
   const pagesScript = (Array.isArray(fichier.pages) ? fichier.pages : []) as PageStockee[];
+  const mediaLecture = fichier.media_type_lecture || fichier.media_type;
+  const contenuLecture = fichier.contenu_lecture || fichier.contenu;
 
   try {
-    await lecteur.lire(fichier.contenu, fichier.media_type, maxPagesLot,
+    await lecteur.lire(contenuLecture, mediaLecture, maxPagesLot,
       (numero, texte) => {
         if (!pagesHumaines.has(numero)) textes.set(numero, texte);
       }, typePiece);

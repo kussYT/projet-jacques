@@ -78,7 +78,8 @@ export default async function Courtier({
     ? proposerRevenuCDI(lot, moisDepot, { role: "coemprunteur", nom: nomCo, revues })
     : null;
   const pieces = selection ? (await db.query(
-    `SELECT categorie, nom, motif_identite, verifiee_le, revision_identite, personne_role, motif_lisibilite
+    `SELECT categorie, nom, motif_identite, verifiee_le, revision_identite, personne_role, motif_lisibilite,
+            statut_lecture, detail_lecture
      FROM justificatifs WHERE dossier_id = $1 ORDER BY personne_role, categorie`, [selection.id],
   )).rows : [];
   const autresPieces = pieces.filter((piece) => !estFaceIdentite(piece.categorie));
@@ -204,9 +205,11 @@ export default async function Courtier({
         } : null,
       };
       const { rows: media } = await db.query(
-        "SELECT media_type FROM fichiers_analyses WHERE id::text = $1", [fichier.id],
+        `SELECT media_type, media_type_lecture FROM fichiers_analyses WHERE id::text = $1`, [fichier.id],
       );
-      if (media[0]?.media_type) preuveSelection.mediaType = media[0].media_type;
+      if (media[0]?.media_type_lecture || media[0]?.media_type) {
+        preuveSelection.mediaType = media[0].media_type_lecture || media[0].media_type;
+      }
       const { rows: decision } = await db.query(
         `SELECT decision FROM revues_net WHERE fichier_id::text = $1 AND page = $2 ORDER BY id DESC LIMIT 1`,
         [fichier.id, page.page],
@@ -518,7 +521,10 @@ export default async function Courtier({
                 <Link href={`/piece/${selection.id}?categorie=${encodeURIComponent(piece.categorie)}`} target="_blank">
                   <span><strong>{categoriesPieces[piece.categorie] ?? "Pièce complémentaire"}</strong>
                     <small>{piece.nom} · {rolesPersonne[piece.personne_role as keyof typeof rolesPersonne] ?? piece.personne_role}
-                      {piece.motif_lisibilite ? ` · ${piece.motif_lisibilite}` : ""}</small>
+                      {piece.statut_lecture === "manuel"
+                        ? ` · ${piece.detail_lecture || "Non lisible automatiquement, à traiter à la main"}`
+                        : piece.statut_lecture === "converti" ? " · converti pour lecture"
+                          : piece.motif_lisibilite ? ` · ${piece.motif_lisibilite}` : ""}</small>
                   </span>
                 </Link>
               </li>)}

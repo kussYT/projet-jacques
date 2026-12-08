@@ -76,6 +76,9 @@ export type FichierLu = {
   pages: PageLue[];
   /** Rattachement emprunteur / co-emprunteur / commun (JACQ-21 / preuve). */
   personneRole?: "emprunteur" | "coemprunteur" | "commun";
+  /** lisible | converti | manuel — JACQ formats fichiers. */
+  statutLecture?: "lisible" | "converti" | "manuel";
+  detailLecture?: string | null;
 };
 
 export type LotLu = {
