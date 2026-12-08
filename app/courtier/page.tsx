@@ -1,4 +1,7 @@
 import { exigerAccesDemo } from "@/lib/acces-demo";
+import { lireActeurDemo } from "@/lib/acteur-demo";
+import { dossiersVisiblesPour } from "@/lib/cabinets";
+import { lireJournal } from "@/lib/journal";
 import { euroCentimes, libelleMois } from "@/lib/lecture-dossier";
 import { proposerRevenuCDI } from "@/lib/revenu-cdi";
 import ControleLot from "@/app/controle-lot";
@@ -10,6 +13,7 @@ import { biens, categoriesPieces, euroDate, situations } from "@/lib/dossier";
 import { cabinetsDemo, rolesPersonne, situationsFamiliales } from "@/lib/personnes";
 import { estFaceIdentite, facesIdentite, statutIdentite } from "@/lib/identite";
 import { examiner, ouvrirDossier } from "./actions";
+import { ajouterNotePage, arreterRelanceReception, creerRelance } from "./suivi-actions";
 import { lignesSalairesPreuve } from "@/lib/salaires-preuve";
 import { rapprocherRevenus } from "@/lib/rapprochement-revenus";
 import { calculerRevenuRetenu, montantsFoyerPourEstimation } from "@/lib/revenu-retenu";
@@ -35,15 +39,30 @@ export default async function Courtier({
   searchParams: Promise<{ dossier?: string; preuve?: string; page?: string; citation?: string; focus?: string }>;
 }) {
   await exigerAccesDemo();
+  const acteur = await lireActeurDemo();
+  if (acteur.role === "agence") {
+    return (
+      <section className="page-title">
+        <h1>Dossiers clients</h1>
+        <p role="status">Vue agence : utilisez <Link href="/agence">l’espace agence</Link> (pas d’accès pièces).</p>
+      </section>
+    );
+  }
+  if (acteur.revoque) {
+    return (
+      <section className="page-title">
+        <h1>Dossiers clients</h1>
+        <p role="alert">Accès révoqué — invitation inactive.</p>
+        <p><Link href="/demo-acteur">Changer d’acteur</Link></p>
+      </section>
+    );
+  }
   const { dossier, preuve, page: pageParam, citation, focus } = await searchParams;
   const db = await database();
-  const { rows } = await db.query(`
-    SELECT id, nom, statut, prix, apport, duree, taux, revenu, charges, revenu_retenu,
-           bulletin_demo, type_fichier, complement, type_bien, situation, situation_coemprunteur, revenu_coemprunteur,
-           created_at, debut_cdi::text, debut_cdi_co::text, pieces_requises, revenu_fiscal, revenu_fiscal_co,
-           situation_familiale, cabinet_destinataire, nom_emprunteur, nom_coemprunteur
-    FROM dossiers ORDER BY created_at DESC
-  `);
+  const rows = (acteur.role === "courtier" || acteur.role === "responsable" || acteur.role === "collaborateur")
+    && acteur.cabinetId
+    ? await dossiersVisiblesPour(acteur)
+    : [];
   const selection = rows.find((row) => row.id === dossier);
   const lot = selection ? await lotDocumentaire(selection.id) : null;
   const revues = selection ? await revuesNet(selection.id) : [];
@@ -149,6 +168,12 @@ export default async function Courtier({
   const commissions = selection ? await commissionsDuDossier(selection.id) : [];
   const compromis = selection ? await compromisDuDossier(selection.id) : [];
   const simulations = selection ? await simulationsDuDossier(selection.id) : [];
+  const journal = selection ? await lireJournal(selection.id, acteur.role) : [];
+  const relances = selection ? (await db.query(
+    `SELECT id, piece_manquante, canal, modele, statut, motif_blocage, cree_le, envoyee_le, arretee_le
+     FROM relances WHERE dossier_id::text = $1 ORDER BY cree_le`,
+    [selection.id],
+  )).rows : [];
 
   let preuveSelection: PreuveSelection | null = null;
   if (selection && lot && preuve && pageParam) {
@@ -194,7 +219,17 @@ export default async function Courtier({
 
   return (
     <>
-      <div className="page-title"><h1>Dossiers clients</h1></div>
+      <div className="page-title">
+        <h1>Dossiers clients</h1>
+        <p className="muted">
+          Acteur : {acteur.label}
+          {acteur.cabinetId ? ` · ${cabinetsDemo[acteur.cabinetId as keyof typeof cabinetsDemo] ?? acteur.cabinetId}` : ""}
+          {" · "}
+          <Link href="/demo-acteur">changer</Link>
+          {" · "}
+          <Link href="/cabinet">cabinet</Link>
+        </p>
+      </div>
       <div className={`courtier${preuveSelection ? " courtier-preuve-ouverte" : ""}`}>
         <section className="inbox">
           <h2>Dossiers reçus <span className="compte">{rows.length}</span></h2>
@@ -221,9 +256,11 @@ export default async function Courtier({
                 {selection.situation_familiale && <p className="muted">
                   Situation familiale · {situationsFamiliales[selection.situation_familiale as keyof typeof situationsFamiliales] ?? selection.situation_familiale}
                 </p>}
-                {selection.cabinet_destinataire && <p className="muted">
-                  Cabinet · {cabinetsDemo[selection.cabinet_destinataire as keyof typeof cabinetsDemo] ?? selection.cabinet_destinataire}
+                {(selection.cabinet_id || selection.cabinet_destinataire) && <p className="muted">
+                  Cabinet · {cabinetsDemo[(selection.cabinet_id || selection.cabinet_destinataire) as keyof typeof cabinetsDemo]
+                    ?? selection.cabinet_id ?? selection.cabinet_destinataire}
                 </p>}
+                {selection.agence_id && <p className="muted">Origine agence · {selection.agence_id}</p>}
                 {consultation && <p className="date">Première consultation · {euroDate.format(consultation.date)}</p>}
                 {manquantes.length > 0 && <p className="date">{manquantes.length} pièce(s) requise(s) manquante(s)</p>}
               </div>
@@ -371,6 +408,63 @@ export default async function Courtier({
               <div><dt>Reste à vivre</dt><dd>{euros.format(resultat.reste)}</dd></div>
               <div><dt>Capacité d’emprunt</dt><dd>{euros.format(resultat.capacite)}</dd></div>
             </dl>
+          </section>
+          <section>
+            <h2>Journal du dossier (JACQ-47)</h2>
+            {journal.length === 0 && <p className="muted">Aucune entrée.</p>}
+            <ul>
+              {journal.map((e) => (
+                <li key={e.id}>
+                  {new Date(e.date).toLocaleString("fr-FR", { timeZone: "Europe/Paris" })}
+                  {" — "}<strong>{e.type}</strong>
+                  {e.page ? ` · p.${e.page}` : ""}
+                  {e.detail ? ` · ${e.detail}` : ""}
+                  {e.acteurCode ? ` · ${e.acteurCode}` : ""}
+                </li>
+              ))}
+            </ul>
+            <form action={ajouterNotePage} className="formulaire" style={{ maxWidth: "28rem" }}>
+              <input type="hidden" name="dossierId" value={selection.id} />
+              <label>Page<input name="page" type="number" min={1} defaultValue={1} required /></label>
+              <label>Note factuelle (pas de santé)<input name="detail" required maxLength={400} placeholder="Ex. Page 1 — identité lisible" /></label>
+              <button type="submit">Ajouter une note de page</button>
+            </form>
+            <p>
+              <a className="button secondary" href={`/courtier/export-journal?dossier=${encodeURIComponent(selection.id)}`}>
+                Export journal CSV (rôle filtré)
+              </a>
+            </p>
+          </section>
+          <section>
+            <h2>Relances ciblées (JACQ-48)</h2>
+            {relances.length === 0 && <p className="muted">Aucune relance.</p>}
+            <ul>
+              {relances.map((r) => (
+                <li key={r.id}>
+                  {r.piece_manquante} · {r.canal} · <strong>{r.statut}</strong>
+                  {r.motif_blocage ? ` · ${r.motif_blocage}` : ""}
+                  {(r.statut === "planifiee" || r.statut === "envoyee") && (
+                    <form action={arreterRelanceReception} style={{ display: "inline", marginLeft: ".5rem" }}>
+                      <input type="hidden" name="dossierId" value={selection.id} />
+                      <input type="hidden" name="pieceManquante" value={r.piece_manquante} />
+                      <button type="submit">Arrêter (pièce reçue)</button>
+                    </form>
+                  )}
+                </li>
+              ))}
+            </ul>
+            <form action={creerRelance} className="formulaire" style={{ maxWidth: "28rem" }}>
+              <input type="hidden" name="dossierId" value={selection.id} />
+              <label>Pièce manquante<input name="pieceManquante" defaultValue="identite" required /></label>
+              <label>Modèle
+                <select name="modele" defaultValue="piece_manquante_courriel">
+                  <option value="piece_manquante_courriel">Courriel discret</option>
+                  <option value="piece_manquante_sms">SMS discret</option>
+                </select>
+              </label>
+              <label><input type="checkbox" name="ocrSeul" value="1" /> Incertitude OCR seule (doit bloquer)</label>
+              <button type="submit">Envoyer / planifier relance</button>
+            </form>
           </section>
           {(prets.length > 0 || echeances.length > 0 || simulations.length > 0) && (
             <CreditsEncours

@@ -16,6 +16,9 @@ export default function Navigation() {
         <div className="nav-links">
           <Link href="/client" aria-current={chemin.startsWith("/client") ? "page" : undefined}>Client</Link>
           <Link href="/courtier" aria-current={chemin.startsWith("/courtier") ? "page" : undefined}>Courtier</Link>
+          <Link href="/cabinet" aria-current={chemin.startsWith("/cabinet") ? "page" : undefined}>Cabinet</Link>
+          <Link href="/agence" aria-current={chemin.startsWith("/agence") ? "page" : undefined}>Agence</Link>
+          <Link href="/demo-acteur" aria-current={chemin.startsWith("/demo-acteur") ? "page" : undefined}>Acteur démo</Link>
         </div>
       </nav>
     </header>

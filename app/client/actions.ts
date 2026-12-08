@@ -74,11 +74,24 @@ export async function deposer(form: FormData) {
     await client.query(
       `INSERT INTO dossiers (id, nom, prix, apport, duree, taux, revenu, charges, bulletin_demo,
                               type_bien, situation, situation_coemprunteur, revenu_coemprunteur, debut_cdi, debut_cdi_co, pieces_requises,
-                              situation_familiale, cabinet_destinataire, nom_emprunteur, nom_coemprunteur)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)`,
+                              situation_familiale, cabinet_destinataire, cabinet_id, nom_emprunteur, nom_coemprunteur,
+                              attribution_historique)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$18,$19,$20,$21::jsonb)`,
       [id, nom, prix, apport, duree, taux, revenu, charges, form.get("bulletin") === "on",
         typeBien, situation, situationCoemprunteur, revenuCoemprunteur, debut, debutCo, requises,
-        situationFamiliale, cabinetDestinataire, nomEmprunteur, nomCoemprunteur],
+        situationFamiliale, cabinetDestinataire, nomEmprunteur, nomCoemprunteur,
+        JSON.stringify([{
+          at: new Date().toISOString(),
+          de: null,
+          vers: cabinetDestinataire,
+          motif: "Choix client / dépôt",
+          acteur: "client-demo",
+        }])],
+    );
+    await client.query(
+      `INSERT INTO dossier_journal (dossier_id, type, acteur_code, acteur_role, detail)
+       VALUES ($1::uuid, 'depot', 'client-demo', 'client', $2)`,
+      [id, `Dépôt client → ${cabinetDestinataire}`],
     );
     for (const piece of pieces) {
       await client.query(
