@@ -7,7 +7,10 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:recette-unit": "node --test --experimental-strip-types lib/recette-points-arret.test.mjs",
+    "test:recette-e2e": "playwright test --config=playwright.config.ts",
+    "recette:phase7": "bash scripts/run-recette-phase7.sh"
   },
   "dependencies": {
     "@napi-rs/canvas": "^1.2.1",
@@ -21,6 +24,7 @@
     "tesseract.js": "^7.0.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.57.0",
     "@types/node": "^20",
     "@types/pg": "^8.23.1",
     "@types/react": "^19",
