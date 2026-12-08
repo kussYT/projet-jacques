@@ -18,6 +18,7 @@ Références projet : capacité VPS, cleanup disque, `jacques-vps-demo-status.md
 | `Caddyfile.jacques.snippet` | reverse proxy HTTPS + `noindex` |
 | `env.production.example` | modèle `.env` (secrets générés **sur le VPS**) |
 | `../scripts/deploy-vps.sh` | script idempotent à exécuter **sur le VPS** (via SSH) |
+| `../scripts/deploy-test-vps.sh` + `TEST-DEPLOY.md` | déployer une **branche/tag de PR** + seed fictif (sans merge `main`) |
 
 ## Ordre conseillé (self-hosted / WSL)
 
