@@ -102,10 +102,16 @@ export async function lireJournal(
     }));
 }
 
+/** Neutralise les préfixes formules tableur (=, +, -, @, tab). */
+export function neutraliserCelluleCsv(valeur: string): string {
+  const nettoye = valeur.replace(/[\r\n;]/g, " ");
+  return /^[=+\-@\t]/.test(nettoye) ? `'${nettoye}` : nettoye;
+}
+
 export function exporterJournalCsv(entrees: EntreeJournal[]): string {
   const lignes = ["date;type;acteur;role;page;detail"];
   for (const e of entrees) {
-    const detail = (e.detail ?? "").replace(/[\r\n;]/g, " ");
+    const detail = neutraliserCelluleCsv(e.detail ?? "");
     lignes.push([
       e.date,
       e.type,

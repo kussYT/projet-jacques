@@ -2,6 +2,7 @@
 
 import { randomUUID } from "node:crypto";
 import { exigerAccesDemo } from "@/lib/acces-demo";
+import { exigerDroitDossier } from "@/lib/acces-pieces";
 import { revalidatePath } from "next/cache";
 import { database } from "@/lib/db";
 import { lotDocumentaire, revuesNet } from "@/lib/lots";
@@ -78,6 +79,7 @@ async function revenuMensuelPourSimulation(dossierId: string, dossier: {
 export async function gererCredits(dossierId: string, form: FormData) {
   await exigerAccesDemo();
   if (!/^[\da-f-]{36}$/i.test(dossierId)) throw new Error("Dossier invalide.");
+  if (!(await exigerDroitDossier(dossierId, "corriger"))) throw new Error("Dossier hors périmètre cabinet.");
   const action = String(form.get("action") ?? "");
   const db = await database();
 

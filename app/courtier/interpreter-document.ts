@@ -1,6 +1,7 @@
 "use server";
 
 import { exigerAccesDemo } from "@/lib/acces-demo";
+import { exigerDroitFichier } from "@/lib/acces-pieces";
 
 import { revalidatePath } from "next/cache";
 import { database } from "@/lib/db";
@@ -24,6 +25,8 @@ export async function interpreterDocument(id: string) {
   await exigerAccesDemo();
   const modele = process.env.OLLAMA_MODELE_DOCUMENTS?.trim();
   if (!modele || /cloud/i.test(modele) || !/^[0-9a-f-]{36}$/i.test(id)) return;
+  // Même matrice que /document-analyse : pas de lecture Ollama inter-cabinet / agence.
+  if (!(await exigerDroitFichier(id, "lire_piece"))) return;
   const db = await database();
   const { rows: [fichier] } = await db.query(
     "SELECT contenu, media_type, type, pages FROM fichiers_analyses WHERE id::text = $1", [id],

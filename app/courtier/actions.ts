@@ -2,6 +2,7 @@
 
 import { exigerAccesDemo } from "@/lib/acces-demo";
 import { lireActeurDemo } from "@/lib/acteur-demo";
+import { exigerDroitDossier } from "@/lib/acces-pieces";
 import { peut } from "@/lib/cabinets";
 import { journaliser } from "@/lib/journal";
 
@@ -47,6 +48,7 @@ export async function ouvrirDossier(id: string) {
 
 export async function examiner(id: string, form: FormData) {
   await exigerAccesDemo();
+  if (!(await exigerDroitDossier(id, "corriger"))) return;
   const action = form.get("action");
   const db = await database();
   const client = await db.connect();
