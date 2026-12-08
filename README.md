@@ -20,9 +20,22 @@ Les identifiants fournis servent uniquement au développement local avec des don
 - `fixtures/serie-reference-2025/` — 12 nets versés Alex Moreau 2025 + `verite.json`
 - `fixtures/demo-documentaire/` — cas mixtes (doublon, scan, photo, illisible…)
 - `fixtures/bulletins-lot2a/` — 3 bulletins Interpréter (Alex Martin)
-- `fixtures/recette-abc/` — checklist dossiers A/B/C (roadmap)
+- `fixtures/recette-abc/` — checklist + `scenarios.json` dossiers A/B/C (Phase 7)
 
 Validation déterministe série 12/12 : `node scripts/valider-serie-reference.mjs`.
+
+### Recette Phase 7 (Lot 08, VM isolée)
+
+Scénarios, chrono, Kiilt, économie, essai payant : `docs/jacques-phase7-*.md`.  
+Automatisation (fixtures fictives, Playwright mobile Chrome) :
+
+```bash
+export DATABASE_URL='postgresql://jacques:jacques_local@127.0.0.1:55432/projet_jacques'
+npm run recette:phase7
+```
+
+Unitaires points d’arrêt seuls : `npm run test:recette-unit`.  
+**Pas** de pilote réel, **pas** de déploiement VPS dans cette commande.
 
 ## Interprétation documentaire IA locale
 

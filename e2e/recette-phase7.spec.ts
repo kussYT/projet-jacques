@@ -1,0 +1,76 @@
+import { test, expect } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+const scenarios = JSON.parse(
+  readFileSync(join(process.cwd(), "fixtures/recette-abc/scenarios.json"), "utf8"),
+);
+
+async function choisirActeur(page: import("@playwright/test").Page, label: string) {
+  await page.goto("/demo-acteur");
+  await expect(page.getByRole("heading", { name: /Acteur démo/i })).toBeVisible();
+  await Promise.all([
+    page.waitForURL(/\/(courtier|agence|cabinet|client)/),
+    page.locator("form").filter({ hasText: label }).locator("button").click(),
+  ]);
+}
+
+test.describe("JACQ-66 recette mobile A/B/C (fictif)", () => {
+  test("accueil + navigation client / courtier visibles", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.getByText("Projet Jacques").first()).toBeVisible();
+    await expect(page.getByRole("link", { name: /Créer un dossier/i })).toBeVisible();
+    await expect(page.getByRole("link", { name: /Espace courtier/i })).toBeVisible();
+  });
+
+  test("client : formulaire projet fictif (brouillon)", async ({ page }) => {
+    await page.goto("/client");
+    await expect(page.getByRole("heading", { name: /Mon projet immobilier/i })).toBeVisible();
+    await page.locator('input[name="nom"]').fill("Recette Phase7 Fictif A");
+    await page.locator('input[name="nomEmprunteur"]').fill("Alex Martin");
+    await expect(page.locator('input[name="prix"]')).toBeVisible();
+    await expect(page.getByRole("button", { name: /Reprendre le brouillon/i })).toBeVisible();
+  });
+
+  test("acteur démo : bascule courtier-nord puis agence", async ({ page }) => {
+    await choisirActeur(page, "Courtier · Cabinet fictif Nord");
+    await expect(page).toHaveURL(/courtier/);
+
+    await choisirActeur(page, "Agence Orpi A fictive");
+    await expect(page).toHaveURL(/agence/);
+    await expect(page.getByText(/accès pièces/i)).toBeVisible();
+  });
+
+  test("courtier : liste dossiers seed (preuve-clic / dossier C)", async ({ page }) => {
+    await choisirActeur(page, "Courtier · Cabinet fictif Nord");
+    await page.goto("/courtier");
+    await expect(page.getByRole("heading", { name: "Dossiers clients" })).toBeVisible({
+      timeout: 30_000,
+    });
+    await expect(
+      page.getByRole("button", { name: /Camille Martin & Jordan Leroy/i }).first(),
+    ).toBeVisible();
+  });
+
+  test("point d’arrêt 1 : agence ne doit pas servir le contenu pièce", async ({ page, request }) => {
+    await choisirActeur(page, "Agence Orpi A fictive");
+    await page.goto("/agence");
+    await expect(page.getByRole("heading", { name: /Espace agence/i })).toBeVisible();
+    await expect(page.getByText(/accès pièces/i)).toBeVisible();
+
+    const pieceLink = page.locator('a[href*="/piece/"]').first();
+    if (await pieceLink.count()) {
+      const href = await pieceLink.getAttribute("href");
+      expect(href).toBeTruthy();
+      const res = await request.get(href!);
+      expect(res.status(), `pièce accessible à l’agence: ${href}`).toBe(403);
+    }
+  });
+
+  test("métadonnées scénarios A/B/C chargées", async () => {
+    expect(scenarios.dossiers.A).toBeTruthy();
+    expect(scenarios.dossiers.B).toBeTruthy();
+    expect(scenarios.dossiers.C).toBeTruthy();
+    expect(scenarios.pointsArret).toHaveLength(7);
+  });
+});

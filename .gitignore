@@ -74,6 +74,12 @@ web_modules/
 .cache
 .parcel-cache
 
+# Playwright / recette Phase 7
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
+
 # Next.js build output
 .next
 out

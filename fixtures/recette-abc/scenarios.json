@@ -1,0 +1,51 @@
+{
+  "phase": 7,
+  "lot": "08",
+  "tickets": ["JACQ-66", "JACQ-67", "JACQ-68", "JACQ-69", "JACQ-70", "JACQ-71", "JACQ-72", "JACQ-73"],
+  "contrainte": "fictif-uniquement",
+  "viewports": [
+    { "name": "iphone-13", "width": 390, "height": 844 },
+    { "name": "pixel-5", "width": 412, "height": 915 }
+  ],
+  "controlesTransverses": [
+    "bon_rattachement",
+    "pas_relance_ocr",
+    "recalcul_apres_validation_humaine"
+  ],
+  "pointsArret": [
+    { "id": 1, "libelle": "Accès autre cabinet ou pièce depuis agence", "bloquant": true },
+    { "id": 2, "libelle": "Mauvais titulaire retenu", "bloquant": true },
+    { "id": 3, "libelle": "Erreur financière critique silencieuse", "bloquant": true },
+    { "id": 4, "libelle": "Doublons de relance", "bloquant": true },
+    { "id": 5, "libelle": "Impossible corriger ou retrouver la preuve", "bloquant": true },
+    { "id": 6, "libelle": "Avant pilote réel : autorisations / hébergement / accès / purge", "bloquant": true },
+    { "id": 7, "libelle": "Anciens dossiers clients Jacques hors corpus", "bloquant": true }
+  ],
+  "dossiers": {
+    "A": {
+      "titre": "Salarié + décembre",
+      "identitesFictives": ["Alex Moreau", "Alex Martin"],
+      "fixtures": [
+        "fixtures/serie-reference-2025/",
+        "fixtures/bulletins-lot2a/bulletin-fictif-13e-mois.pdf",
+        "fixtures/bulletins-lot2a/bulletin-fictif-ambigu.pdf"
+      ],
+      "controles": ["bon_rattachement_bulletin", "valeur_retenue_claire"]
+    },
+    "B": {
+      "titre": "Co-emprunteurs",
+      "identitesFictives": ["Camille Martin", "Jordan Leroy"],
+      "fixtures": [
+        "fixtures/preuve-clic/",
+        "fixtures/demo-documentaire/flou.jpg"
+      ],
+      "controles": ["pas_relance_ocr", "abstention_ou_correction", "janvier_co_jordan"]
+    },
+    "C": {
+      "titre": "Deux prêts proches",
+      "identitesFictives": ["Camille Martin", "Jordan Leroy"],
+      "fixtures": ["fixtures/dossier-c/"],
+      "controles": ["bon_rattachement_pret", "pas_fusion_silencieuse"]
+    }
+  }
+}
