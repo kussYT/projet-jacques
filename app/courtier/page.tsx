@@ -12,6 +12,7 @@ import { estFaceIdentite, facesIdentite, statutIdentite } from "@/lib/identite";
 import { examiner, ouvrirDossier } from "./actions";
 import { lignesSalairesPreuve } from "@/lib/salaires-preuve";
 import { rapprocherRevenus } from "@/lib/rapprochement-revenus";
+import { calculerRevenuRetenu, montantsFoyerPourEstimation } from "@/lib/revenu-retenu";
 import { lireNet } from "@/lib/net-verifie";
 import RevenusPreuve from "./revenus-preuve";
 import PreuvePanneau, { type PreuveSelection } from "./preuve-panneau";
@@ -42,10 +43,10 @@ export default async function Courtier({
   const nomEmprunteur = selection?.nom_emprunteur?.trim() || selection?.nom || "";
   const nomCo = selection?.nom_coemprunteur?.trim() || null;
   const proposition = lot && selection?.situation === "cdi"
-    ? proposerRevenuCDI(lot, moisDepot, { role: "emprunteur", nom: nomEmprunteur })
+    ? proposerRevenuCDI(lot, moisDepot, { role: "emprunteur", nom: nomEmprunteur, revues })
     : null;
   const propositionCo = lot && nomCo && selection?.situation_coemprunteur === "cdi"
-    ? proposerRevenuCDI(lot, moisDepot, { role: "coemprunteur", nom: nomCo })
+    ? proposerRevenuCDI(lot, moisDepot, { role: "coemprunteur", nom: nomCo, revues })
     : null;
   const pieces = selection ? (await db.query(
     `SELECT categorie, nom, motif_identite, verifiee_le, revision_identite, personne_role, motif_lisibilite
@@ -62,9 +63,39 @@ export default async function Courtier({
     (categorie === "fiscal" ? selection.revenu_fiscal : selection.revenu_fiscal_co) === null,
   );
   const verrouille = selection?.statut === "Pré-étude validée";
-  const retenu = selection && Number(selection.revenu_fiscal ?? selection.revenu_retenu ?? selection.revenu);
-  const retenuCo = selection && Number(selection.revenu_fiscal_co ?? selection.revenu_coemprunteur);
-  const revenuFoyer = retenu + retenuCo;
+  const referenceISO = moisDepot.length === 7 ? `${moisDepot}-01` : moisDepot;
+  const revenusRetenus = lot && selection
+    ? calculerRevenuRetenu({
+      lot,
+      nomEmprunteur,
+      nomCoemprunteur: nomCo,
+      revenuDeclare: selection.revenu,
+      revenuDeclareCo: selection.revenu_coemprunteur,
+      referenceISO,
+      revues,
+    })
+    : [];
+  const foyerEstime = revenusRetenus.length
+    ? montantsFoyerPourEstimation(revenusRetenus)
+    : null;
+  const retenuHumainEmp = revenusRetenus.find((l) => l.role === "emprunteur");
+  const retenuHumainCo = revenusRetenus.find((l) => l.role === "coemprunteur");
+  // Priorité : fiscal dossier → moyenne H-base des validations humaines → déclaré.
+  const retenu = selection && (
+    selection.revenu_fiscal != null
+      ? Number(selection.revenu_fiscal)
+      : retenuHumainEmp?.retenuCentimes != null
+        ? retenuHumainEmp.retenuCentimes / 100
+        : Number(selection.revenu_retenu ?? selection.revenu)
+  );
+  const retenuCo = selection && (
+    selection.revenu_fiscal_co != null
+      ? Number(selection.revenu_fiscal_co)
+      : retenuHumainCo?.retenuCentimes != null
+        ? retenuHumainCo.retenuCentimes / 100
+        : Number(selection.revenu_coemprunteur)
+  );
+  const revenuFoyer = (retenu ?? 0) + (retenuCo ?? 0);
   const eurosFiscaux = new Intl.NumberFormat("fr-FR", {
     style: "currency", currency: "EUR", minimumFractionDigits: 2,
   });
@@ -72,7 +103,9 @@ export default async function Courtier({
     "SELECT date FROM dossier_evenements WHERE dossier_id = $1 AND type = 'consultation'", [selection.id],
   )).rows[0];
   const resultat = selection && estimation(selection.prix, selection.apport, selection.duree,
-    Number(selection.taux), revenuFoyer, selection.charges);
+    Number(selection.taux),
+    foyerEstime ? foyerEstime.emprunteur + foyerEstime.coemprunteur : revenuFoyer,
+    selection.charges);
   const action = selection && examiner.bind(null, selection.id);
 
   const salaires = lot && selection
@@ -80,7 +113,7 @@ export default async function Courtier({
       lot,
       nomEmprunteur,
       nomCoemprunteur: nomCo,
-      referenceISO: moisDepot.length === 7 ? `${moisDepot}-01` : moisDepot,
+      referenceISO,
       revues,
     })
     : [];
@@ -96,8 +129,10 @@ export default async function Courtier({
       revenuFiscalCo: selection.revenu_fiscal_co,
       revues,
       anneeReference: lot.annee,
+      referenceISO,
     })
     : [];
+  const alertesRevenu = revenusRetenus.flatMap((l) => l.alertes);
 
   let preuveSelection: PreuveSelection | null = null;
   if (selection && lot && preuve && pageParam) {
@@ -115,7 +150,8 @@ export default async function Courtier({
         libelle: `${fichier.type} · ${fichier.nom}`,
         titulaire: page.titulaire,
         mois: page.mois,
-        citation: citation ?? revue?.citation ?? net?.citation ?? null,
+        citation: citation ?? revue?.citation ?? net?.citation
+          ?? (page.netImposable != null ? "Net imposable" : page.netAvantImpot != null ? "Net avant impôt" : null),
         proposition: net ? (net.montant / 100).toFixed(2) : page.netImposable != null
           ? (page.netImposable / 100).toFixed(2)
           : page.netAvantImpot != null ? (page.netAvantImpot / 100).toFixed(2) : null,
@@ -196,16 +232,75 @@ export default async function Courtier({
             {salaires.length > 0 && (
               <RevenusPreuve dossierId={selection.id} lignes={salaires} preuveActive={focus ?? null} />
             )}
+            {alertesRevenu.length > 0 && (
+              <div className="alerte-revenu" role="alert">
+                <strong>Alerte revenu</strong>
+                <ul>
+                  {alertesRevenu.map((texte) => <li key={texte}>{texte}</li>)}
+                </ul>
+              </div>
+            )}
             <dl className="mesures revenus">
-              <div><dt>Déclaré par l’emprunteur</dt><dd>{euros.format(selection.revenu)}</dd></div>
-              <div><dt>Extraction simulée</dt><dd>{selection.bulletin_demo ? euros.format(bulletinDemo.revenu) : "—"}</dd></div>
-              <div className="retenu"><dt>Revenu retenu</dt><dd>{(selection.revenu_fiscal === null ? euros : eurosFiscaux).format(retenu)}</dd></div>
+              <div><dt>Déclaré par l’emprunteur</dt><dd className="montant">{euros.format(selection.revenu)}</dd></div>
+              <div><dt>Extraction simulée</dt><dd className="montant">{selection.bulletin_demo ? euros.format(bulletinDemo.revenu) : "—"}</dd></div>
+              <div className="retenu">
+                <dt>Revenu retenu · emprunteur</dt>
+                <dd className="montant">{euros.format(retenu ?? 0)}</dd>
+              </div>
               {selection.situation_coemprunteur && <>
-                <div><dt>Co-emprunteur · {situations[selection.situation_coemprunteur as keyof typeof situations]}</dt><dd>{euros.format(selection.revenu_coemprunteur)}</dd></div>
-                {selection.revenu_fiscal_co !== null && <div><dt>Revenu fiscal retenu du co-emprunteur</dt><dd>{eurosFiscaux.format(retenuCo)}</dd></div>}
-                <div><dt>Revenu total retenu pour le foyer</dt><dd>{(selection.revenu_fiscal === null && selection.revenu_fiscal_co === null ? euros : eurosFiscaux).format(revenuFoyer)}</dd></div>
+                <div>
+                  <dt>Co-emprunteur déclaré · {situations[selection.situation_coemprunteur as keyof typeof situations]}</dt>
+                  <dd className="montant">{euros.format(selection.revenu_coemprunteur)}</dd>
+                </div>
+                <div className="retenu">
+                  <dt>Revenu retenu · co-emprunteur</dt>
+                  <dd className="montant">{euros.format(retenuCo ?? 0)}</dd>
+                </div>
+                {selection.revenu_fiscal_co !== null && (
+                  <div>
+                    <dt>Revenu fiscal retenu du co-emprunteur</dt>
+                    <dd className="montant">{eurosFiscaux.format(Number(selection.revenu_fiscal_co))}</dd>
+                  </div>
+                )}
+                <div className="retenu">
+                  <dt>Revenu total retenu pour le foyer</dt>
+                  <dd className="montant">{euros.format(revenuFoyer)}</dd>
+                </div>
               </>}
             </dl>
+            {revenusRetenus.length > 0 && (
+              <div className="regle-retenu">
+                <h3>Règle de calcul du revenu retenu</h3>
+                <p className="muted">Hypothèse H-base (Phase 2, non validée Jacques) : moyenne des nets
+                  {" "}<strong>validés humainement</strong> sur la fenêtre H-déc
+                  (décembre N−1 + trois derniers mois). Un mois hors fenêtre n’entre pas dans la moyenne.</p>
+                {revenusRetenus.map((ligne) => (
+                  <div key={ligne.role} className="regle-retenu-personne">
+                    <p><strong>{rolesPersonne[ligne.role]} · {ligne.nom}</strong></p>
+                    <p className="muted">{ligne.regle}</p>
+                    <ul className="checklist-mois">
+                      {ligne.mois.map((m) => (
+                        <li key={`${ligne.role}-${m.periode}`}>
+                          {libelleMois(m.periode)}
+                          {" · "}
+                          {m.montantCentimes == null ? "—" : euroCentimes(m.montantCentimes)}
+                          {" · "}
+                          {m.source === "validation_humaine" ? "validé humain"
+                            : m.source === "proposition" ? "proposition (non retenue)"
+                              : "manquant"}
+                          {m.entreDansCalcul
+                            ? " · entre dans le calcul"
+                            : " · n’entre pas dans le calcul"}
+                        </li>
+                      ))}
+                    </ul>
+                    {ligne.retenuCentimes == null && (
+                      <p className="muted">Aucun mois validé → affichage du déclaré ({euros.format(ligne.declareCentimes / 100)}).</p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
             {rapprochements.length > 0 && <div className="rapprochement">
               <h3>Rapprochement (hypothèses Phase 2)</h3>
               {rapprochements.map((ligne) => (

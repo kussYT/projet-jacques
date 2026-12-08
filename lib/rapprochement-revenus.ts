@@ -1,4 +1,5 @@
-import { euroCentimes, type LotLu, titulaire } from "./lecture-dossier";
+import { moisBulletinsSalaries } from "./checklist-pieces";
+import { euroCentimes, preuveBulletin, type LotLu, titulaire } from "./lecture-dossier";
 import type { RevueNet } from "./net-verifie";
 import type { RolePersonne } from "./personnes";
 
@@ -9,7 +10,7 @@ export type LigneRapprochement = {
   netDecembre: number | null;
   cumulAnnuel: number | null;
   fiscal: number | null;
-  /** Valeur retenue pour le calcul — uniquement si validée humaine. */
+  /** Moyenne des mois validés humains sur la fenêtre H-déc (hypothèse H-base). */
   retenu: number | null;
   explications: string[];
 };
@@ -20,7 +21,7 @@ function derniereRevue(revues: RevueNet[], fichierId: string, page: number) {
 
 /**
  * Hypothèse H-base (non validée) : comparer déclaré, net décembre, cumul bulletin
- * et fiscale ; seuls les montants validés (revues_net) alimentent `retenu`.
+ * et fiscale ; seuls les montants validés (revues_net) sur la fenêtre H-déc alimentent `retenu`.
  */
 export function rapprocherRevenus(params: {
   lot: LotLu;
@@ -32,6 +33,7 @@ export function rapprocherRevenus(params: {
   revenuFiscalCo: number | null;
   revues: RevueNet[];
   anneeReference: number;
+  referenceISO?: string;
 }): LigneRapprochement[] {
   const lignes: LigneRapprochement[] = [];
   const personnes: { role: RolePersonne; nom: string; declare: number; fiscal: number | null }[] = [
@@ -89,7 +91,26 @@ export function rapprocherRevenus(params: {
     }
 
     let retenu: number | null = null;
-    if (decembre) {
+    const fenetre = params.referenceISO ? moisBulletinsSalaries(params.referenceISO) : [];
+    if (fenetre.length) {
+      const valides: number[] = [];
+      for (const periode of fenetre) {
+        const source = preuveBulletin(params.lot, personne.role, periode, personne.nom);
+        if (!source) continue;
+        const revue = derniereRevue(params.revues, source.fichier.id, source.page.page);
+        if (revue?.montant_centimes != null) valides.push(revue.montant_centimes);
+      }
+      if (valides.length) {
+        retenu = Math.round(valides.reduce((s, v) => s + v, 0) / valides.length);
+        explications.unshift(
+          `Retenu H-base = moyenne de ${valides.length} mois validé(s) sur [${fenetre.join(", ")}].`,
+        );
+      } else {
+        explications.unshift(
+          `Aucun mois validé sur [${fenetre.join(", ")}] — retenu non calculé (hypothèse H-base).`,
+        );
+      }
+    } else if (decembre) {
       const revue = derniereRevue(params.revues, decembre.fichier.id, decembre.page.page);
       if (revue?.montant_centimes != null) retenu = revue.montant_centimes;
     }

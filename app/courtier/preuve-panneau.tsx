@@ -93,8 +93,15 @@ export default function PreuvePanneau({
             {preuve.decisionHumaine.citation ? ` · « ${preuve.decisionHumaine.citation} »` : ""}
           </p>
         ) : (
-          <p className="muted">Proposition IA : {preuve.proposition ?? "aucune"} — aucune relance OCR automatique.</p>
+          <p className="muted">Proposition : {preuve.proposition ?? "aucune"} — aucune relance OCR automatique.</p>
         )}
+        <p className="muted preuve-aide-actions">
+          <strong>Confirmer</strong> = accepter la proposition telle quelle.
+          {" "}
+          <strong>Corriger</strong> = enregistrer le montant saisi (recalcule le revenu retenu).
+          {" "}
+          <strong>Illisible</strong> = pièce illisible, sans montant.
+        </p>
         <form
           className="form-revue-net"
           onSubmit={(event) => {
@@ -105,7 +112,7 @@ export default function PreuvePanneau({
             startTransition(async () => {
               try {
                 await revoirNet(preuve.fichierId, preuve.page, preuve.versionInterpretation, form);
-                setMessage("Correction enregistrée. Elle ne sera pas écrasée par un rejeu IA.");
+                setMessage("Décision enregistrée. Le revenu retenu est recalculé (hypothèse H-base).");
                 router.refresh();
               } catch {
                 setMessage("Enregistrement impossible — vérifiez le montant et la ligne source.");
@@ -128,11 +135,20 @@ export default function PreuvePanneau({
             />
           </label>
           <div className="bouton-groupe">
-            {preuve.proposition && !preuve.decisionHumaine && (
-              <button type="submit" name="decision" value="confirmer" disabled={pending}>Confirmer</button>
+            {(preuve.proposition || preuve.citation) && !preuve.decisionHumaine && (
+              <button type="submit" name="decision" value="confirmer" disabled={pending}
+                title="Accepter la proposition affichée sans la modifier">
+                Confirmer la proposition
+              </button>
             )}
-            <button type="submit" name="decision" value="corriger" disabled={pending}>Enregistrer la correction</button>
-            <button type="submit" name="decision" value="illisible" className="secondary" disabled={pending}>Illisible</button>
+            <button type="submit" name="decision" value="corriger" disabled={pending}
+              title="Enregistrer le montant saisi comme correction humaine">
+              Enregistrer la correction
+            </button>
+            <button type="submit" name="decision" value="illisible" className="secondary" disabled={pending}
+              title="Marquer ce bulletin comme illisible">
+              Illisible
+            </button>
           </div>
         </form>
         <p aria-live="polite">{message}</p>
