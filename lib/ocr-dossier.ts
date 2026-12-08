@@ -2,11 +2,11 @@ import { createCanvas } from "@napi-rs/canvas";
 import { createWorker, type Worker } from "tesseract.js";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
-import sharp from "sharp";
 import { lireBail } from "./lecture-bail";
 import { lireCompromis } from "./compromis";
 import { lireIdentite } from "./lecture-identite";
 import { lirePieceDiverse } from "./lecture-pieces-diverses";
+import { detecterTypeDocument, fusionnerTextesOcr, variantesImage } from "./ocr-pretraitement";
 import {
   lectureNativeSuffisante,
   lireChamps,
@@ -15,7 +15,7 @@ import {
   type TypePieceAnalyse,
 } from "./lecture-dossier";
 
-export { maxPagesLot };
+export { maxPagesLot, detecterTypeDocument };
 
 const localRequire = createRequire(join(process.cwd(), "package.json"));
 
@@ -39,7 +39,6 @@ function fusionnerPages(natif: PageLue, ocr: PageLue): PageLue {
     motifRevueRevenu: natif.motifRevueRevenu || ocr.motifRevueRevenu,
     champsManquants: (() => {
       const manquants = new Set([...(natif.champsManquants ?? []), ...(ocr.champsManquants ?? [])]);
-      // Retirer les champs désormais lus.
       if (natif.titulaire ?? ocr.titulaire) manquants.delete("titulaire");
       if (natif.mois ?? ocr.mois) manquants.delete("mois");
       if ((natif.netImposable ?? ocr.netImposable) != null
@@ -54,10 +53,22 @@ function fusionnerPages(natif: PageLue, ocr: PageLue): PageLue {
   };
 }
 
+function pageUtile(page: PageLue, type?: TypePieceAnalyse): boolean {
+  if (type === "identite" || type === "caf" || type === "livret") return Boolean(page.titulaire);
+  if (type === "bail") return page.loyerMensuel != null || Boolean(page.titulaire);
+  if (type === "fiscal") {
+    return page.revenuFiscalReference != null || page.anneeFiscale != null || page.netImposable != null;
+  }
+  if (type === "cadastre" || type === "plan") return Boolean(page.titulaire);
+  if (type === "bulletin") return Boolean(page.mois && page.titulaire) || page.netAvantImpot != null;
+  return Boolean(page.titulaire) || page.netAvantImpot != null || page.loyerMensuel != null;
+}
+
 function lireSelonType(type: TypePieceAnalyse | undefined, texte: string, page: number, methode: PageLue["methode"]): PageLue {
-  if (type === "bail") return lireBail(texte, page, methode);
-  if (type === "identite") return lireIdentite(texte, page, methode);
-  if (type === "compromis") {
+  const typeEffectif = type ?? (detecterTypeDocument(texte) as TypePieceAnalyse | null) ?? undefined;
+  if (typeEffectif === "bail") return lireBail(texte, page, methode);
+  if (typeEffectif === "identite") return lireIdentite(texte, page, methode);
+  if (typeEffectif === "compromis") {
     const base = lireChamps(texte, page, methode, { typePiece: "compromis" });
     const champs = lireCompromis(texte, page);
     const prix = champs.find((c) => c.champ === "prix")?.valeur ?? null;
@@ -74,20 +85,29 @@ function lireSelonType(type: TypePieceAnalyse | undefined, texte: string, page: 
       champsManquants: manquants.length ? manquants : base.champsManquants,
     };
   }
-  const diverse = type ? lirePieceDiverse(type, texte, page, methode) : null;
+  const diverse = typeEffectif ? lirePieceDiverse(typeEffectif, texte, page, methode) : null;
   if (diverse) return diverse;
-  return lireChamps(texte, page, methode, { typePiece: type });
+  return lireChamps(texte, page, methode, { typePiece: typeEffectif ?? type });
 }
 
 export function lecteurDossier() {
   let worker: Promise<Worker> | undefined;
 
-  async function ocr(image: Buffer) {
+  async function ocrImage(image: Buffer, typePiece?: TypePieceAnalyse): Promise<string> {
     const langPath = join(dirname(localRequire.resolve("@tesseract.js-data/fra/package.json")), "4.0.0_best_int");
     worker ??= createWorker("fra", 1, { langPath, cacheMethod: "none" });
-    const limite = sharp(image, { limitInputPixels: 24_000_000 }).rotate()
-      .resize({ width: 2200, height: 2400, fit: "inside", withoutEnlargement: true }).png();
-    return (await (await worker).recognize(await limite.toBuffer())).data.text;
+    const variantes = await variantesImage(image, { typePiece });
+    const textes: string[] = [];
+    for (const { buffer } of variantes) {
+      const texte = (await (await worker).recognize(buffer)).data.text;
+      if (texte.trim()) textes.push(texte);
+      // Arrêt anticipé si une passe suffit déjà pour le type.
+      if (textes.length >= 1 && typePiece) {
+        const essai = lireSelonType(typePiece, fusionnerTextesOcr(textes), 1, "OCR");
+        if (pageUtile(essai, typePiece) && textes.length >= 2) break;
+      }
+    }
+    return fusionnerTextesOcr(textes);
   }
 
   return {
@@ -100,7 +120,7 @@ export function lecteurDossier() {
     ): Promise<PageLue[]> {
       if (pagesRestantes < 1) throw new Error("Limite de pages dépassée.");
       if (mediaType !== "application/pdf") {
-        const texte = await ocr(contenu);
+        const texte = await ocrImage(contenu, typePiece);
         releverTexte?.(1, texte);
         return [lireSelonType(typePiece, texte, 1, "OCR")];
       }
@@ -116,21 +136,23 @@ export function lecteurDossier() {
             "str" in item ? item.str + (item.hasEOL ? "\n" : " ") : "",
           ).join("");
           const natif = lireSelonType(typePiece, texte, numero, "PDF");
-          if (lectureNativeSuffisante(natif, texte)) {
+          if (lectureNativeSuffisante(natif, texte) && pageUtile(natif, typePiece)) {
             releverTexte?.(numero, texte);
             resultat.push(natif);
           } else {
             const base = page.getViewport({ scale: 1 });
-            const vue = page.getViewport({ scale: Math.min(2200 / Math.max(base.width, base.height), 3) });
+            const scale = Math.min(2600 / Math.max(base.width, base.height), 3.2);
+            const vue = page.getViewport({ scale });
             const toile = createCanvas(Math.ceil(vue.width), Math.ceil(vue.height));
             await page.render({
               canvas: toile as unknown as HTMLCanvasElement,
               canvasContext: toile.getContext("2d") as unknown as CanvasRenderingContext2D,
               viewport: vue,
             }).promise;
-            const texteOCR = await ocr(toile.toBuffer("image/png"));
-            releverTexte?.(numero, texteOCR.trim() ? texteOCR : texte);
-            const relecture = lireSelonType(typePiece, texteOCR, numero, "OCR");
+            const texteOCR = await ocrImage(toile.toBuffer("image/png"), typePiece);
+            const source = texteOCR.trim() ? texteOCR : texte;
+            releverTexte?.(numero, source);
+            const relecture = lireSelonType(typePiece, source, numero, "OCR");
             resultat.push(fusionnerPages(natif, relecture));
           }
           page.cleanup();

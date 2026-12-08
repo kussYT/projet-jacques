@@ -302,22 +302,41 @@ function lireAnneeFiscale(source: string): number | null {
   return uniques.length === 1 ? uniques[0] : null;
 }
 
-function lireNetImposable(source: string): number | null {
+function lireNetImposable(source: string, typePiece?: TypePieceAnalyse): number | null {
   const direct = montant(source, "NET IMPOSABLE(?: MENSUEL)?")
-    ?? montant(source, "DONT NET IMPOSABLE");
+    ?? montant(source, "DONT NET IMPOSABLE")
+    ?? (typePiece === "fiscal"
+      ? montant(source, "REVENU(?: NET)? IMPOSABLE") ?? montant(source, "REVENUS? IMPOSABLES?")
+      : null);
   if (direct != null) return direct;
-  // Préférer la dernière occurrence (évite en-tête de tableau sans montant).
+
+  const ancres = typePiece === "fiscal"
+    ? /\b(?:REVENU(?:\s+NET)?\s+IMPOSABLE|REVENUS?\s+IMPOSABLES?|(?:DONT\s+)?NET\s+IMPOSABLE(?:\s+MENSUEL)?)\b/
+    : /\b(?:DONT\s+)?NET\s+IMPOSABLE(?:\s+MENSUEL)?\b/;
+  // Avis : montants annuels — exclure les taux « 14 % » voisins.
+  const minCentimes = typePiece === "fiscal" ? 1_000_00 : 100_00;
+  const candidats: number[] = [];
   const lignes = source.split(/\n/);
-  for (let i = lignes.length - 1; i >= 0; i--) {
-    if (!/\b(?:DONT\s+)?NET\s+IMPOSABLE(?:\s+MENSUEL)?\b/.test(lignes[i])) continue;
-    const fenetre = [lignes[i], lignes[i + 1] ?? "", lignes[i + 2] ?? ""].join(" ");
-    const montants = [...fenetre.matchAll(/((?:\d{1,3}(?:[ \u00a0\u202f]\d{3})+|\d+)[,.]\d{2})/g)]
-      .map((m) => parseMontantFr(m[1]))
-      .filter((v): v is number => v != null && v > 0);
-    const uniques = [...new Set(montants)];
-    if (uniques.length === 1) return uniques[0];
+  for (let i = 0; i < lignes.length; i++) {
+    if (!ancres.test(lignes[i])) continue;
+    // Même ligne après points de suite : « REVENU IMPOSABLE …… 38 900 »
+    const memeLigne = lignes[i].match(
+      /IMPOSABLE\s*[.…]{0,40}\s*((?:\d{1,3}(?:[ \u00a0\u202f]\d{3})+|\d+)(?:[,.]\d{2})?)/,
+    );
+    if (memeLigne && !/%/.test(lignes[i].slice(memeLigne.index ?? 0))) {
+      const v = parseMontantFr(memeLigne[1]);
+      if (v != null && v >= minCentimes) candidats.push(v);
+    }
+    const fenetre = [lignes[i], lignes[i + 1] ?? "", lignes[i + 2] ?? ""].join("\n");
+    for (const m of fenetre.matchAll(/((?:\d{1,3}(?:[ \u00a0\u202f]\d{3})+|\d+)(?:[,.]\d{2})?)\s*%?/g)) {
+      // Ignorer purement les pourcentages.
+      if (/%/.test(m[0])) continue;
+      const v = parseMontantFr(m[1]);
+      if (v != null && v >= minCentimes) candidats.push(v);
+    }
   }
-  return null;
+  const uniques = [...new Set(candidats)];
+  return uniques.length === 1 ? uniques[0] : null;
 }
 
 export type OptionsLecture = {
@@ -346,7 +365,7 @@ export function lireChamps(texte: string, page: number, methode: PageLue["method
   const estBulletin = type === "bulletin" || (type == null && /\b(?:BULLETIN|PAIE|SALAIRE\s+BRUT|NET\s+A\s+PAYER)\b/.test(source));
   const periodes = estBulletin || type == null ? lirePeriodes(source) : [];
   const mois = periodes.length === 1 ? periodes[0] : null;
-  const netImposable = lireNetImposable(source);
+  const netImposable = lireNetImposable(source, type);
   const cumulAnnuel = montant(source, "CUMUL(?: ANNUEL)?(?: NET(?: IMPOSABLE)?)?")
     ?? montantVoisin(source, /\bCUMUL(?:\s+ANNUEL)?(?:\s+NET(?:\s+IMPOSABLE)?)?\b/);
   const revenusGlobaux = montant(source, "REVENUS GLOBAUX")
@@ -369,6 +388,7 @@ export function lireChamps(texte: string, page: number, methode: PageLue["method
   if (type === "fiscal") {
     if (rfr == null) champsManquants.push("revenuFiscalReference");
     if (anneeFiscale == null) champsManquants.push("anneeFiscale");
+    if (netImposable == null) champsManquants.push("netImposable");
   }
 
   return {
