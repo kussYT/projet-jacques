@@ -34,7 +34,7 @@ export const libelleMois = (mois: string) => new Intl.DateTimeFormat("fr-FR", {
 
 export type FichierLu = {
   id: string;
-  type: "identite" | "bulletin" | "fiscal";
+  type: "identite" | "bulletin" | "fiscal" | "releve" | "tableau" | "compromis" | "offre";
   nom: string;
   pages: PageLue[];
   /** Rattachement emprunteur / co-emprunteur / commun (JACQ-21 / preuve). */

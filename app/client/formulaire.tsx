@@ -16,7 +16,7 @@ const champs = [
   { id: "prix", label: "Prix du bien (€)", min: 1, max: 100000000 },
   { id: "apport", label: "Apport (€)", min: 0, max: 100000000 },
   { id: "duree", label: "Durée (années)", min: 1, max: 30 },
-  { id: "taux", label: "Taux annuel (%)", min: 0, max: 30, step: 0.01 },
+  { id: "taux", label: "Taux annuel — hypothèse de calcul, pas une offre (%)", min: 0, max: 30, step: 0.01 },
   { id: "revenu", label: "Revenus mensuels de l’emprunteur (€)", min: 0, max: 100000000 },
   { id: "charges", label: "Crédits en cours par mois (€)", min: 0, max: 100000000 },
 ] as const;
@@ -219,13 +219,14 @@ export default function Formulaire() {
       </section>
       <section className="estimation">
         <h2>Estimation indicative</h2>
+        <p className="muted">Le taux saisi est une <strong>hypothèse de calcul</strong>, jamais une offre bancaire. Recalcul immédiat à la modification (JACQ-40).</p>
         <dl className="mesures">
           <div><dt>Mensualité estimée</dt><dd>{euros.format(resultat.mensualite)}</dd></div>
           <div><dt>Endettement</dt><dd>{resultat.endettement.toFixed(1)} %</dd></div>
           <div><dt>Reste à vivre</dt><dd>{euros.format(resultat.reste)}</dd></div>
-          <div><dt>Capacité d’emprunt</dt><dd>{euros.format(resultat.capacite)}</dd></div>
+          <div><dt>Capacité d’emprunt (capital estimé)</dt><dd>{euros.format(resultat.capacite)}</dd></div>
         </dl>
-        <p className="muted">Hypothèses de démo. Assurance à 0,30 %, taux d’effort de 35 % pour la capacité, hors frais d’acquisition.</p>
+        <p className="muted">Hypothèses de démo. Assurance à 0,30 %, taux d’effort de 35 % pour la capacité. Frais d’acquisition / garantie : versionnés côté courtier (JACQ-41).</p>
         <h3>Bulletins demandés (hypothèse H-déc)</h3>
         <p className="muted">Décembre N−1 + trois derniers mois, dédupliqués — non validé par Jacques.</p>
         <ul className="checklist-mois">

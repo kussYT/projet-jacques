@@ -37,3 +37,5 @@ jobs:
       - name: Checklist H-déc + lecture paie
         if: hashFiles('lib/checklist-pieces.test.mjs') != ''
         run: node --test lib/checklist-pieces.test.mjs lib/lecture-paie.test.mjs
+      - name: Crédits / simulation Lot 04
+        run: node --test --experimental-strip-types lib/lecture-credits.test.mjs lib/revenu-simulation.test.mjs

@@ -16,6 +16,16 @@ import { calculerRevenuRetenu, montantsFoyerPourEstimation } from "@/lib/revenu-
 import { lireNet } from "@/lib/net-verifie";
 import RevenusPreuve from "./revenus-preuve";
 import PreuvePanneau, { type PreuveSelection } from "./preuve-panneau";
+import CreditsEncours from "./credits-encours";
+import {
+  commissionsDuDossier,
+  compromisDuDossier,
+  demandesPiecesPret,
+  echeancesDuDossier,
+  pretsDuDossier,
+  simulationsDuDossier,
+} from "@/lib/credits-dossier";
+import { LIBELLE_TAUX } from "@/lib/simulation";
 
 export const dynamic = "force-dynamic";
 
@@ -133,6 +143,12 @@ export default async function Courtier({
     })
     : [];
   const alertesRevenu = revenusRetenus.flatMap((l) => l.alertes);
+  const prets = selection ? await pretsDuDossier(selection.id) : [];
+  const echeances = selection ? await echeancesDuDossier(selection.id) : [];
+  const demandesPret = selection ? await demandesPiecesPret(selection.id) : [];
+  const commissions = selection ? await commissionsDuDossier(selection.id) : [];
+  const compromis = selection ? await compromisDuDossier(selection.id) : [];
+  const simulations = selection ? await simulationsDuDossier(selection.id) : [];
 
   let preuveSelection: PreuveSelection | null = null;
   if (selection && lot && preuve && pageParam) {
@@ -347,6 +363,7 @@ export default async function Courtier({
           </section>
           <section className="estimation">
             <h2>Pré-étude indicative</h2>
+            <p className="muted">{LIBELLE_TAUX} · {selection.taux}&nbsp;%.</p>
             {fiscalManquant && <p className="muted">Estimation provisoire en attente du revenu fiscal.</p>}
             <dl className="mesures">
               <div><dt>Mensualité estimée</dt><dd>{euros.format(resultat.mensualite)}</dd></div>
@@ -355,6 +372,18 @@ export default async function Courtier({
               <div><dt>Capacité d’emprunt</dt><dd>{euros.format(resultat.capacite)}</dd></div>
             </dl>
           </section>
+          {(prets.length > 0 || echeances.length > 0 || simulations.length > 0) && (
+            <CreditsEncours
+              dossierId={selection.id}
+              prets={prets}
+              echeances={echeances}
+              demandes={demandesPret}
+              commissions={commissions}
+              compromis={compromis}
+              simulations={simulations}
+              focus={focus ?? null}
+            />
+          )}
           <section className="documents">
             <h2>Justificatifs</h2>
             <h3>Carte d’identité</h3>

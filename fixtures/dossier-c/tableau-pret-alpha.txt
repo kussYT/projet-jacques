@@ -1,0 +1,11 @@
+TABLEAU D'AMORTISSEMENT — SPECIMEN FICTIF
+Pret : P-ALPHA-8841
+Creancier : Banque Fictive Nord
+Reference offre : OFF-ALPHA-2021
+Mensualite : 852,40
+Capital restant du : 142 500,00
+
+Echeance 01/01/2026  capital 210,00  interets 642,40  total 852,40
+Echeance 01/02/2026  capital 212,00  interets 640,40  total 852,40
+
+Document fictif — ne pas utiliser hors démo Versatech.

@@ -1,0 +1,13 @@
+RELEVE DE COMPTE — SPECIMEN FICTIF
+Titulaire : Camille Martin
+Compte : FR76 3000 0000 0000 0000 0001 234
+Periode : 01/01/2026 - 31/01/2026
+
+05/01/2026  ECH PRET P-ALPHA-8841           -852,40
+05/01/2026  ECH PRET P-BETA-8842            -868,90
+12/01/2026  BPPF Magasin Fictif Centre         -42,15
+18/01/2026  COMMISSION D'INTERVENTION          -8,50
+20/01/2026  VIR SALAIRE ATELIER FICTIF       2 300,00
+28/01/2026  ECH PRET P-ALPHA-8841           -852,40
+
+Document fictif — démo Jacques Phase 4 dossier C.
