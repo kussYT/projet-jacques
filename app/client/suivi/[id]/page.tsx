@@ -2,6 +2,12 @@ import { exigerAccesDemo } from "@/lib/acces-demo";
 import { database } from "@/lib/db";
 import { categoriesPieces, euroDate } from "@/lib/dossier";
 import { estFaceIdentite, facesIdentite, statutIdentite } from "@/lib/identite";
+import {
+  groupesJustificatifs,
+  libelleSlot,
+  type CompteChecklist,
+  type CreditChecklist,
+} from "@/lib/checklist-pieces";
 import { notFound } from "next/navigation";
 import { lotDocumentaire } from "@/lib/lots";
 import ControleLot from "@/app/controle-lot";
@@ -19,24 +25,95 @@ const libelles: Record<string, string> = {
   validation: "Pré-étude terminée",
 };
 
+function libellePiece(categorie: string) {
+  return categoriesPieces[categorie] ?? libelleSlot(categorie);
+}
+
 export default async function Suivi({ params }: { params: Promise<{ id: string }> }) {
   await exigerAccesDemo();
   const { id } = await params;
   if (!/^[\da-f-]{36}$/i.test(id)) notFound();
   const db = await database();
   const [dossiers, pieces, historique] = await Promise.all([
-    db.query("SELECT nom, statut, complement, created_at, pieces_requises, nom_emprunteur, nom_coemprunteur FROM dossiers WHERE id::text = $1", [id]),
-    db.query("SELECT categorie, nom, motif_identite, verifiee_le, revision_identite FROM justificatifs WHERE dossier_id::text = $1", [id]),
+    db.query(
+      `SELECT nom, statut, complement, created_at, pieces_requises, nom_emprunteur, nom_coemprunteur,
+              situation, situation_coemprunteur, debut_cdi, debut_cdi_co, charges
+       FROM dossiers WHERE id::text = $1`,
+      [id],
+    ),
+    db.query(
+      "SELECT categorie, nom, motif_identite, motif_lisibilite, verifiee_le, revision_identite, personne_role FROM justificatifs WHERE dossier_id::text = $1",
+      [id],
+    ),
     db.query("SELECT id, type, date, detail FROM dossier_evenements WHERE dossier_id::text = $1 ORDER BY id", [id]),
   ]);
   const dossier = dossiers.rows[0];
   if (!dossier) notFound();
   const lot = await lotDocumentaire(id);
-  const manquantes: string[] = dossier.pieces_requises.filter(
-    (categorie: string) => !pieces.rows.some((piece) => piece.categorie === categorie),
+  const recues = new Set(pieces.rows.map((p: { categorie: string }) => p.categorie));
+  const manquantes: string[] = (dossier.pieces_requises as string[]).filter(
+    (categorie: string) => !recues.has(categorie),
   );
-  const autresPieces = pieces.rows.filter((piece) => !estFaceIdentite(piece.categorie));
-  const ouvert = historique.rows.some((evenement) => evenement.type === "consultation");
+  const autresPieces = pieces.rows.filter((piece: { categorie: string }) => !estFaceIdentite(piece.categorie));
+  const ouvert = historique.rows.some((evenement: { type: string }) => evenement.type === "consultation");
+
+  const reference = new Date(dossier.created_at).toISOString().slice(0, 10);
+  const avecCo = Boolean(dossier.nom_coemprunteur);
+  const entrees = [
+    {
+      role: "emprunteur" as const,
+      situation: dossier.situation,
+      debutCdi: dossier.debut_cdi ? String(dossier.debut_cdi).slice(0, 10) : null,
+      nom: dossier.nom_emprunteur ?? "Emprunteur",
+    },
+    ...(avecCo
+      ? [{
+        role: "coemprunteur" as const,
+        situation: dossier.situation_coemprunteur,
+        debutCdi: dossier.debut_cdi_co ? String(dossier.debut_cdi_co).slice(0, 10) : null,
+        nom: dossier.nom_coemprunteur as string,
+      }]
+      : []),
+  ];
+
+  const comptes: CompteChecklist[] = [
+    {
+      id: "compte_emp_1",
+      libelle: `Compte personnel · ${dossier.nom_emprunteur || "Emprunteur"}`,
+      type: "personnel",
+      role: "emprunteur",
+    },
+  ];
+  if (avecCo) {
+    comptes.push({
+      id: "compte_co_1",
+      libelle: `Compte personnel · ${dossier.nom_coemprunteur}`,
+      type: "personnel",
+      role: "coemprunteur",
+    });
+  }
+  const aJoint = [...recues].some((c) => c.includes("joint_"))
+    || manquantes.some((c) => c.includes("joint_"));
+  if (aJoint && avecCo) {
+    comptes.push({ id: "compte_joint_1", libelle: "Compte joint", type: "joint" });
+  }
+
+  const creditIds = new Set<string>();
+  for (const cle of [...recues, ...manquantes]) {
+    const m = cle.match(/^credit_(.+)$/);
+    if (m) creditIds.add(m[1]);
+  }
+  const credits: CreditChecklist[] = [...creditIds].sort().map((cid, i) => ({
+    id: cid,
+    libelle: cid.startsWith("pret_") ? `Crédit ${cid.slice(5)}` : `Crédit ${i + 1}`,
+  }));
+
+  const groupes = groupesJustificatifs(entrees, reference, {
+    avisCommun: avecCo,
+    comptes,
+    credits,
+    recues,
+  });
 
   return (
     <>
@@ -50,7 +127,7 @@ export default async function Suivi({ params }: { params: Promise<{ id: string }
           </div>
           <ol className="chronologie">
             <li><strong>Dossier envoyé</strong><time>{euroDate.format(dossier.created_at)}</time></li>
-            {historique.rows.map((evenement) => (
+            {historique.rows.map((evenement: { id: number; type: string; date: Date; detail: string | null }) => (
               <li key={evenement.id}><strong>{libelles[evenement.type]}</strong><time>{euroDate.format(evenement.date)}</time>
                 {evenement.detail && <p>{evenement.detail}</p>}
               </li>
@@ -58,29 +135,67 @@ export default async function Suivi({ params }: { params: Promise<{ id: string }
           </ol>
           {!ouvert && dossier.statut === "Déposé" && <p className="muted">En attente de la première consultation par le courtier.</p>}
         </section>
-        <section>
-          <h2>Pièces et compléments</h2>
+        <section data-testid="suivi-justificatifs">
+          <h2>Justificatifs</h2>
+          <p className="muted">Tu peux compléter un dossier incomplet ici. Photo floue : déjà signalée au courtier — aucune relance automatique.</p>
+
           <h3>Carte d’identité</h3>
           {Object.entries(facesIdentite).map(([categorie, libelle]) => {
-            const piece = pieces.rows.find((element) => element.categorie === categorie);
+            const piece = pieces.rows.find((element: { categorie: string }) => element.categorie === categorie || element.categorie === `co_${categorie}`);
+            const pieceEmp = pieces.rows.find((element: { categorie: string }) => element.categorie === categorie);
             return <div key={categorie} className="controle-piece">
-              <div className="resume-entete"><strong>{libelle}</strong><span className="statut" data-piece={statutIdentite(piece)}>{statutIdentite(piece)}</span></div>
-              {piece && <p className="muted">{piece.nom}</p>}
-              {piece?.motif_identite && <p>{piece.motif_identite}</p>}
-              {dossier.statut !== "Pré-étude validée" && !piece?.verifiee_le &&
-                <AjouterPiece key={piece?.revision_identite ?? categorie} id={id} categorie={categorie}
-                  libelle={piece ? "Remplacer la photo" : "Ajouter la photo"} />}
+              <div className="resume-entete"><strong>{libelle}</strong><span className="statut" data-piece={statutIdentite(pieceEmp)}>{statutIdentite(pieceEmp)}</span></div>
+              {pieceEmp && <p className="muted">{pieceEmp.nom}</p>}
+              {pieceEmp?.motif_identite && <p>{pieceEmp.motif_identite}</p>}
+              {pieceEmp?.motif_lisibilite && <p className="alerte-lisibilite">{pieceEmp.motif_lisibilite} — signalé au courtier, sans relance client.</p>}
+              {dossier.statut !== "Pré-étude validée" && !pieceEmp?.verifiee_le &&
+                <AjouterPiece key={pieceEmp?.revision_identite ?? categorie} id={id} categorie={categorie}
+                  libelle={pieceEmp ? "Remplacer la photo" : "Ajouter la photo"} />}
+              {piece && piece.categorie !== categorie && null}
             </div>;
           })}
-          <h3>Autres pièces</h3>
+
+          <h3>Liste personnalisée</h3>
+          {groupes.filter((g) => g.categorie !== "identite").map((groupe) => (
+            <article key={groupe.id} className="justif-groupe" data-groupe={groupe.id}>
+              <header className="justif-groupe-entete">
+                <strong>{groupe.titre}</strong>
+                <span className="muted">{groupe.contexte}</span>
+              </header>
+              {groupe.moisAttendus && (
+                <p className="muted justif-mois">Mois attendus : {groupe.moisAttendus.join(" · ")}</p>
+              )}
+              <ul className="reception">
+                {groupe.slots.map((slot) => {
+                  const piece = pieces.rows.find((p: { categorie: string }) => p.categorie === slot.cle);
+                  return (
+                    <li key={slot.cle}>
+                      <strong>{slot.libelle}</strong>
+                      <span>{piece ? piece.nom : "En attente"}</span>
+                      {piece?.motif_lisibilite && (
+                        <small className="alerte-lisibilite"> · {piece.motif_lisibilite}</small>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </article>
+          ))}
+
           {dossier.complement && <p>Message du courtier — {dossier.complement}</p>}
           {dossier.statut === "Complément demandé" && <AjouterPiece id={id} categorie="complement" libelle="Pièce complémentaire" />}
           {manquantes.length > 0 && <p className="muted">{manquantes.length === 1 ? "Une pièce requise manque." : `${manquantes.length} pièces requises manquent.`}</p>}
-          {manquantes.map((categorie) => <AjouterPiece key={categorie} id={id} categorie={categorie} libelle={categoriesPieces[categorie]} />)}
+          {manquantes.map((categorie) => (
+            <AjouterPiece key={categorie} id={id} categorie={categorie} libelle={libellePiece(categorie)} />
+          ))}
           {manquantes.length === 0 && dossier.statut !== "Complément demandé" && <p>Aucune pièce en attente.</p>}
           {autresPieces.length > 0 && <ul className="reception">
-            {autresPieces.map((piece) => <li key={piece.categorie}><strong>{categoriesPieces[piece.categorie] ?? "Pièce complémentaire"}</strong>
-              <span>{piece.nom}</span></li>)}
+            {autresPieces.map((piece: { categorie: string; nom: string; motif_lisibilite?: string | null }) => (
+              <li key={piece.categorie}>
+                <strong>{libellePiece(piece.categorie)}</strong>
+                <span>{piece.nom}{piece.motif_lisibilite ? ` · ${piece.motif_lisibilite}` : ""}</span>
+              </li>
+            ))}
           </ul>}
         </section>
       </div>

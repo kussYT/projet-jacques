@@ -5,6 +5,8 @@ import { taillePiece } from "./dossier";
 import {
   assainirNomFichier,
   detecterFormat,
+  formatDepotClientAccepte,
+  messageFormatDepotRefuse,
   messageLectureManuelle,
   mimeStockageSur,
   motifFichierDangereux,
@@ -44,6 +46,12 @@ export async function lirePiece(fichier: File, libelle: string, categorie?: stri
   if (danger) return { erreur: `${libelle} — ${danger}` } as const;
 
   const format = detecterFormat(contenu, nom);
+  // Dépôt client (JACQ-97) : PDF / JPEG / PNG uniquement.
+  // La normalisation multi-formats (PR #21) reste en code pour lecture / conversion,
+  // mais n’est plus une voie d’acceptation côté upload client.
+  if (!formatDepotClientAccepte(format)) {
+    return { erreur: `${libelle} — ${messageFormatDepotRefuse}` } as const;
+  }
   // OOXML/ODF = ZIP : même heuristique anti-bomb avant LibreOffice.
   if ((format.famille === "zip" || format.famille === "office_ouvert") && zipSembleDangereux(contenu)) {
     return { erreur: `${libelle} — archive ZIP trop volumineuse ou suspecte (protection ZIP bomb).` } as const;

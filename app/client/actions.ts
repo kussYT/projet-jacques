@@ -4,11 +4,48 @@ import { exigerAccesDemo } from "@/lib/acces-demo";
 
 import { randomUUID } from "node:crypto";
 import { database } from "@/lib/db";
-import { biens, categoriesPieces, dateParis, justificatifs, pieceCDI, situations, tailleDossier } from "@/lib/dossier";
-import { cabinetsDemo, situationsFamiliales } from "@/lib/personnes";
+import { biens, dateParis, pieceCDI, situations, tailleDossier } from "@/lib/dossier";
+import { cabinetsDemo, situationsFamiliales, type RolePersonne } from "@/lib/personnes";
+import {
+  groupesJustificatifs,
+  type CompteChecklist,
+  type CreditChecklist,
+} from "@/lib/checklist-pieces";
 
-import { facesIdentite } from "@/lib/identite";
 import { lirePiece } from "@/lib/pieces";
+
+function comptesDepuisForm(form: FormData, avecCo: boolean, nomEmp: string, nomCo: string | null): CompteChecklist[] {
+  const comptes: CompteChecklist[] = [{
+    id: "compte_emp_1",
+    libelle: `Compte personnel · ${nomEmp}`,
+    type: "personnel",
+    role: "emprunteur",
+  }];
+  if (avecCo) {
+    comptes.push({
+      id: "compte_co_1",
+      libelle: `Compte personnel · ${nomCo || "Co-emprunteur"}`,
+      type: "personnel",
+      role: "coemprunteur",
+    });
+    if (form.get("compteJoint") === "on") {
+      comptes.push({
+        id: "compte_joint_1",
+        libelle: "Compte joint",
+        type: "joint",
+      });
+    }
+  }
+  return comptes;
+}
+
+function creditsDepuisForm(form: FormData): CreditChecklist[] {
+  const nb = Math.max(0, Math.min(5, Number(form.get("nbCredits") ?? 0) || 0));
+  return Array.from({ length: nb }, (_, i) => ({
+    id: `pret_${i + 1}`,
+    libelle: `Crédit ${i + 1}`,
+  }));
+}
 
 export async function deposer(form: FormData) {
   await exigerAccesDemo();
@@ -48,22 +85,75 @@ export async function deposer(form: FormData) {
   if ((situation === "cdi" && !piece) || (situationCoemprunteur === "cdi" && !pieceCo)) {
     return { erreur: "Renseigne une date valide pour chaque début de CDI." };
   }
-  const requises = [piece, pieceCo].filter((categorie): categorie is NonNullable<typeof categorie> => Boolean(categorie));
-  const autorisees = [...Object.keys(justificatifs), ...Object.keys(facesIdentite), ...requises];
-  const fichiers = autorisees.flatMap((categorie) => {
-    const libelle = categoriesPieces[categorie];
-    const fichier = form.get(categorie);
-    return fichier instanceof File && fichier.name && fichier.size ? [{ categorie, libelle, fichier }] : [];
+
+  const entrees = [
+    { role: "emprunteur" as const, situation, debutCdi: debut, nom: nomEmprunteur },
+    ...(avecCoemprunteur
+      ? [{ role: "coemprunteur" as const, situation: situationCoemprunteur, debutCdi: debutCo, nom: nomCoemprunteur ?? "" }]
+      : []),
+  ];
+  const comptes = comptesDepuisForm(form, avecCoemprunteur, nomEmprunteur, nomCoemprunteur);
+  const credits = creditsDepuisForm(form);
+  const groupes = groupesJustificatifs(entrees, reference, {
+    avisCommun: avecCoemprunteur,
+    comptes,
+    credits,
+  });
+  const slots = groupes.flatMap((g) => g.slots);
+  const slotParCle = new Map(slots.map((s) => [s.cle, s]));
+
+  const fichiers = slots.flatMap((slot) => {
+    const fichier = form.get(slot.cle);
+    return fichier instanceof File && fichier.name && fichier.size
+      ? [{ slot, fichier }]
+      : [];
   });
   if (fichiers.reduce((total, { fichier }) => total + fichier.size, 0) > tailleDossier) {
     return { erreur: "Les pièces jointes dépassent 25 Mo au total." };
   }
 
-  const pieces = [];
-  for (const { categorie, libelle, fichier } of fichiers) {
-    const piece = await lirePiece(fichier, libelle, categorie);
-    if ("erreur" in piece) return { erreur: piece.erreur };
-    pieces.push({ categorie, ...piece });
+  const pieces: {
+    categorie: string;
+    role: RolePersonne;
+    nom: string;
+    type: string;
+    contenu: Buffer;
+    motif: string | null;
+    revision: string | null;
+    motifLisibilite: string | null;
+    hash: string;
+    statutLecture: string;
+    detailLecture: string | null;
+  }[] = [];
+
+  for (const { slot, fichier } of fichiers) {
+    const pieceLue = await lirePiece(fichier, slot.libelle, slot.categorie);
+    if ("erreur" in pieceLue) return { erreur: pieceLue.erreur };
+    pieces.push({
+      categorie: slot.cle,
+      role: slot.role,
+      nom: pieceLue.nom,
+      type: pieceLue.type,
+      contenu: pieceLue.contenu,
+      motif: pieceLue.motif,
+      revision: pieceLue.revision,
+      motifLisibilite: pieceLue.motifLisibilite,
+      hash: pieceLue.hash,
+      statutLecture: pieceLue.statutLecture,
+      detailLecture: pieceLue.detailLecture,
+    });
+  }
+
+  // Pièces attendues non déposées → complément ultérieur autorisé (dossier incomplet OK).
+  const deposees = new Set(pieces.map((p) => p.categorie));
+  const manquantes = slots.filter((s) => s.obligatoire && !deposees.has(s.cle)).map((s) => s.cle);
+  // Compat CDI historique (contrat / fiscal) si présent dans la checklist.
+  for (const legacy of [piece, pieceCo]) {
+    if (!legacy) continue;
+    const viaSlot = [...slotParCle.values()].some((s) => s.categorie === legacy || s.cle === legacy || s.cle.endsWith("contrat"));
+    if (!viaSlot && !deposees.has(legacy) && !manquantes.includes(legacy)) {
+      manquantes.push(legacy);
+    }
   }
 
   const id = randomUUID();
@@ -78,7 +168,7 @@ export async function deposer(form: FormData) {
                               attribution_historique)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$18,$19,$20,$21::jsonb)`,
       [id, nom, prix, apport, duree, taux, revenu, charges, form.get("bulletin") === "on",
-        typeBien, situation, situationCoemprunteur, revenuCoemprunteur, debut, debutCo, requises,
+        typeBien, situation, situationCoemprunteur, revenuCoemprunteur, debut, debutCo, manquantes,
         situationFamiliale, cabinetDestinataire, nomEmprunteur, nomCoemprunteur,
         JSON.stringify([{
           at: new Date().toISOString(),
@@ -93,13 +183,21 @@ export async function deposer(form: FormData) {
        VALUES ($1::uuid, 'depot', 'client-demo', 'client', $2)`,
       [id, `Dépôt client → ${cabinetDestinataire}`],
     );
-    for (const piece of pieces) {
+    for (const pieceDepot of pieces) {
       await client.query(
         `INSERT INTO justificatifs (dossier_id, categorie, nom, media_type, contenu, motif_identite, revision_identite, motif_lisibilite, contenu_hash, personne_role, statut_lecture, detail_lecture)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'emprunteur',$10,$11)`,
-        [id, piece.categorie, piece.nom, piece.type, piece.contenu, piece.motif, piece.revision, piece.motifLisibilite ?? null, piece.hash,
-          piece.statutLecture, piece.detailLecture],
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
+        [id, pieceDepot.categorie, pieceDepot.nom, pieceDepot.type, pieceDepot.contenu, pieceDepot.motif, pieceDepot.revision,
+          pieceDepot.motifLisibilite ?? null, pieceDepot.hash, pieceDepot.role, pieceDepot.statutLecture, pieceDepot.detailLecture],
       );
+      // Photo floue / illisible : signal courtier via motif_lisibilite, aucune relance auto.
+      if (pieceDepot.motifLisibilite) {
+        await client.query(
+          `INSERT INTO dossier_journal (dossier_id, type, acteur_code, acteur_role, detail)
+           VALUES ($1::uuid, 'depot', 'systeme', 'systeme', $2)`,
+          [id, `Lisibilité à revoir (courtier) · ${pieceDepot.categorie} · pas de relance client`],
+        );
+      }
     }
     await client.query("COMMIT");
   } catch (error) {

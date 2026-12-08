@@ -9,7 +9,9 @@
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "test:recette-unit": "node --test --experimental-strip-types lib/recette-points-arret.test.mjs",
+    "test:justificatifs-unit": "node --test --experimental-strip-types lib/checklist-pieces.test.mjs lib/formats-depot.test.mjs",
     "test:recette-e2e": "playwright test --config=playwright.config.ts",
+    "test:justificatifs-e2e": "playwright test --config=playwright.config.ts e2e/justificatifs-client.spec.ts",
     "recette:phase7": "bash scripts/run-recette-phase7.sh"
   },
   "dependencies": {
