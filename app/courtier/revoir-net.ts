@@ -1,6 +1,7 @@
 "use server";
 
 import { exigerAccesDemo } from "@/lib/acces-demo";
+import { exigerDroitFichier, exigerDroitRevue } from "@/lib/acces-pieces";
 
 import { revalidatePath } from "next/cache";
 import { database } from "@/lib/db";
@@ -13,6 +14,7 @@ export async function revoirNet(id: string, page: number, version: string, formu
   await exigerAccesDemo();
   const decision = formulaire.get("decision");
   if (decision !== "confirmer" && decision !== "corriger" && decision !== "illisible") return;
+  if (!(await exigerDroitFichier(id, "corriger"))) return;
 
   const db = await database();
   const client = await db.connect();
@@ -55,6 +57,7 @@ export async function rejouerRevueNet(id: string) {
   await exigerAccesDemo();
   const modele = process.env.OLLAMA_MODELE_DOCUMENTS?.trim();
   if (!modele || /cloud/i.test(modele) || !/^\d+$/.test(id)) return;
+  if (!(await exigerDroitRevue(id, "lire_piece"))) return;
   const db = await database();
   const { rows: [revue] } = await db.query(
     `SELECT r.page, r.montant_centimes, f.contenu, f.media_type FROM revues_net r

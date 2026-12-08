@@ -189,6 +189,91 @@ export async function database() {
       cree_le timestamptz NOT NULL DEFAULT now(),
       UNIQUE (dossier_id, numero)
     );
+
+    -- Lot 05 — cabinets / agences (JACQ-43…50)
+    CREATE TABLE IF NOT EXISTS cabinets (
+      id text PRIMARY KEY,
+      nom text NOT NULL,
+      siege text,
+      siret text,
+      orias text,
+      justification text,
+      verifie_le timestamptz,
+      revue_periodique_le timestamptz,
+      cree_le timestamptz NOT NULL DEFAULT now()
+    );
+
+    CREATE TABLE IF NOT EXISTS cabinet_membres (
+      id uuid PRIMARY KEY,
+      cabinet_id text NOT NULL REFERENCES cabinets(id) ON DELETE CASCADE,
+      code text NOT NULL UNIQUE,
+      nom text NOT NULL,
+      role text NOT NULL CHECK (role IN ('responsable', 'courtier', 'collaborateur')),
+      actif boolean NOT NULL DEFAULT true,
+      revoque_le timestamptz,
+      invitation_statut text NOT NULL DEFAULT 'active'
+        CHECK (invitation_statut IN ('active', 'expiree', 'revoquee')),
+      invitation_expire_le timestamptz
+    );
+
+    CREATE TABLE IF NOT EXISTS agences (
+      id text PRIMARY KEY,
+      nom text NOT NULL,
+      cabinet_id text NOT NULL REFERENCES cabinets(id) ON DELETE CASCADE,
+      invitation_statut text NOT NULL DEFAULT 'active'
+        CHECK (invitation_statut IN ('active', 'expiree', 'revoquee'))
+    );
+
+    ALTER TABLE dossiers
+      ADD COLUMN IF NOT EXISTS cabinet_id text,
+      ADD COLUMN IF NOT EXISTS agence_id text,
+      ADD COLUMN IF NOT EXISTS attribution_historique jsonb NOT NULL DEFAULT '[]'::jsonb;
+
+    CREATE TABLE IF NOT EXISTS dossier_journal (
+      id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+      dossier_id uuid NOT NULL REFERENCES dossiers(id) ON DELETE CASCADE,
+      type text NOT NULL,
+      acteur_code text,
+      acteur_role text,
+      detail text,
+      page integer CHECK (page IS NULL OR page > 0),
+      note_sensible boolean NOT NULL DEFAULT false,
+      date timestamptz NOT NULL DEFAULT now()
+    );
+
+    CREATE INDEX IF NOT EXISTS dossier_journal_dossier ON dossier_journal(dossier_id, date);
+
+    CREATE TABLE IF NOT EXISTS relances (
+      id uuid PRIMARY KEY,
+      dossier_id uuid NOT NULL REFERENCES dossiers(id) ON DELETE CASCADE,
+      piece_manquante text NOT NULL,
+      canal text NOT NULL CHECK (canal IN ('courriel', 'sms')),
+      modele text NOT NULL,
+      statut text NOT NULL DEFAULT 'planifiee'
+        CHECK (statut IN ('planifiee', 'envoyee', 'arretee_reception', 'echec', 'bloquee')),
+      motif_blocage text,
+      cree_le timestamptz NOT NULL DEFAULT now(),
+      envoyee_le timestamptz,
+      arretee_le timestamptz
+    );
+
+    CREATE INDEX IF NOT EXISTS relances_dossier ON relances(dossier_id);
+
+    CREATE TABLE IF NOT EXISTS boites_courtier (
+      id uuid PRIMARY KEY,
+      membre_id uuid NOT NULL REFERENCES cabinet_membres(id) ON DELETE CASCADE,
+      connectee boolean NOT NULL DEFAULT false,
+      revoquee_le timestamptz,
+      UNIQUE (membre_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS rdv_courtier (
+      id uuid PRIMARY KEY,
+      dossier_id uuid NOT NULL REFERENCES dossiers(id) ON DELETE CASCADE,
+      membre_id uuid NOT NULL REFERENCES cabinet_membres(id) ON DELETE CASCADE,
+      debut timestamptz NOT NULL,
+      titre text NOT NULL
+    );
   `).catch((error) => {
     schemaReady = undefined;
     throw error;

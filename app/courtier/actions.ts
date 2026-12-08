@@ -1,6 +1,10 @@
 "use server";
 
 import { exigerAccesDemo } from "@/lib/acces-demo";
+import { lireActeurDemo } from "@/lib/acteur-demo";
+import { exigerDroitDossier } from "@/lib/acces-pieces";
+import { peut } from "@/lib/cabinets";
+import { journaliser } from "@/lib/journal";
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -10,18 +14,41 @@ import { bulletinDemo } from "@/lib/estimation";
 
 export async function ouvrirDossier(id: string) {
   await exigerAccesDemo();
+  const acteur = await lireActeurDemo();
+  if (acteur.revoque || acteur.role === "agence") {
+    redirect("/demo-acteur");
+  }
   const db = await database();
+  const { rows } = await db.query(
+    `SELECT id, cabinet_id, cabinet_destinataire, agence_id FROM dossiers WHERE id::text = $1`,
+    [id],
+  );
+  const d = rows[0];
+  if (!d) redirect("/courtier");
+  const cabinetId = d.cabinet_id || d.cabinet_destinataire;
+  // Legacy sans cabinet : visible ; sinon même cabinet requis.
+  if (cabinetId && !peut(acteur, "lire_dossier", { cabinetId, agenceId: d.agence_id })) {
+    redirect("/courtier");
+  }
   await db.query(
     `INSERT INTO dossier_evenements(dossier_id, type)
      SELECT id, 'consultation' FROM dossiers WHERE id::text = $1
      ON CONFLICT DO NOTHING`, [id],
   );
+  await journaliser({
+    dossierId: id,
+    type: "lecture",
+    acteurCode: acteur.code,
+    acteurRole: acteur.role,
+    detail: "Consultation courtier",
+  }).catch(() => undefined);
   revalidatePath(`/client/suivi/${id}`);
   redirect(`/courtier?dossier=${encodeURIComponent(id)}`);
 }
 
 export async function examiner(id: string, form: FormData) {
   await exigerAccesDemo();
+  if (!(await exigerDroitDossier(id, "corriger"))) return;
   const action = form.get("action");
   const db = await database();
   const client = await db.connect();

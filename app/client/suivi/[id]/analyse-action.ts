@@ -1,6 +1,7 @@
 "use server";
 
 import { exigerAccesDemo } from "@/lib/acces-demo";
+import { exigerDroitDossier } from "@/lib/acces-pieces";
 
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
@@ -14,6 +15,10 @@ import { lireConfigOllama } from "@/lib/ollama-config";
 
 export async function analyserLot(id: string, form: FormData) {
   await exigerAccesDemo();
+  // Empêche agence / autre cabinet d’écrire une lecture documentaire hors périmètre.
+  if (!(await exigerDroitDossier(id, "envoi"))) {
+    return { erreur: "Dossier hors périmètre — dépôt / lecture refusé." };
+  }
   const nom = String(form.get("titulaire") ?? "").trim();
   const annee = Number(form.get("annee"));
   const roleBrut = String(form.get("personneRole") ?? "emprunteur");

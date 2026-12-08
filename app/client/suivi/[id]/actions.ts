@@ -1,6 +1,7 @@
 "use server";
 
 import { exigerAccesDemo } from "@/lib/acces-demo";
+import { exigerDroitDossier } from "@/lib/acces-pieces";
 
 import { revalidatePath } from "next/cache";
 import { database } from "@/lib/db";
@@ -10,6 +11,9 @@ import { lirePiece } from "@/lib/pieces";
 
 export async function envoyerPiece(id: string, categorie: string, form: FormData) {
   await exigerAccesDemo();
+  if (!(await exigerDroitDossier(id, "envoi"))) {
+    return { erreur: "Dossier hors périmètre — envoi refusé." };
+  }
   const fichier = form.get(categorie);
   if (!(fichier instanceof File) || !fichier.name || !fichier.size) return { erreur: "Choisis une pièce fictive." };
   const piece = await lirePiece(fichier, categoriesPieces[categorie] ?? "Pièce jointe", categorie);
