@@ -40,6 +40,9 @@ jobs:
       - name: Double lecture Ollama (mock CI)
         if: hashFiles('lib/double-lecture.test.mjs') != ''
         run: node --test lib/double-lecture.test.mjs
+      - name: Formats fichiers (normalisation)
+        if: hashFiles('lib/formats-depot.test.mjs') != ''
+        run: node --test --experimental-strip-types lib/formats-depot.test.mjs
       - name: Crédits / simulation Lot 04
         run: node --test --experimental-strip-types lib/lecture-credits.test.mjs lib/revenu-simulation.test.mjs
       - name: Cabinets / agences Lot 05

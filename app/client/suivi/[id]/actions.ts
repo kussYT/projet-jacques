@@ -48,12 +48,13 @@ export async function envoyerPiece(id: string, categorie: string, form: FormData
       }
     }
     const { rowCount } = await client.query(
-      `INSERT INTO justificatifs (dossier_id, categorie, nom, media_type, contenu, motif_identite, revision_identite, motif_lisibilite, contenu_hash)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+      `INSERT INTO justificatifs (dossier_id, categorie, nom, media_type, contenu, motif_identite, revision_identite, motif_lisibilite, contenu_hash, statut_lecture, detail_lecture)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
        ON CONFLICT (dossier_id, categorie) ${identite
-         ? "DO UPDATE SET nom = EXCLUDED.nom, media_type = EXCLUDED.media_type, contenu = EXCLUDED.contenu, motif_identite = EXCLUDED.motif_identite, revision_identite = EXCLUDED.revision_identite, motif_lisibilite = EXCLUDED.motif_lisibilite, contenu_hash = EXCLUDED.contenu_hash WHERE justificatifs.verifiee_le IS NULL"
+         ? "DO UPDATE SET nom = EXCLUDED.nom, media_type = EXCLUDED.media_type, contenu = EXCLUDED.contenu, motif_identite = EXCLUDED.motif_identite, revision_identite = EXCLUDED.revision_identite, motif_lisibilite = EXCLUDED.motif_lisibilite, contenu_hash = EXCLUDED.contenu_hash, statut_lecture = EXCLUDED.statut_lecture, detail_lecture = EXCLUDED.detail_lecture WHERE justificatifs.verifiee_le IS NULL"
          : "DO NOTHING"}`,
-      [id, cle, piece.nom, piece.type, piece.contenu, piece.motif, piece.revision, piece.motifLisibilite ?? null, piece.hash],
+      [id, cle, piece.nom, piece.type, piece.contenu, piece.motif, piece.revision, piece.motifLisibilite ?? null, piece.hash,
+        piece.statutLecture, piece.detailLecture],
     );
     if (identite && !rowCount) {
       await client.query("ROLLBACK");

@@ -6,10 +6,8 @@ import { tailleDossier } from "@/lib/dossier";
 import { maxPagesLot } from "@/lib/lecture-dossier";
 import { rolesPersonne } from "@/lib/personnes";
 
-const formats = "application/pdf,image/jpeg,image/png";
-
 const slots: { name: string; label: string }[] = [
-  { name: "carte", label: "Pièce d’identité (PDF, JPEG ou PNG)" },
+  { name: "carte", label: "Pièce d’identité" },
   { name: "bulletins", label: "Bulletins de salaire" },
   { name: "fiscal", label: "Justificatif fiscal" },
   { name: "bail", label: "Bail / quittance de loyer" },
@@ -80,13 +78,13 @@ export default function FormulaireAnalyse({
       <label>Année des 12 bulletins<input name="annee" type="number" min={2000} max={2100}
         defaultValue={annee ?? new Date().getFullYear() - 1} readOnly={!!annee} required /></label>
       {slots.map(({ name, label }) => (
-        <label key={name}>{label}<input name={name} type="file" accept={formats} multiple /></label>
+        <label key={name}>{label}<input name={name} type="file" multiple /></label>
       ))}
     </div>
     <p className="muted">
-      Données fictives. PDF, JPEG ou PNG. Jusqu’à {maxPagesLot} pages et 25 Mo par envoi.
-      Un corpus plus long doit être découpé par type (identité, bulletins, fiscal, bail…).
-      Un même fichier n’est pas déposé deux fois. Champ illisible = à saisir / corriger, jamais inventé.
+      Données fictives. Tous formats acceptés (hors exécutables) — conversion PDF/image quand possible.
+      Jusqu’à {maxPagesLot} pages lisibles et 25 Mo par envoi. Un corpus plus long doit être découpé par type.
+      Un même fichier n’est pas déposé deux fois. Champ illisible ou fichier « non lisible automatiquement » = à traiter à la main, jamais inventé.
     </p>
     <button disabled={envoi}>{envoi ? "Analyse en cours…" : "Déposer et analyser les documents"}</button>
     <p aria-live="polite">{message}</p>

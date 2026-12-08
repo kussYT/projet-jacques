@@ -119,11 +119,22 @@ export default function ControleLot({
       {!process.env.OLLAMA_MODELE_DOCUMENTS?.trim() && <p className="muted">Interprétation IA locale non configurée.</p>}
       <p className="muted">Montants extraits à contrôler. La pré-étude conserve les valeurs validées séparément.</p>
       <ul className="pieces">
+        {lot.fichiers.filter((fichier) => fichier.statutLecture === "manuel").map((fichier) => (
+          <li key={`manuel-${fichier.id}`}>
+            <Link href={`/document-analyse/${fichier.id}`} target="_blank">
+              <span><strong>{types[fichier.type]} · {fichier.nom}</strong>
+                <small className="lot-alerte">{fichier.detailLecture
+                  ?? "Non lisible automatiquement, à traiter à la main"}</small>
+              </span>
+            </Link>
+          </li>
+        ))}
         {lot.fichiers.flatMap((fichier) => fichier.pages.map((page) => (
           <li key={fichier.id + page.page}>
             <Link href={`/document-analyse/${fichier.id}#page=${page.page}`} target="_blank">
               <span><strong>{types[fichier.type]} · {fichier.nom} · page {page.page}
                 {fichier.personneRole === "coemprunteur" ? " · co-emprunteur" : fichier.personneRole === "commun" ? " · commun" : " · emprunteur"}
+                {fichier.statutLecture === "converti" ? " · converti" : ""}
               </strong>
                 <small>{page.methode} · {page.titulaire ?? "Nom non lu"} · {titulaire(page, nomPourFichier(fichier))}
                   {page.mois && " · " + libelleMois(page.mois)}</small>

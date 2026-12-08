@@ -66,7 +66,16 @@ export async function analyserLot(id: string, form: FormData) {
   }
 
   const lecteur = lecteurDossier();
-  const resultats: (FichierLu & { media: string; contenu: Buffer; hash: string })[] = [];
+  type FichierAnalyse = FichierLu & {
+    media: string;
+    contenu: Buffer;
+    hash: string;
+    contenuLecture: Buffer | null;
+    mediaLecture: string | null;
+    statutLecture: "lisible" | "converti" | "manuel";
+    detailLecture: string | null;
+  };
+  const resultats: FichierAnalyse[] = [];
   let pagesRestantes = maxPagesLot;
   try {
     for (const { type, fichier } of fichiers) {
@@ -80,27 +89,58 @@ export async function analyserLot(id: string, form: FormData) {
         // JACQ-23 : même fichier deux fois ≠ nouvelle demande / doublon lot.
         continue;
       }
-      try {
-        const textes = new Map<number, string>();
-        let pages = await lecteur.lire(
-          lu.contenu, lu.type, pagesRestantes,
-          (numero, texte) => { textes.set(numero, texte); },
-          type,
-        );
-        const configOllama = lireConfigOllama();
-        if (configOllama.active) {
-          pages = await doubleLecturePages({ pages, textes, type, config: configOllama });
+      const pageManuelle: FichierLu["pages"] = [{
+        page: 1,
+        methode: "PDF",
+        titulaire: null,
+        mois: null,
+        netVerse: null,
+        netAvantImpot: null,
+        champsManquants: ["lecture_automatique"],
+      }];
+      let pages: FichierLu["pages"] = [];
+      let statutLecture = lu.statutLecture;
+      let detailLecture = lu.detailLecture;
+      let contenuLecture = lu.contenuLecture;
+      let mediaLecture = lu.mediaLecture;
+      if (statutLecture !== "manuel" && contenuLecture && mediaLecture && pagesRestantes >= 1) {
+        try {
+          const textes = new Map<number, string>();
+          pages = await lecteur.lire(
+            contenuLecture, mediaLecture, pagesRestantes,
+            (numero, texte) => { textes.set(numero, texte); },
+            type,
+          );
+          const configOllama = lireConfigOllama();
+          if (configOllama.active) {
+            pages = await doubleLecturePages({ pages, textes, type, config: configOllama });
+          }
+          pagesRestantes -= pages.length;
+        } catch {
+          // Conversion/OCR impossible → conserver l’original avec statut manuel.
+          pages = pageManuelle;
+          statutLecture = "manuel";
+          detailLecture = detailLecture ?? "Non lisible automatiquement, à traiter à la main";
+          contenuLecture = null;
+          mediaLecture = null;
         }
-        pagesRestantes -= pages.length;
-        resultats.push({
-          id: randomUUID(), nom: lu.nom, type, pages, media: lu.type, contenu: lu.contenu,
-          hash: lu.hash, personneRole,
-        });
-      } catch {
-        return {
-          erreur: `${lu.nom} — lecture impossible. Vérifie que le fichier s’ouvre et envoie au plus ${maxPagesLot} pages à la fois (découpe par type).`,
-        };
+      } else if (statutLecture === "manuel") {
+        pages = pageManuelle;
       }
+      resultats.push({
+        id: randomUUID(),
+        nom: lu.nom,
+        type,
+        pages,
+        media: lu.type,
+        contenu: lu.contenu,
+        hash: lu.hash,
+        personneRole,
+        contenuLecture,
+        mediaLecture,
+        statutLecture,
+        detailLecture,
+      });
     }
   } finally {
     await lecteur.fermer().catch(() => undefined);
@@ -130,10 +170,13 @@ export async function analyserLot(id: string, form: FormData) {
     }
     for (const fichier of resultats) {
       await client.query(
-        `INSERT INTO fichiers_analyses (id, dossier_id, type, nom, media_type, contenu, pages, personne_role, contenu_hash)
-         VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,$8,$9)`,
+        `INSERT INTO fichiers_analyses (
+           id, dossier_id, type, nom, media_type, contenu, pages, personne_role, contenu_hash,
+           statut_lecture, detail_lecture, contenu_lecture, media_type_lecture
+         ) VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,$8,$9,$10,$11,$12,$13)`,
         [fichier.id, id, fichier.type, fichier.nom, fichier.media, fichier.contenu, JSON.stringify(fichier.pages),
-          fichier.personneRole ?? "emprunteur", fichier.hash],
+          fichier.personneRole ?? "emprunteur", fichier.hash,
+          fichier.statutLecture, fichier.detailLecture, fichier.contenuLecture, fichier.mediaLecture],
       );
     }
     await client.query(
