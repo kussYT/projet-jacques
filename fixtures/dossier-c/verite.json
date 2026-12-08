@@ -1,0 +1,55 @@
+{
+  "dossier": "Camille Martin & Jordan Leroy — Dossier C crédits",
+  "emprunteur": "Camille Martin",
+  "coemprunteur": "Jordan Leroy",
+  "prets": [
+    {
+      "code": "P-ALPHA-8841",
+      "libelle": "Prêt habitat Alpha",
+      "creancier": "Banque Fictive Nord",
+      "mensualite": "852,40",
+      "mensualite_centimes": 85240,
+      "capital_restant_centimes": 14250000,
+      "reference_offre": "OFF-ALPHA-2021",
+      "tableau_fichier": "tableau-pret-alpha.pdf",
+      "tableau_recu": true
+    },
+    {
+      "code": "P-BETA-8842",
+      "libelle": "Prêt habitat Beta",
+      "creancier": "Banque Fictive Nord",
+      "mensualite": "868,90",
+      "mensualite_centimes": 86890,
+      "capital_restant_centimes": 14820000,
+      "reference_offre": "OFF-BETA-2022",
+      "tableau_fichier": null,
+      "tableau_recu": false
+    }
+  ],
+  "releve": "releve-janvier-2026.pdf",
+  "compromis": "compromis-fictif.pdf",
+  "attendus": {
+    "echeances_ech_pret": 3,
+    "bppf_faux_positif": 1,
+    "commissions": 1,
+    "parcelle_illisible": true,
+    "demande_ouverte_beta": true
+  },
+  "fichiers": [
+    {
+      "fichier": "releve-janvier-2026.pdf",
+      "bytes": 1213,
+      "lignes": 13
+    },
+    {
+      "fichier": "tableau-pret-alpha.pdf",
+      "bytes": 1058,
+      "lignes": 11
+    },
+    {
+      "fichier": "compromis-fictif.pdf",
+      "bytes": 1052,
+      "lignes": 10
+    }
+  ]
+}

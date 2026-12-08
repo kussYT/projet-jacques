@@ -110,6 +110,85 @@ export async function database() {
 
     ALTER TABLE revues_net
       ADD COLUMN IF NOT EXISTS auteur text NOT NULL DEFAULT 'courtier';
+
+    CREATE TABLE IF NOT EXISTS prets_encours (
+      id uuid PRIMARY KEY,
+      dossier_id uuid NOT NULL REFERENCES dossiers(id) ON DELETE CASCADE,
+      code text NOT NULL,
+      libelle text NOT NULL,
+      creancier text NOT NULL,
+      mensualite_centimes integer NOT NULL CHECK (mensualite_centimes >= 0),
+      capital_restant_centimes integer CHECK (capital_restant_centimes IS NULL OR capital_restant_centimes >= 0),
+      reference_offre text,
+      tableau_recu boolean NOT NULL DEFAULT false,
+      fichier_tableau_id uuid REFERENCES fichiers_analyses(id) ON DELETE SET NULL,
+      UNIQUE (dossier_id, code)
+    );
+
+    CREATE TABLE IF NOT EXISTS echeances_releve (
+      id uuid PRIMARY KEY,
+      dossier_id uuid NOT NULL REFERENCES dossiers(id) ON DELETE CASCADE,
+      pret_id uuid REFERENCES prets_encours(id) ON DELETE SET NULL,
+      date date,
+      montant_centimes integer CHECK (montant_centimes IS NULL OR montant_centimes >= 0),
+      libelle text NOT NULL,
+      qualite text NOT NULL,
+      page integer NOT NULL CHECK (page > 0),
+      fichier_id uuid REFERENCES fichiers_analyses(id) ON DELETE SET NULL,
+      statut text NOT NULL DEFAULT 'proposee'
+        CHECK (statut IN ('proposee', 'retenue', 'ecartee')),
+      faux_positif_possible boolean NOT NULL DEFAULT false,
+      alerte_ambiguite text
+    );
+
+    CREATE INDEX IF NOT EXISTS echeances_releve_dossier ON echeances_releve(dossier_id);
+
+    CREATE TABLE IF NOT EXISTS demandes_pieces_pret (
+      id uuid PRIMARY KEY,
+      dossier_id uuid NOT NULL REFERENCES dossiers(id) ON DELETE CASCADE,
+      pret_id uuid NOT NULL REFERENCES prets_encours(id) ON DELETE CASCADE,
+      type_piece text NOT NULL CHECK (type_piece IN ('tableau_amortissement', 'offre_pret')),
+      statut text NOT NULL DEFAULT 'ouverte'
+        CHECK (statut IN ('ouverte', 'recue', 'fermee')),
+      detail text,
+      cree_le timestamptz NOT NULL DEFAULT now()
+    );
+
+    CREATE TABLE IF NOT EXISTS commissions_intervention (
+      id uuid PRIMARY KEY,
+      dossier_id uuid NOT NULL REFERENCES dossiers(id) ON DELETE CASCADE,
+      date date,
+      montant_centimes integer CHECK (montant_centimes IS NULL OR montant_centimes >= 0),
+      libelle text NOT NULL,
+      variante text NOT NULL,
+      page integer NOT NULL CHECK (page > 0),
+      fichier_id uuid REFERENCES fichiers_analyses(id) ON DELETE SET NULL,
+      decision_courtier text
+    );
+
+    CREATE TABLE IF NOT EXISTS compromis_champs (
+      id uuid PRIMARY KEY,
+      dossier_id uuid NOT NULL REFERENCES dossiers(id) ON DELETE CASCADE,
+      champ text NOT NULL,
+      valeur text,
+      page integer CHECK (page IS NULL OR page > 0),
+      citation text,
+      illisible boolean NOT NULL DEFAULT false,
+      fichier_id uuid REFERENCES fichiers_analyses(id) ON DELETE SET NULL,
+      UNIQUE (dossier_id, champ)
+    );
+
+    CREATE TABLE IF NOT EXISTS simulations (
+      id uuid PRIMARY KEY,
+      dossier_id uuid NOT NULL REFERENCES dossiers(id) ON DELETE CASCADE,
+      numero integer NOT NULL CHECK (numero > 0),
+      label text NOT NULL,
+      hypotheses jsonb NOT NULL,
+      resultat jsonb NOT NULL,
+      auteur text NOT NULL DEFAULT 'courtier',
+      cree_le timestamptz NOT NULL DEFAULT now(),
+      UNIQUE (dossier_id, numero)
+    );
   `).catch((error) => {
     schemaReady = undefined;
     throw error;

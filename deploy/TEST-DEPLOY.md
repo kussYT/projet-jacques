@@ -28,9 +28,18 @@ Puis `sudo systemctl restart jacques-demo`.
 JACQUES_REF=cursor/jacq-phase3-preuve-clic-33ba bash scripts/deploy-test-vps.sh
 ```
 
-Le script appelle `scripts/deploy-vps.sh` avec `JACQUES_REF`, puis (sauf `JACQUES_SEED_PREUVE=0`) exécute `node scripts/seed-preuve-clic.mjs` sous l’user `jacques` (données **fictives** uniquement).
+Le script appelle `scripts/deploy-vps.sh` avec `JACQUES_REF`, puis sous l’user `jacques` (données **fictives** uniquement) :
+
+- sauf `JACQUES_SEED_PREUVE=0` → `node scripts/seed-preuve-clic.mjs`
+- sauf `JACQUES_SEED_DOSSIER_C=0` → `node scripts/seed-dossier-c.mjs` (Phase 4 crédits / simulation)
 
 Pour un SHA nu : pousser un tag léger (`git tag test/<sha-court> <sha> && git push origin test/<sha-court>`) puis `JACQUES_REF=test/<sha-court>`.
+
+Exemple Phase 4 :
+
+```bash
+JACQUES_REF=cursor/jacq-phase4-credits-simulation-0acc bash scripts/deploy-test-vps.sh
+```
 
 ## Smoke
 
@@ -39,6 +48,7 @@ Pour un SHA nu : pousser un tag léger (`git tag test/<sha-court> <sha> && git p
 - `/courtier` → dossier preuve au clic → janvier co-emprunteur → panneau PDF
 - Corriger un montant → revenu retenu / foyer recalculés + alerte si écart fort
 - **Confirmer la proposition** sur un autre mois → décision conservée + moyenne H-base
+- Phase 4 : dossier **… — Dossier C crédits** → échéance `ECH PRÊT` → preuve relevé ; écarter BPPF ; demande Beta ouverte ; simulations V1/V2 (taux = hypothèse)
 
 ## Ne pas faire
 

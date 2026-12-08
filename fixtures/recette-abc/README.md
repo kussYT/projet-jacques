@@ -40,10 +40,10 @@ Contrôles transverses (tous dossiers) : bon rattachement · absence de relance 
 
 | Élément | Statut | Source / action |
 |---------|--------|-----------------|
-| Deux prêts proches | **Manquant** | Générer 2 tableaux d’amortissement fictifs (libellés proches) |
-| Échéances répétées | **Manquant** | Relevés / échéanciers inventés |
-| Un tableau reçu | **Manquant** | PDF tableau |
-| **Contrôle** : bon rattachement prêt ; pas de fusion silencieuse | — | Hors lecteur bulletins actuel — feature crédits |
+| Deux prêts proches | **Dispo** | `fixtures/dossier-c/` — P-ALPHA-8841 (852,40 €) / P-BETA-8842 (868,90 €) |
+| Échéances répétées | **Dispo** | `releve-janvier-2026.pdf` (ECH PRÊT ×3 + BPPF + commission) |
+| Un tableau reçu | **Dispo** | `tableau-pret-alpha.pdf` ; Beta → demande ouverte |
+| **Contrôle** : bon rattachement prêt ; pas de fusion silencieuse | — | Seed `scripts/seed-dossier-c.mjs` · UI courtier section crédits |
 
 ---
 

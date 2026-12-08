@@ -1,0 +1,46 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>
+endobj
+4 0 obj
+<< /Length 640 >>
+stream
+BT /F1 11 Tf 50 780 Td 14 TL
+(RELEVE DE COMPTE - SPECIMEN FICTIF) Tj
+T* (Titulaire : Camille Martin) Tj
+T* (Compte : FR76 3000 0000 0000 0000 0001 234) Tj
+T* (Periode : 01/01/2026 - 31/01/2026) Tj
+T* () Tj
+T* (05/01/2026  ECH PRET P-ALPHA-8841           -852,40) Tj
+T* (05/01/2026  ECH PRET P-BETA-8842            -868,90) Tj
+T* (12/01/2026  BPPF Magasin Fictif Centre         -42,15) Tj
+T* (18/01/2026  COMMISSION D'INTERVENTION          -8,50) Tj
+T* (20/01/2026  VIR SALAIRE ATELIER FICTIF       2 300,00) Tj
+T* (28/01/2026  ECH PRET P-ALPHA-8841           -852,40) Tj
+T* () Tj
+T* (Document fictif - démo Jacques Phase 4 dossier C.) Tj
+ET
+endstream
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000241 00000 n 
+0000000932 00000 n 
+trailer
+<< /Size 6 /Root 1 0 R >>
+startxref
+1029
+%%EOF

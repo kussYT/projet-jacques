@@ -13,7 +13,15 @@ const etatsIA = {
 
 type PageAvecInterpretation = FichierLu["pages"][number] & { interpretation?: Interpretation | null };
 
-const types = { identite: "Identité", bulletin: "Bulletin", fiscal: "Fiscal" };
+const types: Record<FichierLu["type"], string> = {
+  identite: "Identité",
+  bulletin: "Bulletin",
+  fiscal: "Fiscal",
+  releve: "Relevé",
+  tableau: "Tableau d’amortissement",
+  compromis: "Compromis",
+  offre: "Offre de prêt",
+};
 
 export default function ControleLot({
   lot, courtier = false, revues = [], nomCoemprunteur = null,
