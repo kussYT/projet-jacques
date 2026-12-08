@@ -210,14 +210,18 @@ export function mimeStockageSur(format: FormatDetecte): string {
   return format.mime;
 }
 
+/** Plafond d’entrées locales scannées (fichier ≤10 Mo) — au-delà = refuse. */
+const ZIP_MAX_ENTREES = 2_000;
+
 export function zipSembleDangereux(contenu: Buffer): boolean {
   if (contenu.length < 30) return false;
   let offset = 0;
   let fichiers = 0;
   let declare = 0;
-  while (offset + 30 <= contenu.length && fichiers < 64) {
+  while (offset + 30 <= contenu.length) {
     if (contenu[offset] !== 0x50 || contenu[offset + 1] !== 0x4b) break;
     if (contenu[offset + 2] !== 0x03 || contenu[offset + 3] !== 0x04) break;
+    if (fichiers >= ZIP_MAX_ENTREES) return true;
     const flags = contenu.readUInt16LE(offset + 6);
     const comp = contenu.readUInt32LE(offset + 18);
     const uncomp = contenu.readUInt32LE(offset + 22);
@@ -233,6 +237,17 @@ export function zipSembleDangereux(contenu: Buffer): boolean {
     const suivant = offset + 30 + nameLen + extraLen + comp;
     if (suivant <= offset || suivant > contenu.length) return true;
     offset = suivant;
+  }
+  // Encore un local header après la limite → membres non scannés.
+  if (
+    fichiers >= ZIP_MAX_ENTREES
+    && offset + 4 <= contenu.length
+    && contenu[offset] === 0x50
+    && contenu[offset + 1] === 0x4b
+    && contenu[offset + 2] === 0x03
+    && contenu[offset + 3] === 0x04
+  ) {
+    return true;
   }
   return declare > 200 * 1024 * 1024;
 }
