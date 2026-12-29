@@ -2,7 +2,7 @@ import { exigerAccesDemo } from "@/lib/acces-demo";
 import { lireActeurDemo } from "@/lib/acteur-demo";
 import { dossiersVisiblesPour } from "@/lib/cabinets";
 import { lireJournal } from "@/lib/journal";
-import { database } from "@/lib/db";
+
 import Link from "next/link";
 
 export const dynamic = "force-dynamic";
@@ -29,17 +29,6 @@ export default async function AgencePage({
   const rows = await dossiersVisiblesPour(acteur);
   const selection = rows.find((r) => r.id === dossierId) ?? null;
   const journal = selection ? await lireJournal(selection.id, "agence") : [];
-
-  // Tentative URL pièce : on affiche le lien pour la recette (doit aboutir à 403).
-  let pieceId: string | null = null;
-  if (selection) {
-    const db = await database();
-    const { rows: pieces } = await db.query(
-      `SELECT id FROM fichiers_analyses WHERE dossier_id::text = $1 LIMIT 1`,
-      [selection.id],
-    );
-    pieceId = pieces[0]?.id ?? null;
-  }
 
   return (
     <>
@@ -88,20 +77,6 @@ export default async function AgencePage({
               ))}
             </ul>
 
-            <h3>Contrôle point d’arrêt — pièces</h3>
-            <p className="muted">
-              Une agence ne doit jamais obtenir le contenu d’une pièce.
-              Cliquez le lien ci-dessous : réponse attendue <strong>403</strong>.
-            </p>
-            {pieceId ? (
-              <p>
-                <a href={`/document-analyse/${pieceId}`}>Tenter /document-analyse/… (doit refuser)</a>
-                {" · "}
-                <a href={`/piece/${selection.id}`}>Tenter /piece/… (doit refuser)</a>
-              </p>
-            ) : (
-              <p className="muted">Pas de pièce seedée sur ce dossier — ouvrir Léa Petit (Orpi A) pour le test 403.</p>
-            )}
           </section>
         )}
       </div>

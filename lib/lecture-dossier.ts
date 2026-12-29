@@ -17,6 +17,7 @@ export type TypePieceAnalyse =
   | "facture";
 
 export type PageLue = {
+  operations?: import("./lecture-credits").OperationReleve[];
   page: number;
   methode: "PDF" | "OCR";
   titulaire: string | null;
@@ -421,4 +422,42 @@ export function lireChamps(texte: string, page: number, methode: PageLue["method
     cumulAnnuel,
     champsManquants: champsManquants.length ? champsManquants : undefined,
   };
+}
+
+export function controlesDossier(lot: LotLu) {
+  const pages = lot.fichiers.flatMap(f => f.pages.map(p => ({ f, p })));
+  const alertes: { motif: string; fichier: string; page: number; nom: string }[] = [];
+  for (const {f,p} of pages) {
+    const signaler = (motif: string) => alertes.push({motif, fichier:f.id, page:p.page, nom:f.nom});
+    if (f.statutLecture === "manuel") signaler("Lecture manuelle nécessaire");
+    if (p.doubleLecture) {
+      const divergences = p.doubleLecture.champs.filter(c => c.statut === "desaccord" || c.statut === "ia_seule");
+      if (divergences.length) signaler("Lecture à confirmer · " + divergences.map(c => c.champ).join(", "));
+      if (["indisponible", "illisible", "schema_invalide"].includes(p.doubleLecture.iaEtat)) {
+        signaler("Seconde lecture indisponible ou inexploitable");
+      }
+    }
+    const role = f.personneRole ?? "emprunteur";
+    const attendu = role === "commun" ? null : role === "coemprunteur" ? lot.nomCoemprunteur : lot.nom;
+    if (attendu && p.titulaire && titulaire(p, attendu) !== "Concorde") {
+      signaler("Titulaire différent de " + attendu);
+      continue;
+    }
+    if (f.type !== "bulletin") continue;
+    if (!attendu || !p.titulaire || !p.mois) {
+      signaler("Titulaire ou période à préciser");
+      continue;
+    }
+    if (p.motifRevueRevenu) signaler("Prime ou variation du bulletin à examiner");
+    if (p.netImposable == null && p.netAvantImpot == null) signaler("Net non déterminé");
+    if (p.netVerse == null) continue;
+    const virements = pages.filter(x => x.f.type === "releve" && x.f.personneRole === role
+      && titulaire(x.p, attendu) === "Concorde").flatMap(x => x.p.operations ?? [])
+      .filter(op => op.nature === "Salaire possible" && op.date?.slice(0,7) === p.mois && op.centimes != null);
+    if (virements.length === 1 && virements[0].centimes !== p.netVerse) {
+      signaler("Net versé et virement du même mois différents pour " + attendu);
+    }
+    if (virements.length > 1) signaler("Plusieurs virements possibles pour " + attendu);
+  }
+  return alertes;
 }

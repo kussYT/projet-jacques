@@ -77,7 +77,7 @@ const RESPONSABLE = new Set<ActionAcces>([
 ]);
 
 /** Agence : statuts / journal filtré — jamais de pièce ni export transfert. */
-const AGENCE = new Set<ActionAcces>(["lire_dossier", "exporter_journal"]);
+const AGENCE = new Set<ActionAcces>(["lire_dossier"]);
 
 export function memeCabinet(ctx: ContexteDroit): boolean {
   return Boolean(ctx.cabinetId && ctx.dossierCabinetId && ctx.cabinetId === ctx.dossierCabinetId);
@@ -96,7 +96,7 @@ export function autoriser(ctx: ContexteDroit, action: ActionAcces): boolean {
   }
 
   if (ctx.role === "agence") {
-    if (!memeAgence(ctx)) return false;
+    if (!memeAgence(ctx) || !memeCabinet(ctx)) return false;
     // Point d’arrêt : zéro pièce via URL agence.
     if (action === "lire_piece" || action === "telecharger") return false;
     return AGENCE.has(action);

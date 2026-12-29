@@ -368,18 +368,21 @@ export default function Formulaire() {
         <p>Mensualité disponible indicative · <strong>{euros.format(Math.max(0,
           (valeurs.revenu + (coemprunteur ? revenuCoemprunteur : 0)) * 0.35 - valeurs.charges))}</strong></p>
         {tauxSaisi === "" ? <p className="muted">Estimation à 35 % des revenus, crédits en cours déduits. Saisis un taux pour estimer le capital.</p> : <>
-        <p className="muted">Le taux saisi est une <strong>hypothèse de calcul</strong>, jamais une offre bancaire. Recalcul immédiat à la modification (JACQ-40).</p>
+        <p className="muted">Le taux saisi est une <strong>hypothèse de calcul</strong>, jamais une offre bancaire. Recalcul immédiat à la modification.</p>
         <dl className="mesures">
           <div><dt>Mensualité estimée</dt><dd>{euros.format(resultat.mensualite)}</dd></div>
           <div><dt>Endettement</dt><dd>{resultat.endettement.toFixed(1)} %</dd></div>
           <div><dt>Reste à vivre</dt><dd>{euros.format(resultat.reste)}</dd></div>
           <div><dt>Capacité d’emprunt (capital estimé)</dt><dd>{euros.format(resultat.capacite)}</dd></div>
         </dl>
-        <p className="muted">Hypothèses de démo. Assurance à 0,30 %, taux d’effort de 35 % pour la capacité. Frais d’acquisition / garantie : versionnés côté courtier (JACQ-41).</p>
+        <p className="muted">Hypothèses de démo. Assurance à 0,30 %, taux d’effort de 35 % pour la capacité. Frais d’acquisition / garantie : versionnés côté courtier.</p>
         </>}
       </section>
       <section className="justificatifs" data-testid="justificatifs-client">
         <h2>Justificatifs</h2>
+        <progress aria-label="Pièces reçues" value={groupes.reduce((n,g) => n + g.recu, 0)}
+          max={groupes.reduce((n,g) => n + g.attendu, 0)} />
+        <p>{groupes.reduce((n,g) => n + g.recu, 0)} sur {groupes.reduce((n,g) => n + g.attendu, 0)} pièces sélectionnées</p>
         <label className="check"><input name="bulletin" type="checkbox" defaultChecked /> Joindre le bulletin de démonstration ({euros.format(bulletinDemo.revenu)} nets)</label>
         <p className="muted">
           {LIBELLE_FORMATS_DEPOT}, jusqu’à 10 Mo par pièce et 25 Mo pour l’envoi initial.

@@ -15,3 +15,14 @@ Utiliser exclusivement une base locale dédiée et les spécimens du dépôt. La
 Le taux d’effort reste indicatif. Faire arbitrer le cumul annuel, les primes, les périodes partielles et les justificatifs sans date. Les propositions OCR demandent une revue humaine. Safari physique, Ollama et instance distante non vérifiés. La sélection libre d’acteur rend cette démo exclusivement fictive. Vérifier le contenu de l’environnement avant toute présentation publique.
 
 Résultats locaux : build, lint, typecheck et diff --check réussis. 184 tests Node et 22 exécutions Playwright réussis. Formats mobiles émulés, fenêtre courtier élargie à 1440 × 960. Le contrôle de lecture refuse l’agence et le second cabinet, puis exige une réponse positive du cabinet prévu.
+
+## Suite de la PR 25 · phases 8 à 17
+
+Sur un dossier fictif neuf, déposer fixtures/dossier-c/releve-janvier-2026.pdf dans le premier relevé, puis lancer l’analyse dans le suivi. Choisir le courtier du cabinet destinataire et ouvrir le dossier. Demander « Quels crédits apparaissent ? ». Contrôler chaque proposition sur la page source. Tester le brouillon, le rappel et le mode impression.
+
+- 8–10. Les opérations sont des indices. La récurrence exige référence explicite, rôle et montant identiques, sur plusieurs mois. Une réanalyse est nécessaire pour les anciennes pages sans opérations. Le rapprochement salarial exige un compte individuel, un titulaire concordant et un mois identique. Un écart appelle une relecture. Le contrôle des adresses et la qualification sur plusieurs banques restent ouverts.
+- 11–14. Synthèse, recherche parmi trois rubriques, impression navigateur, brouillons et rappel local. Sans Ollama, recherche par mots clés. L’IA optionnelle classe uniquement la question. Pas de connexion à Cifacil ou à une messagerie externe.
+- 15–16. Journal restreint et séparation des agences en mode simulé. Le manifeste prépare le lancement mobile web. Authentification professionnelle, conformité, Safari physique et boutiques restent à traiter.
+- 17. Exemple interne : node scripts/economie-demo.mjs 10 100 20 3 200. Arguments mensuels : cabinets, dossiers ouverts, finalisés, coût unitaire et frais fixes. Les montants sont des hypothèses. Aucune facturation.
+
+Tests locaux sur base jetable : 188 tests Node, compilation, lint et typage réussis. Ollama indisponible. Aucune qualification sur données réelles.

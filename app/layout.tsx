@@ -17,7 +17,7 @@ const body = Source_Sans_3({
 
 export const metadata: Metadata = {
   title: "Projet Jacques",
-  description: "Démo privée de pré-étude de crédit immobilier",
+  description: "Démonstration de pré-étude de crédit immobilier",
   robots: { index: false, follow: false },
 };
 
@@ -26,7 +26,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     <html lang="fr" className={`${display.variable} ${body.variable}`}>
       <body className={body.className}>
         <Navigation />
-        <p className="avis-demo">Démo privée · utilisez uniquement des dossiers et justificatifs fictifs.</p>
+        <p className="avis-demo">Démonstration · utilisez uniquement des dossiers et justificatifs fictifs.</p>
         <main>{children}</main>
       </body>
     </html>

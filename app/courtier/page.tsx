@@ -1,3 +1,5 @@
+import { libelleSlot } from "@/lib/checklist-pieces";
+import Synthese from "./synthese";
 import { exigerAccesDemo } from "@/lib/acces-demo";
 import { lireActeurDemo } from "@/lib/acteur-demo";
 import { dossiersVisiblesPour } from "@/lib/cabinets";
@@ -249,6 +251,7 @@ export default async function Courtier({
         </section>
         {!selection && rows.length > 0 && <section><p>Choisissez un dossier pour le consulter.</p></section>}
         {selection && resultat && <div className="details">
+          <Synthese key={selection.id} nom={selection.nom} dossier={selection.id} lot={lot} revenu={Number(selection.revenu) + Number(selection.revenu_coemprunteur)} charges={Number(selection.charges)} manquantes={manquantes} />
           <section className="resume">
             <div className="resume-entete">
               <div>
@@ -392,7 +395,7 @@ export default async function Courtier({
               const montant = co ? selection.revenu_fiscal_co : selection.revenu_fiscal;
               const disponible = pieces.some((piece) => piece.categorie === categorie);
               return <div key={categorie} className="fiscal">
-                <h3>{categoriesPieces[categorie]}</h3>
+                <h3>{categoriesPieces[categorie] ?? libelleSlot(categorie)}</h3>
                 {disponible ? <p><Link href={`/piece/${selection.id}?categorie=${categorie}`} target="_blank">Ouvrir le justificatif fiscal</Link></p>
                   : <p className="muted">En attente du justificatif fiscal.</p>}
                 {disponible && !verrouille && <form action={action}>
@@ -520,7 +523,7 @@ export default async function Courtier({
             })}
             <h3>Autres pièces</h3>
             {manquantes.length > 0 && <ul className="reception">
-              {manquantes.map((categorie) => <li key={categorie}><strong>{categoriesPieces[categorie]}</strong><span>Manquante</span></li>)}
+              {manquantes.map((categorie) => <li key={categorie}><strong>{categoriesPieces[categorie] ?? libelleSlot(categorie)}</strong><span>Manquante</span></li>)}
             </ul>}
             {autresPieces.length === 0 && !selection.type_fichier && !selection.bulletin_demo && <p>Aucune pièce jointe.</p>}
             <ul className="pieces">

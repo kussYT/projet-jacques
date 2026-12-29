@@ -12,6 +12,7 @@ import { lecteurDossier, maxPagesLot } from "@/lib/ocr-dossier";
 import { tailleDossier } from "@/lib/dossier";
 import type { FichierLu } from "@/lib/lecture-dossier";
 import { doubleLecturePages } from "@/lib/double-lecture";
+import { operationsReleve } from "@/lib/lecture-credits";
 import { lireConfigOllama } from "@/lib/ollama-config";
 
 export async function analyserLot(id: string, form: FormData) {
@@ -133,7 +134,16 @@ export async function analyserLot(id: string, form: FormData) {
           );
           const configOllama = lireConfigOllama();
           if (configOllama.active) {
-            pages = await doubleLecturePages({ pages, textes, type, config: configOllama });
+            try {
+              pages = await doubleLecturePages({ pages, textes, type, config: configOllama });
+            } catch {
+              for (const page of pages) page.doubleLecture = { iaEtat: "indisponible", champs: [] };
+            }
+          }
+          if (type === "releve") {
+            for (const page of pages) {
+              page.operations = operationsReleve(textes.get(page.page) ?? "", page.page);
+            }
           }
           pagesRestantes -= pages.length;
         } catch {
@@ -144,7 +154,9 @@ export async function analyserLot(id: string, form: FormData) {
           contenuLecture = null;
           mediaLecture = null;
         }
-      } else if (statutLecture === "manuel") {
+      } else {
+        statutLecture = "manuel";
+        detailLecture ??= "Lecture automatique incomplète. Contrôle manuel nécessaire.";
         pages = pageManuelle;
       }
       resultats.push({

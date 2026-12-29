@@ -1,0 +1,64 @@
+import { echeancesRecurrentes } from "@/lib/lecture-credits";
+import Preparer from "./preparer";
+import Imprimer from "./imprimer";
+import Assistant from "./assistant";
+import { libelleSlot } from "@/lib/checklist-pieces";
+import { controlesDossier, euroCentimes, type LotLu } from "@/lib/lecture-dossier";
+
+function intitule(cle: string) {
+  const personne = cle.startsWith("co_") ? "Co-emprunteur" : /^(joint|commun|credit)_/.test(cle) ? "Foyer" : "Emprunteur";
+  const compte = cle.match(/compte_(emp|co|joint)_(\d+)_releve/);
+  const contexte = compte ? " · compte " + (compte[1] === "joint" ? "joint" : compte[2]) : "";
+  const avis = cle.match(/avis_(\d{4})$/);
+  const piece = avis ? "Avis d’imposition · revenus " + avis[1] + " (année à confirmer)" : libelleSlot(cle);
+  return personne + contexte + " · " + piece;
+}
+
+type Props = { nom: string; dossier: string; lot: LotLu | null; revenu: number; charges: number; manquantes: string[] };
+
+export default function Synthese({nom, dossier, lot, revenu, charges, manquantes}: Props) {
+  const pages = (lot?.fichiers ?? []).flatMap(f => f.pages.map(p => ({
+    f, p, lien: `/courtier?dossier=${dossier}&preuve=${f.id}&page=${p.page}`,
+  })));
+  const operations = pages.flatMap(({f,p,lien}) => (p.operations ?? []).map(op => ({f,p,lien,op})));
+  const recurrentes = echeancesRecurrentes(operations.map(({f,op}) => ({role:f.personneRole ?? "inconnu",op})));
+  const budget = Math.max(0, Math.round(revenu * 35) - charges * 100);
+  const alertes = lot ? controlesDossier(lot) : [];
+  return <section className="synthese">
+    <div className="bandeau-dossier">
+      <small>PRÉ-ÉTUDE · DONNÉES FICTIVES</small>
+      <h2>{nom}</h2>
+      <dl>
+        <div><dt>Revenus déclarés</dt><dd>{euroCentimes(revenu * 100)}</dd></div>
+        <div><dt>Charges déclarées</dt><dd>{euroCentimes(charges * 100)}</dd></div>
+        <div><dt>Disponible / mois</dt><dd>{euroCentimes(budget)}</dd></div>
+      </dl>
+      <small>Hypothèse indicative à 35 % · {manquantes.length} pièce(s) manquante(s)</small>
+    </div>
+    <Imprimer />
+    <Preparer key={manquantes.join(",")} pieces={manquantes.map(cle => intitule(cle))} />
+    <div className="fiche-pdf">
+      <h2>Justificatifs en attente</h2>
+      <ul>{manquantes.map(cle => <li key={cle}>{intitule(cle)}</li>)}</ul>
+      <p>Estimation sur déclarations. Relecture du courtier requise avant toute utilisation.</p>
+    </div>
+    <Assistant dossier={dossier} index={{
+      pieces: manquantes.map(cle => ({texte:intitule(cle)})),
+      controles: alertes.map(a => ({texte:a.motif + " · " + a.nom + " p. " + a.page, lien:`/courtier?dossier=${dossier}&preuve=${a.fichier}&page=${a.page}`})),
+      comptes: operations.map(({f,p,lien,op}) => ({texte:op.nature + " · " + op.extrait + " · " + f.nom + " p. " + p.page, lien})),
+    }} />
+    <h2>Points à contrôler</h2>
+    {!alertes.length && <p className="muted">Contrôle manuel des pièces requis.</p>}
+    {alertes.map((a,i) => <p key={i}>{a.motif} · <a href={`/courtier?dossier=${dossier}&preuve=${a.fichier}&page=${a.page}`}>{a.nom} · page {a.page}</a></p>)}
+    <h2>Relevés bancaires</h2>
+    <p>Indices à confirmer sur la pièce originale. Aucun montant ajouté aux charges.</p>
+    {recurrentes.map(r => <p key={r.role+r.reference+r.centimes}>
+      {r.reference} · {r.role} · {euroCentimes(r.centimes)} observés sur {r.mois.length} mois distincts. Vérifier le rattachement au prêt.
+    </p>)}
+    {!operations.length && <p>Aucune ligne identifiée. Vérifier les relevés manuellement.</p>}
+    {operations.map(({f,p,lien,op},i) => <details key={i}>
+      <summary>{op.nature} · {op.date ?? "Date à vérifier"} · {op.centimes == null ? "Montant à vérifier" : euroCentimes(op.centimes)}</summary>
+      <p>{op.extrait}</p><a href={lien}>{f.nom} · page {p.page}</a>
+    </details>)}
+  </section>;
+}

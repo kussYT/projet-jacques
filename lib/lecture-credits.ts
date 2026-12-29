@@ -38,7 +38,9 @@ function parseMontant(brut: string): number | null {
 function parseDateFr(brut: string): string | null {
   const m = brut.match(/^(\d{2})\/(\d{2})\/(20\d{2})$/);
   if (!m) return null;
-  return `${m[3]}-${m[2]}-${m[1]}`;
+  const iso = `${m[3]}-${m[2]}-${m[1]}`;
+  const date = new Date(iso + "T00:00:00Z");
+  return Number.isFinite(date.getTime()) && date.toISOString().startsWith(iso) ? iso : null;
 }
 
 /**
@@ -124,3 +126,55 @@ export const libelleQualiteEcheance: Record<QualiteEcheance, string> = {
   bppf_a_valider: "BPPF (à valider)",
   autre: "Autre libellé",
 };
+
+export type OperationReleve = {
+  nature: string;
+  date: string | null;
+  centimes: number | null;
+  extrait: string;
+};
+
+/** Une proposition par ligne. Les soldes et les montants ambigus restent hors calcul. */
+export function operationsReleve(texte: string, page: number): OperationReleve[] {
+  const operations: OperationReleve[] = [];
+  for (const ligne of texte.split(/\r?\n/)) {
+    const source = normaliser(ligne);
+    const echeance = lireEcheancesReleve(ligne, page)[0];
+    const commission = lireCommissionsIntervention(ligne, page)[0];
+    let nature = "";
+    if (/\b(REJET|IMPAYE)\b/.test(source)) nature = "Rejet possible";
+    else if (commission) nature = "Commission d’intervention";
+    else if (echeance) nature = echeance.fauxPositifPossible ? "BPPF à identifier" : "Échéance possible";
+    else if (/\b(SALAIRE|PAIE)\b/.test(source)) nature = "Salaire possible";
+    else if (/\bLOYER\b/.test(source)) nature = "Loyer possible";
+    else if (/\bSOLDE\b/.test(source) && /[-−]\s*\d/.test(source)) nature = "Solde négatif";
+    else if (/\bVIR(?:EMENT)?\b.*\b(LIVRET|EPARGNE)\b/.test(source)) nature = "Virement épargne";
+    if (!nature) continue;
+    const date = source.match(/\b\d{2}\/\d{2}\/20\d{2}\b/)?.[0];
+    const montants = source.match(/\b(?:\d{1,3}(?:[ \u00a0\u202f]\d{3})+|\d+)[,.]\d{2}\b/g);
+    operations.push({
+      nature, date: date ? parseDateFr(date) : null,
+      centimes: montants?.length === 1 ? parseMontant(montants[0]) : null,
+      extrait: ligne.trim().slice(0, 240),
+    });
+  }
+  return operations;
+}
+
+/** Récurrence indicative uniquement sur référence explicite, jamais sur montant seul. */
+export function echeancesRecurrentes(lignes: {role:string; op:OperationReleve}[]) {
+  const groupes = new Map<string, Set<string>>();
+  for (const {role,op} of lignes) {
+    if (op.nature !== "Échéance possible" || !op.date || !op.centimes) continue;
+    const ref = normaliser(op.extrait).match(/\bPRET\s+([A-Z][A-Z0-9-]{2,}\d)\b/)?.[1];
+    if (!ref) continue;
+    const cle = [role,ref,op.centimes].join(":");
+    const mois = groupes.get(cle) ?? new Set<string>();
+    mois.add(op.date.slice(0,7));
+    groupes.set(cle,mois);
+  }
+  return [...groupes].filter(([,mois]) => mois.size >= 2).map(([cle,mois]) => {
+    const [role,reference,montant] = cle.split(":");
+    return {role,reference,centimes:Number(montant),mois:[...mois].sort()};
+  });
+}
