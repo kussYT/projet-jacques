@@ -52,19 +52,20 @@ test.describe("JACQ-66 recette mobile A/B/C (fictif)", () => {
     ).toBeVisible();
   });
 
-  test("point d’arrêt 1 : agence ne doit pas servir le contenu pièce", async ({ page, request }) => {
+  test("point d’arrêt 1 : agence ne doit pas servir le contenu pièce", async ({ page }) => {
     await choisirActeur(page, "Agence Orpi A fictive");
     await page.goto("/agence");
     await expect(page.getByRole("heading", { name: /Espace agence/i })).toBeVisible();
     await expect(page.getByText(/accès pièces/i)).toBeVisible();
 
-    const pieceLink = page.locator('a[href*="/piece/"]').first();
-    if (await pieceLink.count()) {
-      const href = await pieceLink.getAttribute("href");
-      expect(href).toBeTruthy();
-      const res = await request.get(href!);
-      expect(res.status(), `pièce accessible à l’agence: ${href}`).toBe(403);
-    }
+    const fichier = process.env.RECETTE_FICHIER;
+    if (!fichier) throw new Error("Fichier fictif de référence manquant");
+    const url = "/document-analyse/" + fichier;
+    expect((await page.request.get(url)).status()).toBe(403);
+    await choisirActeur(page, "Courtier · Cabinet fictif Sud");
+    expect((await page.request.get(url)).status()).toBe(403);
+    await choisirActeur(page, "Courtier · Cabinet fictif Nord");
+    expect((await page.request.get(url)).status()).toBe(200);
   });
 
   test("métadonnées scénarios A/B/C chargées", async () => {

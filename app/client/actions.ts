@@ -2,11 +2,14 @@
 
 import { exigerAccesDemo } from "@/lib/acces-demo";
 
+import { cookies } from "next/headers";
+import { empreinteSuivi } from "@/lib/suivi-client";
 import { randomUUID } from "node:crypto";
 import { database } from "@/lib/db";
 import { biens, dateParis, pieceCDI, situations, tailleDossier } from "@/lib/dossier";
 import { cabinetsDemo, situationsFamiliales, type RolePersonne } from "@/lib/personnes";
 import {
+  comptesPersonnels,
   groupesJustificatifs,
   type CompteChecklist,
   type CreditChecklist,
@@ -15,19 +18,9 @@ import {
 import { lirePiece } from "@/lib/pieces";
 
 function comptesDepuisForm(form: FormData, avecCo: boolean, nomEmp: string, nomCo: string | null): CompteChecklist[] {
-  const comptes: CompteChecklist[] = [{
-    id: "compte_emp_1",
-    libelle: `Compte personnel · ${nomEmp}`,
-    type: "personnel",
-    role: "emprunteur",
-  }];
+  const comptes = comptesPersonnels("emprunteur", nomEmp, Number(form.get("nbEmp") ?? 1));
   if (avecCo) {
-    comptes.push({
-      id: "compte_co_1",
-      libelle: `Compte personnel · ${nomCo || "Co-emprunteur"}`,
-      type: "personnel",
-      role: "coemprunteur",
-    });
+    comptes.push(...comptesPersonnels("coemprunteur", nomCo || "Co-emprunteur", Number(form.get("nbCo") ?? 1)));
     if (form.get("compteJoint") === "on") {
       comptes.push({
         id: "compte_joint_1",
@@ -64,7 +57,7 @@ export async function deposer(form: FormData) {
     String(form.get(champ) ?? "").trim(),
   );
   const [prix, apport, duree, taux, revenu, charges] = valeurs.map(Number);
-  if (!nom || nom.length > 100 || !nomEmprunteur || nomEmprunteur.length > 100 || valeurs.some((valeur) => !valeur)
+  if (!nom || nom.length > 100 || !nomEmprunteur || nomEmprunteur.length > 100 || valeurs.some((valeur, index) => index !== 3 && !valeur)
     || [prix, apport, duree, revenu, charges, revenuCoemprunteur].some((valeur) => !Number.isInteger(valeur) || valeur < 0 || valeur > 100000000)
     || prix < 1 || apport > prix || duree < 1 || duree > 30 || revenu + revenuCoemprunteur < 1
     || !Number.isFinite(taux) || taux < 0 || taux > 30
@@ -95,12 +88,12 @@ export async function deposer(form: FormData) {
   const comptes = comptesDepuisForm(form, avecCoemprunteur, nomEmprunteur, nomCoemprunteur);
   const credits = creditsDepuisForm(form);
   const groupes = groupesJustificatifs(entrees, reference, {
-    avisCommun: avecCoemprunteur,
+    avisCommun: avecCoemprunteur && form.get("avisCommun") === "on",
     comptes,
     credits,
   });
   const slots = groupes.flatMap((g) => g.slots);
-  const slotParCle = new Map(slots.map((s) => [s.cle, s]));
+
 
   const fichiers = slots.flatMap((slot) => {
     const fichier = form.get(slot.cle);
@@ -147,16 +140,8 @@ export async function deposer(form: FormData) {
   // Pièces attendues non déposées → complément ultérieur autorisé (dossier incomplet OK).
   const deposees = new Set(pieces.map((p) => p.categorie));
   const manquantes = slots.filter((s) => s.obligatoire && !deposees.has(s.cle)).map((s) => s.cle);
-  // Compat CDI historique (contrat / fiscal) si présent dans la checklist.
-  for (const legacy of [piece, pieceCo]) {
-    if (!legacy) continue;
-    const viaSlot = [...slotParCle.values()].some((s) => s.categorie === legacy || s.cle === legacy || s.cle.endsWith("contrat"));
-    if (!viaSlot && !deposees.has(legacy) && !manquantes.includes(legacy)) {
-      manquantes.push(legacy);
-    }
-  }
-
   const id = randomUUID();
+  const secret = randomUUID();
   const db = await database();
   const client = await db.connect();
   try {
@@ -167,7 +152,7 @@ export async function deposer(form: FormData) {
                               situation_familiale, cabinet_destinataire, cabinet_id, nom_emprunteur, nom_coemprunteur,
                               attribution_historique)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$18,$19,$20,$21::jsonb)`,
-      [id, nom, prix, apport, duree, taux, revenu, charges, form.get("bulletin") === "on",
+      [id, nom, prix, apport, duree, valeurs[3] ? taux : null, revenu, charges, form.get("bulletin") === "on",
         typeBien, situation, situationCoemprunteur, revenuCoemprunteur, debut, debutCo, manquantes,
         situationFamiliale, cabinetDestinataire, nomEmprunteur, nomCoemprunteur,
         JSON.stringify([{
@@ -199,6 +184,7 @@ export async function deposer(form: FormData) {
         );
       }
     }
+    await client.query("UPDATE dossiers SET suivi_hash = $1 WHERE id = $2", [empreinteSuivi(secret), id]);
     await client.query("COMMIT");
   } catch (error) {
     await client.query("ROLLBACK");
@@ -206,5 +192,9 @@ export async function deposer(form: FormData) {
   } finally {
     client.release();
   }
+  (await cookies()).set("suivi_" + id, secret, {
+    httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production",
+    path: "/client/suivi/" + id,
+  });
   return { id };
 }

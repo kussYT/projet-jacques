@@ -1,9 +1,11 @@
+import { exigerSuivi } from "@/lib/suivi-client";
 import { exigerAccesDemo } from "@/lib/acces-demo";
 import { database } from "@/lib/db";
 import { categoriesPieces, euroDate } from "@/lib/dossier";
 import { estFaceIdentite, facesIdentite, statutIdentite } from "@/lib/identite";
 import {
   groupesJustificatifs,
+  comptesPersonnels,
   libelleSlot,
   type CompteChecklist,
   type CreditChecklist,
@@ -32,12 +34,13 @@ function libellePiece(categorie: string) {
 export default async function Suivi({ params }: { params: Promise<{ id: string }> }) {
   await exigerAccesDemo();
   const { id } = await params;
+  await exigerSuivi(id);
   if (!/^[\da-f-]{36}$/i.test(id)) notFound();
   const db = await database();
   const [dossiers, pieces, historique] = await Promise.all([
     db.query(
       `SELECT nom, statut, complement, created_at, pieces_requises, nom_emprunteur, nom_coemprunteur,
-              situation, situation_coemprunteur, debut_cdi, debut_cdi_co, charges
+              situation, situation_coemprunteur, debut_cdi::text, debut_cdi_co::text, charges
        FROM dossiers WHERE id::text = $1`,
       [id],
     ),
@@ -57,7 +60,7 @@ export default async function Suivi({ params }: { params: Promise<{ id: string }
   const autresPieces = pieces.rows.filter((piece: { categorie: string }) => !estFaceIdentite(piece.categorie));
   const ouvert = historique.rows.some((evenement: { type: string }) => evenement.type === "consultation");
 
-  const reference = new Date(dossier.created_at).toISOString().slice(0, 10);
+  const reference = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(dossier.created_at);
   const avecCo = Boolean(dossier.nom_coemprunteur);
   const entrees = [
     {
@@ -76,21 +79,11 @@ export default async function Suivi({ params }: { params: Promise<{ id: string }
       : []),
   ];
 
-  const comptes: CompteChecklist[] = [
-    {
-      id: "compte_emp_1",
-      libelle: `Compte personnel · ${dossier.nom_emprunteur || "Emprunteur"}`,
-      type: "personnel",
-      role: "emprunteur",
-    },
-  ];
+  const cles = [...recues, ...manquantes];
+  const nombre = (prefixe: string) => cles.filter(cle => cle.startsWith(prefixe) && cle.endsWith("_releve_1")).length;
+  const comptes: CompteChecklist[] = comptesPersonnels("emprunteur", dossier.nom_emprunteur || "Emprunteur", nombre("compte_emp_"));
   if (avecCo) {
-    comptes.push({
-      id: "compte_co_1",
-      libelle: `Compte personnel · ${dossier.nom_coemprunteur}`,
-      type: "personnel",
-      role: "coemprunteur",
-    });
+    comptes.push(...comptesPersonnels("coemprunteur", dossier.nom_coemprunteur, nombre("co_compte_co_")));
   }
   const aJoint = [...recues].some((c) => c.includes("joint_"))
     || manquantes.some((c) => c.includes("joint_"));
@@ -109,7 +102,7 @@ export default async function Suivi({ params }: { params: Promise<{ id: string }
   }));
 
   const groupes = groupesJustificatifs(entrees, reference, {
-    avisCommun: avecCo,
+    avisCommun: avecCo && cles.some(cle => cle.startsWith("commun_avis_")),
     comptes,
     credits,
     recues,
@@ -185,8 +178,8 @@ export default async function Suivi({ params }: { params: Promise<{ id: string }
           {dossier.complement && <p>Message du courtier — {dossier.complement}</p>}
           {dossier.statut === "Complément demandé" && <AjouterPiece id={id} categorie="complement" libelle="Pièce complémentaire" />}
           {manquantes.length > 0 && <p className="muted">{manquantes.length === 1 ? "Une pièce requise manque." : `${manquantes.length} pièces requises manquent.`}</p>}
-          {manquantes.map((categorie) => (
-            <AjouterPiece key={categorie} id={id} categorie={categorie} libelle={libellePiece(categorie)} />
+          {manquantes.filter(cle => !estFaceIdentite(cle)).map((categorie) => (
+            <AjouterPiece key={categorie} id={id} categorie={categorie} libelle={groupes.flatMap(g => g.slots).find(slot => slot.cle === categorie)?.libelle ?? libellePiece(categorie)} />
           ))}
           {manquantes.length === 0 && dossier.statut !== "Complément demandé" && <p>Aucune pièce en attente.</p>}
           {autresPieces.length > 0 && <ul className="reception">

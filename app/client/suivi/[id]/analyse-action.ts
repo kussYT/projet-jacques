@@ -1,7 +1,8 @@
 "use server";
 
+import { exigerSuivi } from "@/lib/suivi-client";
 import { exigerAccesDemo } from "@/lib/acces-demo";
-import { exigerDroitDossier } from "@/lib/acces-pieces";
+import { lireActeurDemo } from "@/lib/acteur-demo";
 
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
@@ -15,8 +16,9 @@ import { lireConfigOllama } from "@/lib/ollama-config";
 
 export async function analyserLot(id: string, form: FormData) {
   await exigerAccesDemo();
+  await exigerSuivi(id);
   // Empêche agence / autre cabinet d’écrire une lecture documentaire hors périmètre.
-  if (!(await exigerDroitDossier(id, "envoi"))) {
+  if ((await lireActeurDemo()).role !== "client") {
     return { erreur: "Dossier hors périmètre — dépôt / lecture refusé." };
   }
   const nom = String(form.get("titulaire") ?? "").trim();
@@ -44,12 +46,30 @@ export async function analyserLot(id: string, form: FormData) {
   if (!/^[\p{L}\p{M} .’'-]{2,100}$/u.test(nom) || !Number.isInteger(annee) || annee < 2000 || annee > 2100) {
     return { erreur: "Renseigne le nom complet et l’année des bulletins à contrôler." };
   }
+  const db = await database();
+  if (!fichiers.length) {
+    const { rows } = await db.query(
+      `SELECT categorie, contenu, nom, media_type FROM justificatifs
+       WHERE dossier_id = $1 AND personne_role = $2
+         AND NOT EXISTS (SELECT 1 FROM fichiers_analyses f WHERE f.dossier_id = $1
+           AND f.contenu_hash = justificatifs.contenu_hash)
+       ORDER BY categorie LIMIT $3`, [id, personneRole, maxPagesLot + 1]);
+    for (const piece of rows) {
+      const cle = piece.categorie.replace(/^(co_|commun_)/, "");
+      const type = cle.startsWith("bulletin_") ? "bulletin"
+        : cle.startsWith("avis_") ? "fiscal"
+        : cle.startsWith("identite_") ? "identite"
+        : cle.includes("_releve_") ? "releve"
+        : cle.startsWith("credit_") ? "tableau"
+        : cle === "domicile" ? "facture" : null;
+      if (type) fichiers.push({ type, fichier: new File([piece.contenu], piece.nom, { type: piece.media_type }) });
+    }
+  }
   if (!fichiers.length || fichiers.length > maxPagesLot || fichiers.reduce((a, b) => a + b.fichier.size, 0) > tailleDossier) {
     return {
       erreur: `Ajoute au moins un fichier, dans la limite de ${maxPagesLot} pages et 25 Mo par envoi. Découpe le dossier par type si besoin.`,
     };
   }
-  const db = await database();
   const { rows: [dossier] } = await db.query(
     `SELECT d.statut, d.nom_emprunteur, d.nom_coemprunteur, l.nom, l.annee
      FROM dossiers d LEFT JOIN lots_documentaires l ON l.dossier_id = d.id

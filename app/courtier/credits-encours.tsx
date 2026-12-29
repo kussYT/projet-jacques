@@ -245,7 +245,7 @@ export default function CreditsEncours({
       </ul>
       <form action={action} className="actions-credits">
         <label>{LIBELLE_TAUX}
-          <input name="tauxHypothese" type="number" min={0} max={30} step={0.01} defaultValue={3.45} required />
+          <input name="tauxHypothese" type="number" min={0} max={30} step={0.01} required />
         </label>
         <label>Durée (années)
           <input name="dureeAnnees" type="number" min={1} max={30} defaultValue={25} required />

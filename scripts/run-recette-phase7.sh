@@ -45,8 +45,14 @@ for i in $(seq 1 90); do
 done
 
 echo "==> Seeds fictifs (preuve-clic → dossier C → cabinets ; dossiers doit exister)"
-node scripts/seed-preuve-clic.mjs
-node scripts/seed-dossier-c.mjs
+preuve=$(node scripts/seed-preuve-clic.mjs)
+RECETTE_FICHIER=$(awk '/^janvier_co_fichier_id /{print $2}' <<< "$preuve")
+export RECETTE_FICHIER
+RECETTE_AB=$(awk '/^dossier_id /{print $2}' <<< "$preuve")
+export RECETTE_AB
+credit=$(node scripts/seed-dossier-c.mjs)
+RECETTE_C=$(awk '/^dossier_id /{print $2}' <<< "$credit")
+export RECETTE_C
 node scripts/seed-cabinets-agences.mjs
 # Aligne cabinet_id sur destinataire pour la matrice Phase 5 (si colonne présente).
 node --input-type=module -e "

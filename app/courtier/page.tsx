@@ -273,7 +273,7 @@ export default async function Courtier({
               <div><dt>Prix du bien</dt><dd>{euros.format(selection.prix)}</dd></div>
               <div><dt>Apport</dt><dd>{euros.format(selection.apport)}</dd></div>
               <div><dt>Durée</dt><dd>{selection.duree} ans</dd></div>
-              <div><dt>Taux annuel</dt><dd>{selection.taux} %</dd></div>
+              <div><dt>Taux annuel</dt><dd>{selection.taux == null ? "À préciser" : selection.taux + " %"}</dd></div>
               <div><dt>Charges mensuelles</dt><dd>{euros.format(selection.charges)}</dd></div>
               {selection.type_bien && <div><dt>Type de bien</dt><dd>{biens[selection.type_bien as keyof typeof biens]}</dd></div>}
             </dl>
@@ -281,6 +281,8 @@ export default async function Courtier({
           <section className="controle-revenus">
             <h2>Revenus · preuve au clic</h2>
             <p className="muted">Un clic ouvre la bonne pièce à droite, à la bonne page. Aucune relance OCR automatique.</p>
+            {(selection.situation === "public" || selection.situation_coemprunteur === "public") &&
+              <p role="status">Fonction publique · vérifier l’ancienneté sur justificatif si la date d’entrée manque.</p>}
             {selection.situation && <p className="muted">Emprunteur · {situations[selection.situation as keyof typeof situations]}
               {selection.debut_cdi && <> depuis le {selection.debut_cdi.split("-").reverse().join("/")}</>}
             </p>}
@@ -327,6 +329,7 @@ export default async function Courtier({
             {revenusRetenus.length > 0 && (
               <div className="regle-retenu">
                 <h3>Règle de calcul du revenu retenu</h3>
+                {foyerEstime?.source === "partiel" && <p role="status">Revenus partiellement vérifiés. Certains mois ou revenus restent à contrôler.</p>}
                 <p className="muted">Hypothèse H-base (Phase 2, non validée Jacques) : moyenne des nets
                   {" "}<strong>validés humainement</strong> sur la fenêtre H-déc
                   (décembre N−1 + trois derniers mois). Un mois hors fenêtre n’entre pas dans la moyenne.</p>
@@ -403,6 +406,8 @@ export default async function Courtier({
           </section>
           <section className="estimation">
             <h2>Pré-étude indicative</h2>
+            {selection.taux == null ? <p>Mensualité disponible indicative (35 % des revenus, charges déduites) · {euros.format(Math.max(0,
+              (foyerEstime ? foyerEstime.emprunteur + foyerEstime.coemprunteur : revenuFoyer) * 0.35 - selection.charges))}</p> : <>
             <p className="muted">{LIBELLE_TAUX} · {selection.taux}&nbsp;%.</p>
             {fiscalManquant && <p className="muted">Estimation provisoire en attente du revenu fiscal.</p>}
             <dl className="mesures">
@@ -411,6 +416,7 @@ export default async function Courtier({
               <div><dt>Reste à vivre</dt><dd>{euros.format(resultat.reste)}</dd></div>
               <div><dt>Capacité d’emprunt</dt><dd>{euros.format(resultat.capacite)}</dd></div>
             </dl>
+            </>}
           </section>
           <section>
             <h2>Journal du dossier (JACQ-47)</h2>
@@ -490,6 +496,7 @@ export default async function Courtier({
                 <div className="resume-entete"><strong>{libelle}</strong><span className="statut" data-piece={statutIdentite(piece)}>{statutIdentite(piece)}</span></div>
                 {piece && <p><Link href={`/piece/${selection.id}?categorie=${categorie}`} target="_blank">{piece.nom}</Link></p>}
                 {piece?.motif_identite && <p>{piece.motif_identite}</p>}
+                {piece?.motif_lisibilite && <p role="status">Lisibilité à contrôler · {piece.motif_lisibilite}</p>}
                 {piece && !verrouille && <>
                   {!piece.verifiee_le && <form action={action}>
                     <input type="hidden" name="categorie" value={categorie} />

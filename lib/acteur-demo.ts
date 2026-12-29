@@ -86,7 +86,7 @@ export function estCodeActeur(code: string): code is keyof typeof acteursDemo {
 
 export function acteurParCode(code: string | undefined | null): ActeurDemo {
   if (code && estCodeActeur(code)) return acteursDemo[code];
-  return acteursDemo["courtier-nord"];
+  return acteursDemo["client-demo"];
 }
 
 export async function lireActeurDemo(): Promise<ActeurDemo> {
@@ -107,7 +107,7 @@ export async function ecrireActeurDemo(code: string) {
 
 /** Parse Cookie header (route handlers / tests). */
 export function acteurDepuisEnteteCookie(cookieHeader: string | null): ActeurDemo {
-  if (!cookieHeader) return acteursDemo["courtier-nord"];
+  if (!cookieHeader) return acteursDemo["client-demo"];
   const match = cookieHeader.match(/(?:^|;\s*)jacques_demo_acteur=([^;]+)/);
-  return acteurParCode(match?.[1] ? decodeURIComponent(match[1]) : null);
+  return acteurParCode(match?.[1]);
 }

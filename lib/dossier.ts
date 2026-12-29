@@ -7,6 +7,7 @@ export const biens = {
 
 export const situations = {
   salarie: "Salarié",
+  public: "Fonction publique",
   cdi: "Salarié en CDI",
   independant: "Indépendant",
   retraite: "Retraité",

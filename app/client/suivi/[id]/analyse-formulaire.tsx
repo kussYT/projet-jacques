@@ -32,7 +32,7 @@ export default function FormulaireAnalyse({
 }) {
   const [message, setMessage] = useState("");
   const [envoi, setEnvoi] = useState(false);
-  const [role, setRole] = useState<"emprunteur" | "coemprunteur">("emprunteur");
+  const [role, setRole] = useState<"emprunteur" | "coemprunteur" | "commun">("emprunteur");
 
   return <form className="lot-form" onSubmit={async (event) => {
     event.preventDefault();
@@ -61,7 +61,8 @@ export default function FormulaireAnalyse({
   }}>
     <div className="champs">
       <label>Personne concernée
-        <select name="personneRole" value={role} onChange={(event) => setRole(event.target.value as "emprunteur" | "coemprunteur")}>
+        <select name="personneRole" value={role} onChange={(event) => setRole(event.target.value as "emprunteur" | "coemprunteur" | "commun")}>
+          <option value="commun">Pièces communes</option>
           <option value="emprunteur">{rolesPersonne.emprunteur}</option>
           {nomCoemprunteur !== undefined && <option value="coemprunteur">{rolesPersonne.coemprunteur}</option>}
         </select>
@@ -75,14 +76,14 @@ export default function FormulaireAnalyse({
           required
         />
       </label>
-      <label>Année des 12 bulletins<input name="annee" type="number" min={2000} max={2100}
+      <label>Année de référence<input name="annee" type="number" min={2000} max={2100}
         defaultValue={annee ?? new Date().getFullYear() - 1} readOnly={!!annee} required /></label>
       {slots.map(({ name, label }) => (
         <label key={name}>{label}<input name={name} type="file" multiple accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" /></label>
       ))}
     </div>
     <p className="muted">
-      Données fictives. Formats acceptés : PDF, JPEG ou PNG.
+      Sans nouveau fichier, l’analyse reprend les pièces déjà déposées pour la personne sélectionnée. Données fictives. Formats acceptés : PDF, JPEG ou PNG.
       Jusqu’à {maxPagesLot} pages lisibles et 25 Mo par envoi. Un corpus plus long doit être découpé par type.
       Un même fichier n’est pas déposé deux fois. Champ illisible ou fichier « non lisible automatiquement » = à traiter à la main, jamais inventé.
       Photo floue : conservée et signalée au courtier — aucune relance OCR automatique ni notification client.

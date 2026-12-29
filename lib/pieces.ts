@@ -67,7 +67,7 @@ export async function lirePiece(fichier: File, libelle: string, categorie?: stri
   const motifQualite = contenuPourQualite ? await motifQualiteImage(contenuPourQualite) : null;
   const motifLisibilite = normalisation.statut === "manuel"
     ? (normalisation.detail ?? messageLectureManuelle)
-    : (!identite && imageLecture ? motifQualite : null);
+    : motifQualite;
 
   return {
     nom,
@@ -77,7 +77,7 @@ export async function lirePiece(fichier: File, libelle: string, categorie?: stri
     mediaLecture: normalisation.mediaLecture,
     statutLecture: normalisation.statut,
     detailLecture: normalisation.detail,
-    motif: identite ? motifQualite : null,
+    motif: null,
     motifLisibilite,
     hash: hashContenu(contenu),
     revision: identite ? randomUUID() : null,
