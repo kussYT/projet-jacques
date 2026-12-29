@@ -20,7 +20,11 @@ test.describe("JACQ-97 écran Justificatifs client (mobile)", () => {
 
     // Co-emprunteur → liste propre + avis commun + compte joint
     await page.locator('input[name="coemprunteur"]').check();
-    await page.locator('input[name="compteJoint"]').check();
+    await expect(justifs.locator('[data-groupe$="_avis"]')).toHaveCount(2);
+    await page.locator('[name="avisCommun"]').check();
+    await page.locator('[name="nbEmp"]').fill("2");
+    await page.locator('[name="compteJoint"]').check();
+    await expect(justifs.locator('[data-groupe^="compte_"]')).toHaveCount(4);
     await page.locator('input[name="nbCredits"]').fill("3");
 
     await expect(justifs.getByText(/Par personne/i)).toBeVisible();

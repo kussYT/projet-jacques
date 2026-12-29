@@ -58,16 +58,13 @@ export function autoriserPieceOuAction(
   if (acteur.role === "agence" || acteur.revoque) return false;
 
   const cabinetId = dossier.cabinet_id || dossier.cabinet_destinataire;
-  // Dossiers antérieurs Phase 5 (sans cabinet) : courtier/client démo conservés.
-  if (!cabinetId) {
-    return acteur.role === "client" || acteur.role === "courtier"
-      || acteur.role === "responsable" || acteur.role === "collaborateur";
-  }
+  if (acteur.role === "client") return false;
+  if (!cabinetId) return false;
 
   const ctx = contexteDepuisActeur(acteur, {
     cabinetId,
     agenceId: dossier.agence_id,
-  }, { estProprietaireClient: acteur.role === "client" });
+  }, { estProprietaireClient: false });
   return autoriser(ctx, action);
 }
 
@@ -79,7 +76,7 @@ export function refuserPieceSiBesoin(
   const ctx = contexteDepuisActeur(acteur, {
     cabinetId: dossier.cabinet_id || dossier.cabinet_destinataire,
     agenceId: dossier.agence_id,
-  }, { estProprietaireClient: acteur.role === "client" });
+  }, { estProprietaireClient: false });
   return Response.json(
     { erreur: motifRefus(ctx, "lire_piece") || "Pièce non autorisée." },
     { status: 403, headers: { "Cache-Control": "private, no-store" } },

@@ -15,7 +15,7 @@ import { bulletinDemo } from "@/lib/estimation";
 export async function ouvrirDossier(id: string) {
   await exigerAccesDemo();
   const acteur = await lireActeurDemo();
-  if (acteur.revoque || acteur.role === "agence") {
+  if (!(await exigerDroitDossier(id, "lire_dossier"))) {
     redirect("/demo-acteur");
   }
   const db = await database();

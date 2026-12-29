@@ -151,7 +151,7 @@ export async function dossiersVisiblesPour(acteur: ActeurDemo) {
               debut_cdi::text, debut_cdi_co::text, pieces_requises, revenu_fiscal, revenu_fiscal_co,
               situation_familiale, nom_emprunteur, nom_coemprunteur, attribution_historique
        FROM dossiers
-       WHERE cabinet_id = $1 OR cabinet_destinataire = $1
+       WHERE COALESCE(NULLIF(cabinet_id, ''), cabinet_destinataire) = $1
        ORDER BY created_at DESC`,
       [acteur.cabinetId],
     );
@@ -165,7 +165,7 @@ export async function agregatsCabinet(cabinetId: string) {
   const db = await database();
   const { rows: volumes } = await db.query(
     `SELECT statut, count(*)::int AS n FROM dossiers
-     WHERE cabinet_id = $1 OR cabinet_destinataire = $1
+     WHERE COALESCE(NULLIF(cabinet_id, ''), cabinet_destinataire) = $1
      GROUP BY statut ORDER BY statut`,
     [cabinetId],
   );
@@ -181,7 +181,7 @@ export async function agregatsCabinet(cabinetId: string) {
     `SELECT r.statut, count(*)::int AS n
      FROM relances r
      JOIN dossiers d ON d.id = r.dossier_id
-     WHERE d.cabinet_id = $1 OR d.cabinet_destinataire = $1
+     WHERE COALESCE(NULLIF(d.cabinet_id, ''), d.cabinet_destinataire) = $1
      GROUP BY r.statut`,
     [cabinetId],
   );

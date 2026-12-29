@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { bulletinDemo, estimation, euros } from "@/lib/estimation";
 import { biens, dateParis, situations, tailleDossier, taillePiece } from "@/lib/dossier";
 import {
+  comptesPersonnels,
   groupesJustificatifs,
   libelleMoisCourt,
   type CompteChecklist,
@@ -21,7 +22,7 @@ const champs = [
   { id: "prix", label: "Prix du bien (€)", min: 1, max: 100000000 },
   { id: "apport", label: "Apport (€)", min: 0, max: 100000000 },
   { id: "duree", label: "Durée (années)", min: 1, max: 30 },
-  { id: "taux", label: "Taux annuel — hypothèse de calcul, pas une offre (%)", min: 0, max: 30, step: 0.01 },
+  { id: "taux", label: "Taux annuel facultatif (%)", min: 0, max: 30, step: 0.01 },
   { id: "revenu", label: "Revenus mensuels de l’emprunteur (€)", min: 0, max: 100000000 },
   { id: "charges", label: "Crédits en cours par mois (€)", min: 0, max: 100000000 },
 ] as const;
@@ -40,6 +41,10 @@ type Brouillon = {
   situationFamiliale: string;
   cabinet: string;
   nbCredits: number;
+  tauxSaisi?: string;
+  nbEmp?: number;
+  nbCo?: number;
+  avisCommun?: boolean;
   compteJoint: boolean;
 };
 
@@ -47,7 +52,7 @@ const defauts: Brouillon = {
   nom: "Camille Martin & Jordan Leroy",
   nomEmprunteur: "Camille Martin",
   nomCoemprunteur: "Jordan Leroy",
-  valeurs: { prix: 170000, apport: 25000, duree: 25, taux: 3.5, revenu: 2400, charges: 0 },
+  valeurs: { prix: 170000, apport: 25000, duree: 25, taux: 0, revenu: 2400, charges: 0 },
   situation: "salarie",
   situationCo: "salarie",
   debut: "",
@@ -80,6 +85,7 @@ function chargerBrouillon(): Brouillon | null {
 
 export default function Formulaire() {
   const router = useRouter();
+  const [tauxSaisi, setTauxSaisi] = useState("");
   const [valeurs, setValeurs] = useState(defauts.valeurs);
   const [situation, setSituation] = useState(defauts.situation);
   const [situationCo, setSituationCo] = useState(defauts.situationCo);
@@ -125,22 +131,13 @@ export default function Formulaire() {
       : []),
   ], [situation, debut, nomEmprunteur, coemprunteur, situationCo, debutCo, nomCoemprunteur]);
 
+  const [nbEmp, setNbEmp] = useState(1);
+  const [nbCo, setNbCo] = useState(1);
+  const [avisCommun, setAvisCommun] = useState(false);
   const comptes: CompteChecklist[] = useMemo(() => {
-    const liste: CompteChecklist[] = [
-      {
-        id: "compte_emp_1",
-        libelle: `Compte personnel · ${nomEmprunteur || "Emprunteur"}`,
-        type: "personnel",
-        role: "emprunteur",
-      },
-    ];
+    const liste = comptesPersonnels("emprunteur", nomEmprunteur || "Emprunteur", nbEmp);
     if (coemprunteur) {
-      liste.push({
-        id: "compte_co_1",
-        libelle: `Compte personnel · ${nomCoemprunteur || "Co-emprunteur"}`,
-        type: "personnel",
-        role: "coemprunteur",
-      });
+      liste.push(...comptesPersonnels("coemprunteur", nomCoemprunteur || "Co-emprunteur", nbCo));
     }
     if (compteJoint && coemprunteur) {
       liste.push({
@@ -150,7 +147,7 @@ export default function Formulaire() {
       });
     }
     return liste;
-  }, [coemprunteur, compteJoint, nomEmprunteur, nomCoemprunteur]);
+  }, [nbEmp, nbCo, coemprunteur, compteJoint, nomEmprunteur, nomCoemprunteur]);
 
   const credits: CreditChecklist[] = useMemo(
     () => Array.from({ length: Math.max(0, Math.min(5, nbCredits)) }, (_, i) => ({
@@ -162,12 +159,12 @@ export default function Formulaire() {
 
   const groupes = useMemo(
     () => groupesJustificatifs(entrees, reference, {
-      avisCommun: coemprunteur,
+      avisCommun: coemprunteur && avisCommun,
       comptes,
       credits,
       recues,
     }),
-    [entrees, reference, coemprunteur, comptes, credits, recues],
+    [entrees, reference, avisCommun, coemprunteur, comptes, credits, recues],
   );
 
   const persister = (patch: Partial<Brouillon> = {}) => {
@@ -185,7 +182,7 @@ export default function Formulaire() {
       situationFamiliale,
       cabinet,
       nbCredits,
-      compteJoint,
+      tauxSaisi, nbEmp, nbCo, avisCommun, compteJoint,
       ...patch,
     });
   };
@@ -200,6 +197,7 @@ export default function Formulaire() {
     setNomEmprunteur(data.nomEmprunteur);
     setNomCoemprunteur(data.nomCoemprunteur);
     setValeurs(data.valeurs);
+    setTauxSaisi(data.tauxSaisi ?? "");
     setSituation(data.situation);
     setSituationCo(data.situationCo);
     setDebut(data.debut);
@@ -209,6 +207,9 @@ export default function Formulaire() {
     setSituationFamiliale(data.situationFamiliale);
     setCabinet(data.cabinet);
     setNbCredits(data.nbCredits ?? 0);
+    setNbEmp(data.nbEmp ?? 1);
+    setNbCo(data.nbCo ?? 1);
+    setAvisCommun(Boolean(data.avisCommun));
     setCompteJoint(Boolean(data.compteJoint));
     setBrouillonMsg("Brouillon local repris (reprise après coupure).");
   };
@@ -299,12 +300,21 @@ export default function Formulaire() {
           </label>}
           {champs.map((champ) => <label key={champ.id}>{champ.label}
             <input name={champ.id} type="number" min={champ.min} max={champ.id === "apport" ? valeurs.prix : champ.max} step={"step" in champ ? champ.step : 1}
-              value={valeurs[champ.id]} onChange={(event) => {
+              value={champ.id === "taux" ? tauxSaisi : valeurs[champ.id]} onChange={(event) => {
+                if (champ.id === "taux") setTauxSaisi(event.target.value);
                 const next = { ...valeurs, [champ.id]: Number(event.target.value) };
                 setValeurs(next);
-                persister({ valeurs: next });
-              }} required />
+                persister({ valeurs: next, tauxSaisi: champ.id === "taux" ? event.target.value : tauxSaisi });
+              }} required={champ.id !== "taux"} />
           </label>)}
+          <label>Comptes personnels de l’emprunteur
+            <input type="number" name="nbEmp" min={0} max={25} value={nbEmp} required
+              onChange={e => {
+                const nombre = Math.min(25, Math.max(0, Math.trunc(Number(e.target.value))));
+                setNbEmp(nombre);
+                persister({ nbEmp: nombre });
+              }} />
+          </label>
           <label>Nombre de crédits en cours (tableaux d’amortissement)
             <input
               name="nbCredits"
@@ -339,12 +349,25 @@ export default function Formulaire() {
           </label>}
           <label>Revenus mensuels du co-emprunteur (€)<input name="revenuCoemprunteur" type="number" min={0} max={100000000}
             value={revenuCoemprunteur} onChange={(event) => { setRevenuCoemprunteur(event.target.valueAsNumber || 0); persister({ revenuCoemprunteur: event.target.valueAsNumber || 0 }); }} required /></label>
+          <label>Comptes personnels de la seconde personne
+            <input type="number" name="nbCo" min={0} max={25} value={nbCo} required
+              onChange={e => {
+                const nombre = Math.min(25, Math.max(0, Math.trunc(Number(e.target.value))));
+                setNbCo(nombre);
+                persister({ nbCo: nombre });
+              }} />
+          </label>
+          <label className="check"><input type="checkbox" name="avisCommun" checked={avisCommun}
+            onChange={e => { setAvisCommun(e.target.checked); persister({ avisCommun: e.target.checked }); }} /> Avis d’imposition communs aux deux emprunteurs</label>
           <label className="check"><input name="compteJoint" type="checkbox" checked={compteJoint}
             onChange={(event) => { setCompteJoint(event.target.checked); persister({ compteJoint: event.target.checked }); }} /> Ajouter un compte joint (3 relevés, un dépôt pour les deux)</label>
         </div>}
       </section>
       <section className="estimation">
         <h2>Estimation indicative</h2>
+        <p>Mensualité disponible indicative · <strong>{euros.format(Math.max(0,
+          (valeurs.revenu + (coemprunteur ? revenuCoemprunteur : 0)) * 0.35 - valeurs.charges))}</strong></p>
+        {tauxSaisi === "" ? <p className="muted">Estimation à 35 % des revenus, crédits en cours déduits. Saisis un taux pour estimer le capital.</p> : <>
         <p className="muted">Le taux saisi est une <strong>hypothèse de calcul</strong>, jamais une offre bancaire. Recalcul immédiat à la modification (JACQ-40).</p>
         <dl className="mesures">
           <div><dt>Mensualité estimée</dt><dd>{euros.format(resultat.mensualite)}</dd></div>
@@ -353,6 +376,7 @@ export default function Formulaire() {
           <div><dt>Capacité d’emprunt (capital estimé)</dt><dd>{euros.format(resultat.capacite)}</dd></div>
         </dl>
         <p className="muted">Hypothèses de démo. Assurance à 0,30 %, taux d’effort de 35 % pour la capacité. Frais d’acquisition / garantie : versionnés côté courtier (JACQ-41).</p>
+        </>}
       </section>
       <section className="justificatifs" data-testid="justificatifs-client">
         <h2>Justificatifs</h2>

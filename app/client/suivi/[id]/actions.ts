@@ -1,7 +1,8 @@
 "use server";
 
+import { exigerSuivi } from "@/lib/suivi-client";
 import { exigerAccesDemo } from "@/lib/acces-demo";
-import { exigerDroitDossier } from "@/lib/acces-pieces";
+import { lireActeurDemo } from "@/lib/acteur-demo";
 
 import { revalidatePath } from "next/cache";
 import { database } from "@/lib/db";
@@ -23,7 +24,8 @@ function libellePiece(categorie: string) {
 
 export async function envoyerPiece(id: string, categorie: string, form: FormData) {
   await exigerAccesDemo();
-  if (!(await exigerDroitDossier(id, "envoi"))) {
+  await exigerSuivi(id);
+  if ((await lireActeurDemo()).role !== "client") {
     return { erreur: "Dossier hors périmètre — envoi refusé." };
   }
   const fichier = form.get(categorie);

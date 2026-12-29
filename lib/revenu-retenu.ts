@@ -151,9 +151,11 @@ export function calculerRevenuRetenu(params: {
 /** Montants mensuels (euros entiers) pour la calculette d’estimation. */
 export function montantsFoyerPourEstimation(
   lignes: RevenuRetenuPersonne[],
-): { emprunteur: number; coemprunteur: number; source: "retenu_valide" | "declare" } {
+): { emprunteur: number; coemprunteur: number; source: "retenu_valide" | "partiel" | "declare" } {
   const emp = lignes.find((l) => l.role === "emprunteur");
   const co = lignes.find((l) => l.role === "coemprunteur");
+  const complet = lignes.length > 0 && lignes.every(l => l.retenuCentimes != null
+    && l.mois.length > 0 && l.mois.every(m => m.entreDansCalcul && m.montantCentimes != null));
   const aValide = lignes.some((l) => l.retenuCentimes != null);
   return {
     emprunteur: emp?.retenuCentimes != null
@@ -162,6 +164,6 @@ export function montantsFoyerPourEstimation(
     coemprunteur: co?.retenuCentimes != null
       ? Math.round(co.retenuCentimes / 100)
       : Math.round((co?.declareCentimes ?? 0) / 100),
-    source: aValide ? "retenu_valide" : "declare",
+    source: complet ? "retenu_valide" : aValide ? "partiel" : "declare",
   };
 }

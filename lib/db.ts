@@ -28,6 +28,8 @@ export async function database() {
     );
 
     ALTER TABLE dossiers
+      ALTER COLUMN taux DROP NOT NULL,
+      ADD COLUMN IF NOT EXISTS suivi_hash text,
       ADD COLUMN IF NOT EXISTS type_bien text,
       ADD COLUMN IF NOT EXISTS situation text,
       ADD COLUMN IF NOT EXISTS situation_coemprunteur text,

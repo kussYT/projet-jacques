@@ -154,6 +154,17 @@ export function checklistPieces(
  * Groupes UI « Justificatifs » avec compteurs (JACQ-97).
  * Le décompte vient des clés réellement présentes dans `options.recues`.
  */
+export function comptesPersonnels(role: "emprunteur" | "coemprunteur", nom: string, nombre: number): CompteChecklist[] {
+  const prefix = role === "emprunteur" ? "emp" : "co";
+  if (!Number.isInteger(nombre) || nombre < 0 || nombre > 25) throw new Error("Nombre de comptes incorrect");
+  return Array.from({ length: nombre }, (_, index) => ({
+    id: `compte_${prefix}_${index + 1}`,
+    libelle: `Compte personnel ${index + 1} · ${nom}`,
+    type: "personnel",
+    role,
+  }));
+}
+
 export function groupesJustificatifs(
   entrees: EntreeChecklist[],
   referenceISO: string,
@@ -162,7 +173,7 @@ export function groupesJustificatifs(
   const groupes: GroupePiece[] = [];
   const avisCommun = options.avisCommun ?? entrees.length > 1;
   const recues = setRecues(options.recues);
-  const comptes = options.comptes?.length ? options.comptes : comptesParDefaut(entrees);
+  const comptes = options.comptes ?? comptesParDefaut(entrees);
   const credits = options.credits ?? [];
 
   const pushGroupe = (
@@ -229,7 +240,7 @@ export function groupesJustificatifs(
       }],
     });
 
-    const salarie = entree.situation === "salarie" || entree.situation === "cdi";
+    const salarie = entree.situation === "public" || entree.situation === "salarie" || entree.situation === "cdi";
     if (salarie) {
       const moisAttendus = moisBulletinsSalaries(referenceISO);
       const trois = troisDerniersMoisBulletins(referenceISO);
@@ -262,7 +273,7 @@ export function groupesJustificatifs(
       const annee = Number(referenceISO.slice(0, 4));
       const slotsAvis: SlotPiece[] = [1, 2].map((offset) => ({
         cle: `${prefix}avis_${annee - offset}`,
-        libelle: `Avis d’imposition ${annee - offset} · ${qui}`,
+        libelle: `Avis d’imposition · ${offset === 1 ? "dernier disponible" : "précédent"} · ${qui}`,
         role: entree.role,
         categorie: "impots",
         mois: null,
@@ -306,7 +317,7 @@ export function groupesJustificatifs(
     const annee = Number(referenceISO.slice(0, 4));
     const slotsAvis: SlotPiece[] = [1, 2].map((offset) => ({
       cle: `commun_avis_${annee - offset}`,
-      libelle: `Avis d’imposition ${annee - offset} · foyer (commun)`,
+      libelle: `Avis d’imposition · ${offset === 1 ? "dernier disponible" : "précédent"} · foyer (commun)`,
       role: "commun",
       categorie: "impots",
       mois: null,
