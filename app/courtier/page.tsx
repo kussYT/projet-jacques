@@ -15,7 +15,7 @@ import { bulletinDemo, estimation, euros } from "@/lib/estimation";
 import { biens, categoriesPieces, euroDate, situations } from "@/lib/dossier";
 import { cabinetsDemo, rolesPersonne, situationsFamiliales } from "@/lib/personnes";
 import { estFaceIdentite, facesIdentite, statutIdentite } from "@/lib/identite";
-import { examiner, ouvrirDossier } from "./actions";
+import { examiner } from "./actions";
 import { ajouterNotePage, arreterRelanceReception, creerRelance } from "./suivi-actions";
 import { lignesSalairesPreuve } from "@/lib/salaires-preuve";
 import { rapprocherRevenus } from "@/lib/rapprochement-revenus";
@@ -226,40 +226,22 @@ export default async function Courtier({
   return (
     <>
       <div className="page-title">
-        <h1>Dossiers clients</h1>
-        <p className="muted">
-          Acteur : {acteur.label}
-          {acteur.cabinetId ? ` · ${cabinetsDemo[acteur.cabinetId as keyof typeof cabinetsDemo] ?? acteur.cabinetId}` : ""}
-          {" · "}
-          <Link href="/demo-acteur">changer</Link>
-          {" · "}
-          <Link href="/cabinet">cabinet</Link>
-        </p>
+        <p className="repere">Espace courtier{selection ? "  /  "+selection.nom : ""}</p>
+        <h1>{preuveSelection ? "Contrôle des revenus" : selection ? "Revue du dossier" : "Dossiers clients"}</h1>
+        {!selection && <p className="muted">Sélectionnez un dossier pour vérifier les pièces et préparer le suivi.</p>}
       </div>
       {!selection ? <Tableau dossiers={rows.map(row=>({
         id:row.id, nom:row.nom, statut:row.statut, prix:Number(row.prix),
         date:new Intl.DateTimeFormat("fr-FR",{timeZone:"Europe/Paris"}).format(row.created_at),
       }))}/> : <>
-      <div className="onglets">
+      <div className="onglets parcours-pro">
         <Link href="/courtier">← Tous les dossiers</Link>
-        <a href="#synthese">Synthèse</a><a href="#assistant">Assistant</a>
-        <a href="#revenus">Revenus</a><a href="#documents">Justificatifs</a>
-        <a href="#journal">Journal</a><a href="#suivi">Suivi</a>
+        <a href="#synthese">1 · Synthèse</a>
+        <a href="#revenus">2 · Revenus</a><a href="#documents">3 · Justificatifs</a>
+        <a href="#suivi">4 · Suivi</a><a href="#assistant">Assistant</a><a href="#journal">Journal</a>
       </div>
       <div className={`courtier${preuveSelection ? " courtier-preuve-ouverte" : ""}`}>
-        <section className="inbox">
-          <h2>Dossiers reçus <span className="compte">{rows.length}</span></h2>
-          {rows.length === 0 && <p>Aucun dossier reçu.</p>}
-          <ul className="dossiers">
-            {rows.map((row) => (
-              <li key={row.id}><form action={ouvrirDossier.bind(null, row.id)}>
-                <button aria-current={row.id === selection?.id ? "true" : undefined} aria-label={`Ouvrir le dossier de ${row.nom}`}>
-                  <strong>{row.nom}</strong><span>{row.statut}</span>
-                </button>
-              </form></li>
-            ))}
-          </ul>
-        </section>
+
 
         {selection && resultat && <div className="details">
           <Synthese verrouille={verrouille} revues={revues} prets={prets} baseMensuelle={revenuFoyer} partiel={foyerEstime?.source === "partiel"} key={selection.id} nom={selection.nom} dossier={selection.id} lot={lot} revenu={Number(selection.revenu) + Number(selection.revenu_coemprunteur)} charges={Number(selection.charges)} manquantes={manquantes} />

@@ -1,6 +1,8 @@
 "use client";
+import {useFragment} from "../fragment";
+import Icone from "../icones";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { bulletinDemo, estimation, euros } from "@/lib/estimation";
 import { biens, dateParis, situations, tailleDossier, taillePiece } from "@/lib/dossier";
@@ -102,6 +104,12 @@ export default function Formulaire() {
   const [compteJoint, setCompteJoint] = useState(defauts.compteJoint);
   const [recues, setRecues] = useState<Set<string>>(() => new Set());
   const [erreur, setErreur] = useState("");
+  const fragment=useFragment();
+  useEffect(()=>{
+    if(["#pieces","#envoi","#projet"].includes(fragment)) {
+      document.querySelector(".parcours")?.scrollIntoView({block:"start"});
+    }
+  },[fragment]);
   const [envoi, setEnvoi] = useState(false);
   const [brouillonMsg, setBrouillonMsg] = useState("");
   const resultat = estimation(
@@ -232,6 +240,20 @@ export default function Formulaire() {
 
   return (
     <form
+      onInvalidCapture={(event)=>{
+        const form=event.currentTarget;
+        const premier=form.querySelector<HTMLElement>(":invalid:not(fieldset)");
+        if (premier && event.target===premier) {
+          location.hash=premier.closest("#projet")?"projet":"envoi";
+          requestAnimationFrame(()=>premier.focus());
+        }
+      }}
+      onKeyDown={event=>{
+        if(event.key==="Enter" && event.target instanceof HTMLInputElement && event.target.closest("#projet")) {
+          event.preventDefault();
+          location.hash="pieces";
+        }
+      }}
       onSubmit={async (event) => {
         event.preventDefault();
         if (envoi) return;
@@ -267,10 +289,11 @@ export default function Formulaire() {
         }
         setEnvoi(false);
       }}
+      data-etape={fragment==="#envoi"?"envoi":fragment==="#pieces"?"pieces":"projet"}
       className="client-grid"
     >
       <section id="projet" className="projet">
-        <h2>Projet et situation</h2>
+        <h2><Icone nom="accueil"/> Projet et situation</h2>
         <p className="muted">Champs enregistrés sur cet appareil · pièces à joindre à nouveau après actualisation.</p>
         <button type="button" className="secondary reprendre" onClick={reprendreBrouillon}>Reprendre le brouillon</button>
         {brouillonMsg && <p className="muted" role="status">{brouillonMsg}</p>}
@@ -362,9 +385,10 @@ export default function Formulaire() {
           <label className="check"><input name="compteJoint" type="checkbox" checked={compteJoint}
             onChange={(event) => { setCompteJoint(event.target.checked); persister({ compteJoint: event.target.checked }); }} /> Ajouter un compte joint (3 relevés, un dépôt pour les deux)</label>
         </div>}
+        <a className="button continuer" href="#pieces">Continuer vers mes justificatifs →</a>
       </section>
       <section className="estimation">
-        <h2>Estimation indicative</h2>
+        <h2><Icone nom="calcul"/> Estimation indicative</h2>
         <p>Mensualité disponible indicative <strong>{euros.format(Math.max(0,
           (valeurs.revenu + (coemprunteur ? revenuCoemprunteur : 0)) * 0.35 - valeurs.charges))}</strong></p>
         <progress aria-label="Part de la capacité mensuelle déjà engagée" max={Math.max(1,(valeurs.revenu + (coemprunteur ? revenuCoemprunteur : 0))*0.35)} value={Math.max(0,valeurs.charges)}/>
@@ -381,14 +405,14 @@ export default function Formulaire() {
         </>}
       </section>
       <section id="pieces" className="justificatifs" data-testid="justificatifs-client">
-        <h2>Justificatifs</h2>
+        <h2><Icone nom="pieces"/> Justificatifs</h2>
         <progress aria-label="Pièces reçues" value={groupes.reduce((n,g) => n + g.recu, 0)}
           max={groupes.reduce((n,g) => n + g.attendu, 0)} />
         <p>{groupes.reduce((n,g) => n + g.recu, 0)} sur {groupes.reduce((n,g) => n + g.attendu, 0)} pièces sélectionnées</p>
         <label className="check"><input name="bulletin" type="checkbox" defaultChecked /> Joindre le bulletin de démonstration ({euros.format(bulletinDemo.revenu)} nets)</label>
         <p className="muted">
           {LIBELLE_FORMATS_DEPOT}, jusqu’à 10 Mo par pièce et 25 Mo pour l’envoi initial.
-          Tu peux envoyer un dossier incomplet et le compléter ensuite depuis le suivi.
+          Tu peux envoyer un dossier incomplet.
           Photo floue : conservée et signalée au courtier — aucune relance automatique.
         </p>
         {(["personne", "commun", "compte", "credit"] as const).map((org) => {
@@ -432,10 +456,26 @@ export default function Formulaire() {
           );
         })}
 
+        <div className="suite"><a href="#projet">← Mon projet</a>
+          <a className="button" href="#envoi">Vérifier mon dossier →</a>
+        </div>
+      </section>
+      <section className="validation-client" id="envoi">
+          <a href="#pieces">← Mes justificatifs</a>
+          <h2><Icone nom="envoi"/> Transmettre mon dossier</h2>
+          <dl>
+            <div><dt>Demande</dt><dd>{nom}</dd></div>
+            <div><dt>Destinataire</dt><dd>{cabinetsDemo[cabinet as keyof typeof cabinetsDemo]}</dd></div>
+            <div><dt>Prix du bien</dt><dd>{euros.format(valeurs.prix)}</dd></div>
+            <div><dt>Pièces sélectionnées</dt><dd>{groupes.reduce((n,g)=>n+g.recu,0)} sur {groupes.reduce((n,g)=>n+g.attendu,0)}</dd></div>
+            <div><dt>Apport</dt><dd>{euros.format(valeurs.apport)}</dd></div>
+          </dl>
+          <a href="#projet">Modifier mon projet</a>
+          <p>Après l’envoi, tu pourras suivre le dossier et compléter les pièces manquantes.</p>
         <label className="check"><input name="confirmation" type="checkbox" required /> Je confirme que ce dossier contient uniquement des données fictives.</label>
         {erreur && <p role="alert">{erreur}</p>}
         <button className="submit" disabled={envoi}>{envoi ? "Envoi en cours…" : "Envoyer le dossier"}</button>
-        <p className="muted">Les pièces manquantes restent demandées après l’envoi — aucun blocage si la liste est incomplète.</p>
+        <p className="muted">Tu peux envoyer un dossier incomplet.</p>
       </section>
     </form>
   );

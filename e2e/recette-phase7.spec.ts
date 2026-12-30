@@ -18,9 +18,23 @@ async function choisirActeur(page: import("@playwright/test").Page, label: strin
 test.describe("JACQ-66 recette mobile A/B/C (fictif)", () => {
   test("accueil + navigation client / courtier visibles", async ({ page }) => {
     await page.goto("/");
-    await expect(page.getByText("Projet Jacques").first()).toBeVisible();
+    await expect(page.getByText("Mon projet immobilier").first()).toBeVisible();
     await expect(page.getByRole("link", { name: /Créer un dossier/i })).toBeVisible();
-    await expect(page.getByRole("link", { name: /Espace courtier/i })).toBeVisible();
+    const menu=page.getByRole("navigation",{name:"Navigation principale"});
+    const switcher=page.getByRole("group",{name:"Changer de vue de démonstration"});
+    await expect(menu.getByText("Mes justificatifs")).toBeVisible();
+    await expect(menu.getByText("Agenda")).toHaveCount(0);
+    await switcher.getByRole("button",{name:"Courtier"}).click();
+    await expect(page).toHaveURL(/\/courtier$/);
+    await expect(menu.getByText("Agenda")).toBeVisible();
+    await expect(menu.getByText("Mes justificatifs")).toHaveCount(0);
+    await menu.getByRole("link",{name:"Calculatrices"}).click();
+    await expect(page).toHaveURL(/\/calculatrices$/);
+    await expect(menu.getByText("Agenda")).toBeVisible();
+    await switcher.getByRole("button",{name:"Client"}).click();
+    await expect(page).toHaveURL(/\/client$/);
+    await expect(menu.getByText("Mes justificatifs")).toBeVisible();
+    await expect(menu.getByText("Agenda")).toHaveCount(0);
   });
 
   test("client : formulaire projet fictif (brouillon)", async ({ page }) => {

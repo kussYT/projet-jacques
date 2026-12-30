@@ -1,4 +1,5 @@
 "use client";
+import Icone from "../icones";
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
@@ -59,7 +60,7 @@ export default function PreuvePanneau({
       <div className="lecteur">
       <div className="preuve-entete">
         <div>
-          <h2>{preuve.libelle}</h2>
+          <h2><Icone nom="pieces"/> {preuve.libelle}</h2>
           <p className="muted">
             {preuve.titulaire ?? "Titulaire non lu"}
             {preuve.mois ? ` · ${preuve.mois}` : ""}

@@ -9,6 +9,7 @@ test("A · CDI, mensualité sans taux, reprise du bulletin et suivi privé", asy
   const bulletins = page.locator('input[name^="bulletin_"]');
   expect(await bulletins.count()).toBeGreaterThanOrEqual(3);
   await bulletins.first().setInputFiles("fixtures/preuve-clic/camille-2025-12.pdf");
+  await page.locator('.etapes a[href="#envoi"]').click();
   await page.locator('[name="confirmation"]').check();
   await page.locator("button.submit").click();
   await page.waitForURL("**/client/suivi/*", { timeout: 10000 });
@@ -73,6 +74,7 @@ test("B · suivi séparé, agent public sans date, plusieurs comptes et photo fl
   await page.locator('[name="nbEmp"]').fill("2");
   await page.locator('[name="compteJoint"]').check();
   await page.locator('[name="identite_recto"]').setInputFiles("fixtures/demo-documentaire/flou.jpg");
+  await page.locator('.etapes a[href="#envoi"]').click();
   await page.locator('[name="confirmation"]').check();
   await page.locator("button.submit").click();
   await page.waitForURL("**/client/suivi/*");

@@ -17,6 +17,7 @@ test("Contrôle manuel du formulaire 2042 et du petit relevé pédagogique", asy
   await page.locator('[name="cabinetDestinataire"]').selectOption("cabinet-fictif-nord");
   await page.locator('input[name$="_releve_1"]').first().setInputFiles(releve);
   await page.locator('input[name^="avis_"]').first().setInputFiles(formulaire);
+  await page.locator('.etapes a[href="#envoi"]').click();
   await page.locator('[name="confirmation"]').check();
   await page.locator("button.submit").click();
   await page.waitForURL("**/client/suivi/*");

@@ -1,3 +1,4 @@
+import {lireActeurDemo} from "@/lib/acteur-demo";
 import Atelier from "./atelier";
 import Navigation from "./navigation";
 import type { Metadata } from "next";
@@ -23,11 +24,12 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  const acteur = await lireActeurDemo();
   return (
     <html lang="fr" className={`${display.variable} ${body.variable}`}>
       <body className={body.className}>
-        <Navigation />
+        <Navigation role={acteur.role} profil={acteur.label} />
         <main>{children}<Atelier key="atelier" /></main>
       </body>
     </html>

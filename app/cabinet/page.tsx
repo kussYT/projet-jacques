@@ -61,7 +61,7 @@ export default async function CabinetPage() {
 
       {cabinet && (
         <section>
-          <h2>Fiche cabinet (JACQ-43)</h2>
+          <h2>Fiche cabinet</h2>
           <p><strong>{cabinet.nom}</strong></p>
           <p className="muted">SIRET {cabinet.siret ?? "—"} · ORIAS {cabinet.orias ?? "—"}</p>
           <p className="muted">Siège : {cabinet.siege ?? "—"}</p>
@@ -101,7 +101,7 @@ export default async function CabinetPage() {
       </section>
 
       <section>
-        <h2>Agences liées (JACQ-45)</h2>
+        <h2>Agences liées</h2>
         <ul>
           {agences.map((a) => (
             <li key={a.id}><strong>{a.nom}</strong> · invitation {a.invitationStatut}</li>
@@ -110,8 +110,8 @@ export default async function CabinetPage() {
         <p className="muted">Les agences actives voient uniquement statuts de leurs dossiers — jamais les pièces.</p>
       </section>
 
-      <section>
-        <h2>Boîte courtier & calendrier (JACQ-49)</h2>
+      <section id="agenda">
+        <h2>Boîte courtier & calendrier</h2>
         {boite ? (
           <p>
             Boîte : {boite.connectee ? "connectée" : "déconnectée / révoquée"}
@@ -141,7 +141,7 @@ export default async function CabinetPage() {
 
       {acteur.role === "responsable" && agregats && (
         <section>
-          <h2>Pilotage — agrégats (JACQ-50)</h2>
+          <h2>Pilotage — agrégats</h2>
           <p className="muted">Export sans données pièces.</p>
           <h3>Volumes par statut</h3>
           <ul>{agregats.volumesParStatut.map((v) => <li key={v.statut}>{v.statut} : {v.n}</li>)}</ul>
@@ -163,7 +163,7 @@ export default async function CabinetPage() {
 
       {acteur.role === "responsable" && (
         <section>
-          <h2>Réattribution (JACQ-46)</h2>
+          <h2>Réattribution</h2>
           <ul>
             {dossiersCabinet.map((d) => (
               <li key={d.id} style={{ marginBottom: ".75rem" }}>

@@ -4,6 +4,7 @@ test("Relevé fictif déposé, analysé puis retrouvé par le courtier", async (
   await page.goto("/client");
   await page.locator('[name="cabinetDestinataire"]').selectOption("cabinet-fictif-nord");
   await page.locator('input[name$="_releve_1"]').first().setInputFiles("fixtures/dossier-c/releve-janvier-2026.pdf");
+  await page.locator('.etapes a[href="#envoi"]').click();
   await page.locator('[name="confirmation"]').check();
   await page.locator("button.submit").click();
   await page.waitForURL("**/client/suivi/*");

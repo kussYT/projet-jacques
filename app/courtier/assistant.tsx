@@ -1,4 +1,5 @@
 "use client";
+import Icone from "../icones";
 import { useState } from "react";
 import { rubriques, type Rubrique } from "@/lib/questions-dossier";
 import { orienter } from "./orienter";
@@ -18,7 +19,7 @@ export default function Assistant({dossier, index}: {dossier:string; index:Recor
       catch { choisir("erreur"); }
       finally { patienter(false); }
     }}>
-      <label>Interroger le dossier<input name="question" list="idees" disabled={attente} onChange={()=>choisir("")} maxLength={300} required placeholder="Quelles pièces manquent ?" /></label>
+      <label><Icone nom="etoile"/> Interroger le dossier<input name="question" list="idees" disabled={attente} onChange={()=>choisir("")} maxLength={300} required placeholder="Quelles pièces manquent ?" /></label>
       <button disabled={attente}>{attente ? "Recherche…" : "Rechercher"}</button>
     </form>
     <datalist id="idees">

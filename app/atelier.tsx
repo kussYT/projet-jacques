@@ -2,9 +2,7 @@
 
 import {usePathname} from "next/navigation";
 import {useState} from "react";
-import dynamic from "next/dynamic";
-
-const Formulaire = dynamic(() => import("./client/formulaire"));
+import Formulaire from "./client/formulaire";
 
 // Le navigateur conserve les champs fichier dans le DOM de cet onglet.
 // Quitter le parcours détruit le formulaire, notamment au changement d’acteur.

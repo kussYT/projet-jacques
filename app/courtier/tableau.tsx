@@ -1,4 +1,5 @@
 "use client";
+import Icone from "../icones";
 
 import {useState} from "react";
 import Link from "next/link";
@@ -22,14 +23,14 @@ export default function Tableau({dossiers}:{dossiers:Ligne[]}) {
       {groupes.map((titre,i)=>{
         const n = i ? dossiers.filter(d=>etape(d)===i).length : total;
         return <button key={titre} type="button" aria-pressed={i===filtre} onClick={()=>choisir(i)}>
-          <span>{titre}</span><strong>{n}</strong>
+          <span><Icone nom={i===0?"dossier":i===1?"loupe":i===2?"suivi":"ok"}/>{titre}</span><strong>{n}</strong>
           <i><b style={{width: total ? 100*n/total+"%" : "0%"}}/></i>
         </button>;
       })}
     </div>
-    <section>
+    <section id="dossiers">
       <div className="barre">
-        <h2>Dossiers reçus <span className="compte">{liste.length}</span></h2>
+        <h2><Icone nom="dossier"/> Dossiers reçus <span className="compte">{liste.length}</span></h2>
         <input type="search" aria-label="Rechercher un dossier" placeholder="Rechercher un nom…" value={recherche} onChange={e=>saisir(e.target.value)}/>
         <select aria-label="Ordre de réception" value={anciens?"asc":"desc"} onChange={e=>trier(e.target.value==="asc")}>
           <option value="desc">Plus récents</option><option value="asc">Plus anciens</option>
