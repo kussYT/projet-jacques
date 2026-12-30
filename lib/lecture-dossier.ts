@@ -319,6 +319,14 @@ function lireAnneeFiscale(source: string): number | null {
 }
 
 function lireNetImposable(source: string, typePiece?: TypePieceAnalyse): number | null {
+  // Ne jamais emprunter le cumul annuel ou le montant du foyer au net mensuel.
+  if (typePiece === "bulletin") {
+    source = source.split("\n").map(l => /\b(CUMUL\w*|ANNUEL\w*|YTD)\b/.test(l) ? "|" : l).join("\n");
+    const mensuels = [...source.matchAll(/^(?:DONT )?NET (?:IMPOSABLE|FISCAL)(?: MENSUEL)?\s*[:.]?\s*([\d ]+[,.]\d{2}) *(?:EUR|€)?$/gm)]
+      .map(m => parseMontantFr(m[1]));
+    if (mensuels.length) return new Set(mensuels).size === 1 ? mensuels[0] : null;
+    if (source.includes("|")) return null;
+  }
   const direct = montant(source, "NET IMPOSABLE(?: MENSUEL)?")
     ?? montant(source, "DONT NET IMPOSABLE")
     ?? (typePiece === "fiscal"
@@ -381,8 +389,9 @@ export function lireChamps(texte: string, page: number, methode: PageLue["method
   const estBulletin = type === "bulletin" || (type == null && /\b(?:BULLETIN|PAIE|SALAIRE\s+BRUT|NET\s+A\s+PAYER)\b/.test(source));
   const periodes = estBulletin || type == null ? lirePeriodes(source) : [];
   const mois = periodes.length === 1 ? periodes[0] : null;
-  const netImposable = lireNetImposable(source, type);
-  const cumulAnnuel = montant(source, "CUMUL(?: ANNUEL)?(?: NET(?: IMPOSABLE)?)?")
+  const netImposable = estBulletin || type === "fiscal" || !type ? lireNetImposable(source, type) : null;
+  const cumulAnnuel = montant(source, "NET (?:IMPOSABLE|FISCAL) (?:ANNUEL|CUMULE)")
+    ?? montant(source, "CUMUL(?: ANNUEL)?(?: NET(?: IMPOSABLE)?)?")
     ?? montantVoisin(source, /\bCUMUL(?:\s+ANNUEL)?(?:\s+NET(?:\s+IMPOSABLE)?)?\b/);
   const revenusGlobaux = montant(source, "REVENUS GLOBAUX")
     ?? montantVoisin(source, /\bREVENUS\s+GLOBAUX\b/);

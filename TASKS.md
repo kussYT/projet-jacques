@@ -30,3 +30,11 @@ Sur une base jetable, avec RECETTE_BASE_URL sur 127.0.0.1, placer les deux fichi
 - [releve.png · miniature pédagogique](https://www.lafinancepourtous.com/wp-content/thumbnails/uploads/2016/01/releve_bancaire_460-tt-width-460-height-630-fill-0-crop-1-bgcolor-ffffff.png)
 
 Ces deux contrôles portent sur les erreurs de pièces. Ils ne mesurent pas la précision de l’extraction de revenus.
+
+## Contrôles supplémentaires réalisés · phases 8 à 10
+
+- [x] Distinguer les libellés de paie « net fiscal mensuel », « net imposable annuel » et « cumul net imposable » dans les exemples annotés. Laisser un montant contradictoire à vérifier.
+- [x] Afficher la base de calcul du foyer après correction et rechargement. Tester 2 430 € + 2 201 € puis 2 430 € + 2 202 €. Conserver le signalement de vérification partielle.
+- [x] Tester les dates avec points et un montant sur la ligne suivante, les commissions sans « d’ », les montants multiples et le débit de paie explicite.
+- [x] Proposer un rapprochement au courtier sans modifier le prêt. Couvrir les références préfixes et contradictoires dans les tests unitaires et le dossier sans prêt enregistré dans le navigateur.
+- [ ] Vérifier de bout en bout le rapprochement sur prêts enregistrés depuis un dépôt client neuf, avec confirmation ou rejet persistants. Vérifier les colonnes débit/crédit sans signe. Le parcours C utilise encore des prêts préparés.

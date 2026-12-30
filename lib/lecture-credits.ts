@@ -35,6 +35,19 @@ function parseMontant(brut: string): number | null {
   return Number.isSafeInteger(centimes) ? centimes : null;
 }
 
+function lignesBancaires(texte: string) {
+  // Seul un montant isolé peut prolonger une ligne datée, sur la même page.
+  return texte.replace(/\b(\d{2})[.-](\d{2})[.-](20\d{2})\b/g, "$1/$2/$3")
+    .replace(/^(\d{2}\/\d{2}\/20\d{2}[^\r\n]+)\r?\n([ \t]*[+−-]?[ \t]*[\d \u00a0\u202f]+[,.]\d{2}[ \t]*(?:€|EUR)?[ \t]*)$/gmi,
+      (tout, ligne, suite) => /[,.]\d{2}\b/.test(ligne) ? tout : ligne + " " + suite.trim())
+    .split(/\r?\n/);
+}
+
+function montantUnique(ligne: string) {
+  const valeurs = ligne.match(/\b(?:\d{1,3}(?:[ \u00a0\u202f]\d{3})+|\d+)[,.]\d{2}\b/g);
+  return valeurs?.length === 1 ? parseMontant(valeurs[0]) : null;
+}
+
 function parseDateFr(brut: string): string | null {
   const m = brut.match(/^(\d{2})\/(\d{2})\/(20\d{2})$/);
   if (!m) return null;
@@ -48,19 +61,19 @@ function parseDateFr(brut: string): string | null {
  * ECH PRÊT = candidat fort ; BPPF = indice à valider (faux positif possible).
  */
 export function lireEcheancesReleve(texte: string, page: number): LigneEcheance[] {
-  const lignes = texte.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const lignes = lignesBancaires(texte).map((l) => l.trim()).filter(Boolean);
   const out: LigneEcheance[] = [];
 
   for (const ligne of lignes) {
     const source = normaliser(ligne);
     const dateMatch = ligne.match(/(\d{2}\/\d{2}\/20\d{2})/);
-    const montantMatch = ligne.match(/(-?\d{1,3}(?:[ \u00a0\u202f]\d{3})*|\d+)[,.]\d{2}/);
+
     const date = dateMatch ? parseDateFr(dateMatch[1]) : null;
-    const brut = montantMatch ? parseMontant(montantMatch[0]) : null;
+    const brut = montantUnique(ligne);
     // Débit relevé souvent négatif → montant d’échéance = valeur absolue pour rattachement.
     const montantCentimes = brut == null ? null : Math.abs(brut);
 
-    if (/\bECH(?:EANCE)?\s*PRET\b/.test(source) || /\bECH\s+PRET\b/.test(source)) {
+    if (/\bECH(?:EANCE)?[. ]*(?:DE )?PRET\b/.test(source) || /\bECH\s+PRET\b/.test(source)) {
       out.push({
         date,
         montantCentimes,
@@ -92,11 +105,11 @@ export function lireEcheancesReleve(texte: string, page: number): LigneEcheance[
  * Décision dossier = revue courtier.
  */
 export function lireCommissionsIntervention(texte: string, page: number): LigneCommission[] {
-  const lignes = texte.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const lignes = lignesBancaires(texte).map((l) => l.trim()).filter(Boolean);
   const out: LigneCommission[] = [];
   const motifs: { re: RegExp; variante: string }[] = [
-    { re: /\bCOMMISSION(?:S)?\s+D['’]?\s*INTERVENTION\b/, variante: "commission_intervention" },
-    { re: /\bFRAIS\s+D['’]?\s*INTERVENTION\b/, variante: "frais_intervention" },
+    { re: /\bCOMMISSION(?:S)?\s+(?:D['’]?\s*)?INTERVENTION\b/, variante: "commission_intervention" },
+    { re: /\bFRAIS\s+(?:D['’]?\s*)?INTERVENTION\b/, variante: "frais_intervention" },
     { re: /\bCOM\.?\s*INTERVENTION\b/, variante: "com_intervention_abrege" },
   ];
 
@@ -105,8 +118,8 @@ export function lireCommissionsIntervention(texte: string, page: number): LigneC
     for (const { re, variante } of motifs) {
       if (!re.test(source)) continue;
       const dateMatch = ligne.match(/(\d{2}\/\d{2}\/20\d{2})/);
-      const montantMatch = ligne.match(/(-?\d{1,3}(?:[ \u00a0\u202f]\d{3})*|\d+)[,.]\d{2}/);
-      const brut = montantMatch ? parseMontant(montantMatch[0]) : null;
+
+      const brut = montantUnique(ligne);
       out.push({
         date: dateMatch ? parseDateFr(dateMatch[1]) : null,
         montantCentimes: brut == null ? null : Math.abs(brut),
@@ -137,7 +150,7 @@ export type OperationReleve = {
 /** Une proposition par ligne. Les soldes et les montants ambigus restent hors calcul. */
 export function operationsReleve(texte: string, page: number): OperationReleve[] {
   const operations: OperationReleve[] = [];
-  for (const ligne of texte.split(/\r?\n/)) {
+  for (const ligne of lignesBancaires(texte)) {
     const source = normaliser(ligne);
     const echeance = lireEcheancesReleve(ligne, page)[0];
     const commission = lireCommissionsIntervention(ligne, page)[0];
@@ -151,10 +164,10 @@ export function operationsReleve(texte: string, page: number): OperationReleve[]
     else if (/\bVIR(?:EMENT)?\b.*\b(LIVRET|EPARGNE)\b/.test(source)) nature = "Virement épargne";
     if (!nature) continue;
     const date = source.match(/\b\d{2}\/\d{2}\/20\d{2}\b/)?.[0];
-    const montants = source.match(/\b(?:\d{1,3}(?:[ \u00a0\u202f]\d{3})+|\d+)[,.]\d{2}\b/g);
+    if (nature === "Salaire possible" && /\bDEBIT\b|[−-]\s*\d+[\d ]*[,.]\d{2}/.test(source)) nature = "Mouvement de paie à contrôler";
     operations.push({
       nature, date: date ? parseDateFr(date) : null,
-      centimes: montants?.length === 1 ? parseMontant(montants[0]) : null,
+      centimes: montantUnique(source),
       extrait: ligne.trim().slice(0, 240),
     });
   }

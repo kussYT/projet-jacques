@@ -30,3 +30,7 @@ Tests locaux sur base jetable : 188 tests Node, compilation, lint et typage réu
 ## Contrôle des spécimens Internet
 
 La déclaration 2042 à la place de l’avis doit rester en lecture manuelle, sans extraction fiscale. La miniature bancaire doit déclencher un signalement de lisibilité. Le test supplémentaire vérifie les empreintes des fichiers, le parcours client → courtier et la génération d’un PDF. Voir TASKS.md pour les sources et les critères restants. 189 tests Node réussis. Aucun document de client utilisé. Aucune mise en production.
+
+## Phases 8 à 10 · synthèse et contrôles
+
+Les corrections modifient la base de calcul de la synthèse. Le scénario B contrôle le total exact après rechargement (4 631 € et 4 632 €) et la mention de vérification partielle. Les rapprochements proposés n’écrivent rien en base. Les tests de lib/controle-montants.test.mjs utilisent les fonctions applicatives avec texte fictif, sans mesurer la qualité OCR. Le corpus de formats reste à élargir. Aucun dossier réel ni changement VPS.

@@ -43,9 +43,10 @@ test("B et C · relecture et crédits distincts sur ordinateur", async ({page, r
   await preuve.locator('[name="montant"]').fill(test.info().project.name === "mobile-iphone" ? "2201" : "2202");
   await preuve.locator('[value="corriger"]').click();
   await expect(preuve).toContainText(test.info().project.name === "mobile-iphone" ? /2.?201/ : /2.?202/);
-  await expect(page.getByText(/Revenus partiellement vérifiés/)).toBeVisible();
+  await expect(page.locator(".synthese").getByText(/Revenus partiellement vérifiés/)).toBeVisible();
   await page.reload();
   await expect(preuve.locator('[name="montant"]')).toHaveValue(test.info().project.name === "mobile-iphone" ? /2.?201/ : /2.?202/);
+  await expect(page.getByTestId("base-foyer")).toContainText(test.info().project.name === "mobile-iphone" ? /4.?631/ : /4.?632/);
 });
 
 test("B · suivi séparé, agent public sans date, plusieurs comptes et photo floue", async ({ page }) => {

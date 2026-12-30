@@ -14,6 +14,8 @@ test("Relevé fictif déposé, analysé puis retrouvé par le courtier", async (
   await page.locator("form").filter({hasText:"Courtier · Cabinet fictif Nord"}).locator("button").click();
   await page.waitForURL("**/courtier*");
   await page.goto("/courtier?dossier=" + dossier);
+  await page.locator(".synthese details summary").filter({hasText:"Échéance possible"}).first().click();
+  await expect(page.getByTestId("rapprochement").first()).toContainText("Aucun prêt enregistré");
   await page.locator('[name="question"]').fill("Quels crédits apparaissent ?");
   await page.locator(".assistant button").click();
   const sources = page.locator(".assistant a");
