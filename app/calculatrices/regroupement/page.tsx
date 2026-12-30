@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
-import {useState,useSyncExternalStore} from "react";
+import {simulation} from "../memoire";
+import {useSyncExternalStore} from "react";
 import {regrouper} from "@/lib/estimation";
 import Echeances from "../echeances";
 import styles from "../page.module.css";
@@ -14,10 +15,12 @@ const subscribe = ()=>()=>{};
 const depart = {ans:"",taux:"",assurance:"",frais:""};
 const exemple = [{capital:"12000",mensualite:"550",mois:"24"},{capital:"6000",mensualite:"350",mois:"18"}];
 
+const useCredits = simulation([vide,vide]);
+const useProjet = simulation(depart);
 export default function Regroupement(){
   const actif = useSyncExternalStore(subscribe,()=>true,()=>false);
-  const [lignes,set] = useState([vide,vide]);
-  const [projet,changer] = useState(depart);
+  const [lignes,set] = useCredits();
+  const [projet,changer] = useProjet();
   const credits = lignes.map(c=>({capital:cents(c.capital),mensualite:cents(c.mensualite),mois:lire(c.mois)}));
   const ans=lire(projet.ans), taux=lire(projet.taux), assurance=lire(projet.assurance), frais=cents(projet.frais||"0");
   const erreurs = credits.map((c,i)=>{
@@ -32,6 +35,7 @@ export default function Regroupement(){
   return <section className={styles.outils}>
     <Link href="/calculatrices">← Calculatrices</Link>
     <h1>Regroupement de crédits</h1>
+    <a className="button secondary" href="/calculatrices/regroupement" target="_blank" rel="noopener noreferrer">Nouvel onglet ↗</a>
     <p>Comparez les remboursements qui restent à faire à partir d’aujourd’hui. Utilisez des mensualités constantes, assurance comprise, sans différé ni échéance finale majorée.</p>
     <p><button disabled={!actif} onClick={()=>{set(exemple);changer({ans:"5",taux:"5",assurance:"0,30",frais:"700"});}}>Essayer un exemple fictif</button>{" "}
     <button disabled={!actif} onClick={()=>{set([vide,vide]);changer(depart);}}>Réinitialiser</button></p>
@@ -69,7 +73,7 @@ export default function Regroupement(){
           <p>Les anciens crédits prennent fin à des dates différentes si leurs durées divergent. La variation du premier mois ne se prolonge donc pas nécessairement.</p>
           <p>Frais financés {eur(frais)} · intérêts {eur(r.pret.interets)} · assurance {eur(r.pret.primes)}</p>
         </>}
-        <p>Simulation indicative à taux fixe, sans trésorerie supplémentaire. Les frais non renseignés sont supposés nuls. Aucun dossier modifié.</p>
+        <details><summary>Hypothèses de calcul</summary><p>Simulation indicative à taux fixe, sans trésorerie supplémentaire. Les frais non renseignés sont supposés nuls. Aucun dossier modifié.</p></details>
       </aside>
     </div>
     {r && <Echeances key={r.pret.initial} capital={r.pret.initial/100} ans={ans} taux={taux} assurance={assurance}/>}

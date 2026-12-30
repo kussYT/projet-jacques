@@ -4,7 +4,9 @@ test("Calculatrices communes : du budget sans taux à la comparaison", async ({p
   await page.goto("/");
   const lien = page.getByRole("link",{name:/Calculatrices/});
   await expect(lien).toHaveAttribute("href","/calculatrices");
-  const [outil] = await Promise.all([page.waitForEvent("popup"), lien.click()]);
+  await lien.click();
+  await expect(page).toHaveURL(/\/calculatrices$/);
+  const [outil] = await Promise.all([page.waitForEvent("popup"), page.getByRole("link",{name:/Nouvel onglet/}).click()]);
   await outil.getByLabel("Revenus mensuels").fill("4000");
   await outil.getByLabel("Crédits en cours").fill("200");
   const bilan = outil.locator("aside");
@@ -63,4 +65,18 @@ test("Regroupement : distinguer baisse de mensualité et surcoût", async({page}
   await page.getByLabel("Mois restants").first().fill("1");
   await expect(page.locator("fieldset").getByRole("alert")).toContainText("ne couvrent pas");
   await expect(page.getByTestId("difference")).toHaveCount(0);
+});
+
+test("Dossier et calculatrice gardent la saisie dans le même onglet", async ({page})=>{
+  await page.goto("/client");
+  await page.locator('[name="nom"]').fill("Dossier temporaire");
+  await page.locator('input[name^="bulletin_"]').first().setInputFiles("fixtures/preuve-clic/camille-2025-12.pdf");
+  const outils=page.getByRole("navigation").getByRole("link",{name:"Calculatrices"});
+  await outils.click();
+  await page.getByLabel("Revenus mensuels du foyer").fill("3140");
+  await page.getByRole("link",{name:/Retour au dossier/}).click();
+  await expect(page.locator('[name="nom"]')).toHaveValue("Dossier temporaire");
+  await expect(page.locator('input[name^="bulletin_"]').first()).toHaveValue(/camille-2025-12.pdf/);
+  await outils.click();
+  await expect(page.getByLabel("Revenus mensuels du foyer")).toHaveValue("3140");
 });

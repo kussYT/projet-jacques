@@ -1,7 +1,8 @@
 "use client";
 import Link from "next/link";
 import Echeances from "./echeances";
-import { useState, useSyncExternalStore } from "react";
+import {simulation} from "./memoire";
+import {useSyncExternalStore} from "react";
 import { estimation, euros } from "@/lib/estimation";
 import styles from "./page.module.css";
 
@@ -20,8 +21,9 @@ const depart = { revenu:"", charges:"", prix:"", apport:"", frais:"", garantie:"
 type Cle = keyof typeof depart;
 const monnaie = new Intl.NumberFormat("fr-FR",{style:"currency",currency:"EUR"});
 const subscribe = () => () => {};
+const useProjet = simulation(depart);
 export default function Calculatrices() {
-  const [s, set] = useState(depart);
+  const [s, set] = useProjet();
   const pret = useSyncExternalStore(subscribe, () => true, () => false);
   const nombre = (k: Cle) => Number(s[k].trim().replace(",","."));
   const invalide = (k: Cle) => {
@@ -45,8 +47,9 @@ export default function Calculatrices() {
   const taux = !!s.taux.trim();
   return <section className={styles.outils}>
     <h1>Calculatrices immobilières</h1>
+    <a className="button secondary" href="/calculatrices" target="_blank" rel="noopener noreferrer">Nouvel onglet ↗</a>
     <Link className="button secondary" href="/calculatrices/regroupement">Regrouper mes crédits →</Link>
-    <p>Explorez un projet sans modifier votre dossier. Les calculs restent dans cet onglet.</p>
+    <p>Simulation indépendante du dossier.</p>
     <div className={styles.grille}>
       <div>
         {(["Foyer","Acquisition","Financement"]).map((titre,i) => <fieldset key={titre} disabled={!pret}>
@@ -65,13 +68,16 @@ export default function Calculatrices() {
       <aside aria-live="polite">
         {incorrect ? <p>Corrigez les champs signalés pour reprendre le calcul.</p> : <>
           <h2>Capacité d’emprunt</h2>
+          <div aria-hidden="true" className={styles.cadran} style={{background:`conic-gradient(#08765f ${revenu ? Math.min(100,charges/revenu*100) : 0}%, #e1e9f2 0)`}}>
+            <span>{revenu ? Math.round(charges/revenu*100)+" %" : "—"}</span>
+          </div>
           {revenu > 0 ? <>
             Mensualité disponible <strong>{monnaie.format(Math.max(0,revenu*0.35-charges))}</strong>
-            <p>Endettement actuel {((charges/revenu)*100).toFixed(1).replace(".",",")} %</p>
+            <p>Endettement actuel · {((charges/revenu)*100).toFixed(1).replace(".",",")} %</p>
             {taux && <><p>Capital indicatif sur {duree} ans</p><strong>{euros.format(r.capacite)}</strong>
               <p>Budget d’achat après frais et apport · {euros.format(Math.max(0,r.capacite+apport-frais))}</p></>}
-          </> : <p>Indiquez les revenus du foyer pour connaître sa mensualité disponible.</p>}
-          {!taux && <p>Saisissez votre hypothèse de taux pour calculer un capital et comparer les durées.</p>}
+          </> : <p>Revenus à renseigner</p>}
+          {!taux && <p>Ajoutez un taux pour comparer les durées.</p>}
           <h2>Votre achat</h2>
           {prix > 0 ? <>
             Montant à financer <strong>{monnaie.format(capital)}</strong>
@@ -85,9 +91,9 @@ export default function Calculatrices() {
                   return <tr key={ans} aria-current={ans===duree}><td>{ans} ans</td><td>{euros.format(ligne.mensualite)}</td><td>{euros.format(ligne.cout)}</td></tr>;
                 })}</tbody></table>
             </>}
-          </> : <p>Indiquez le prix du bien pour chiffrer le financement.</p>}
+          </> : <p>Prix à renseigner</p>}
         </>}
-        <p>Simulation indicative, sans accord bancaire. Hypothèse d’effort de 35 %, prêt à taux fixe et assurance constante modifiable. Les frais non renseignés comptent pour zéro. Les comparaisons de durée conservent le même taux et excluent les frais du coût affiché.</p>
+        <details><summary>Hypothèses de calcul</summary><p>Simulation indicative, sans accord bancaire. Hypothèse d’effort de 35 %, prêt à taux fixe et assurance constante modifiable. Les frais non renseignés comptent pour zéro. Les comparaisons de durée conservent le même taux et excluent les frais du coût affiché.</p></details>
       </aside>
     </div>
     {!incorrect && taux && prix>0 && capital>=0.01 && <Echeances key={Math.round(capital*100)} capital={capital} ans={duree} taux={nombre("taux")} assurance={nombre("assurance")}/>}

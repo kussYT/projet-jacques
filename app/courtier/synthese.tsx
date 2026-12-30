@@ -41,7 +41,7 @@ export default function Synthese({verrouille, revues, prets, baseMensuelle, part
   const sansPret = actifs.filter(({op}) => op.nature === "Échéance possible" && op.centimes != null &&
     !proposerRattachement({libelle:op.extrait,montantCentimes:op.centimes},prets).candidats.length);
   const aDemander = prets.filter(pret => !pret.tableauRecu);
-  return <section className="synthese">
+  return <section id="synthese" className="synthese">
     <div className="bandeau-dossier">
       <small>PRÉ-ÉTUDE · DONNÉES FICTIVES</small>
       <h2>{nom}</h2>
@@ -55,7 +55,12 @@ export default function Synthese({verrouille, revues, prets, baseMensuelle, part
       <small>Hypothèse indicative à 35 % · {manquantes.length} pièce(s) manquante(s)</small>
     </div>
     <h2>Revue du dossier</h2>
-    <p data-testid="bilan-revue">{pages.length} page(s) analysée(s) · {alertes.length} point(s) de contrôle · {enAttente.length} ligne(s) de crédit à examiner · {actifs.length - enAttente.length} confirmée(s) · {indices.length - actifs.length} écartée(s).</p>
+    <div className="revue-rapide" data-testid="bilan-revue">
+      <a href="#documents"><strong>{pages.length}</strong>Pages analysées</a>
+      <a href="#controles"><strong>{alertes.length}</strong>Points de contrôle</a>
+      <a href="#banque"><strong>{enAttente.length}</strong>Lignes à examiner</a>
+      <a href="#banque"><strong>{actifs.length - enAttente.length}</strong>Confirmées · {indices.length - actifs.length} écartées</a>
+    </div>
     {aDemander.length > 0 && <p>Échéanciers à vérifier avant relance · {aDemander.map(p=>p.code).join(", ")}.</p>}
     {sansPret.length > 0 && <p>{sansPret.length} ligne(s) sans prêt correspondant. Crédit potentiellement non déclaré. Vérifiez les lignes ci-dessous avant de demander un échéancier. Plusieurs lignes peuvent concerner le même prêt.</p>}
     <Imprimer />
@@ -87,10 +92,10 @@ export default function Synthese({verrouille, revues, prets, baseMensuelle, part
       controles: alertes.map(a => ({texte:a.motif + " · " + a.nom + " p. " + a.page, lien:`/courtier?dossier=${dossier}&preuve=${a.fichier}&page=${a.page}`})),
       comptes: operations.map(({f,p,lien,op}) => ({texte:op.nature + " · " + op.extrait + " · " + f.nom + " p. " + p.page, lien})),
     }} />
-    <h2>Points à contrôler</h2>
+    <h2 id="controles">Points à contrôler</h2>
     {!alertes.length && <p className="muted">Contrôle manuel des pièces requis.</p>}
     {alertes.map((a,i) => <p key={i}>{a.motif} · <a href={`/courtier?dossier=${dossier}&preuve=${a.fichier}&page=${a.page}`}>{a.nom} · page {a.page}</a></p>)}
-    <h2>Relevés bancaires</h2>
+    <h2 id="banque">Relevés bancaires</h2>
     <p>Indices à confirmer sur la pièce originale. Aucun montant ajouté aux charges.</p>
     {recurrentes.map(r => <p key={r.role+r.reference+r.centimes}>
       {r.reference} · {r.role} · {euroCentimes(r.centimes)} observés sur {r.mois.length} mois distincts. Vérifier le rattachement au prêt.

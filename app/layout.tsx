@@ -1,3 +1,4 @@
+import Atelier from "./atelier";
 import Navigation from "./navigation";
 import type { Metadata } from "next";
 import { Manrope, Inter } from "next/font/google";
@@ -27,8 +28,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     <html lang="fr" className={`${display.variable} ${body.variable}`}>
       <body className={body.className}>
         <Navigation />
-        <p className="avis-demo">Démonstration · utilisez uniquement des dossiers et justificatifs fictifs.</p>
-        <main>{children}</main>
+        <main>{children}<Atelier key="atelier" /></main>
       </body>
     </html>
   );

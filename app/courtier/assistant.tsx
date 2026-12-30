@@ -8,7 +8,7 @@ export default function Assistant({dossier, index}: {dossier:string; index:Recor
   const [choix, choisir] = useState("");
   const [ia, mode] = useState(false);
   const [attente, patienter] = useState(false);
-  return <div className="assistant">
+  return <div className="assistant" id="assistant">
     <form onSubmit={async e => {
       e.preventDefault();
       const question = String(new FormData(e.currentTarget).get("question"));
@@ -18,10 +18,13 @@ export default function Assistant({dossier, index}: {dossier:string; index:Recor
       catch { choisir("erreur"); }
       finally { patienter(false); }
     }}>
-      <label>Interroger le dossier<input name="question" disabled={attente} onChange={()=>choisir("")} maxLength={300} required placeholder="Quelles pièces manquent ?" /></label>
+      <label>Interroger le dossier<input name="question" list="idees" disabled={attente} onChange={()=>choisir("")} maxLength={300} required placeholder="Quelles pièces manquent ?" /></label>
       <button disabled={attente}>{attente ? "Recherche…" : "Rechercher"}</button>
     </form>
-    <small>Recherches possibles · salaires, crédits, opérations, pièces manquantes et anomalies.</small>
+    <datalist id="idees">
+      {["Quels sont les salaires ?", "Quelles pièces manquent ?", "Quels crédits en cours ?", "Quelles anomalies ?"].map(q=><option key={q} value={q}/>)}
+    </datalist>
+    <small>Salaires · crédits · opérations · justificatifs · alertes</small>
     <div aria-live="polite">
       {choix === "decision" && <p>La décision de financement ne relève pas de cet assistant. Consultez les justificatifs avec le courtier.</p>}
       {choix === "aide" && <p>Posez une question sur les pièces manquantes, les opérations ou les contrôles.</p>}

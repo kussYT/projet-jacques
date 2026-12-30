@@ -269,10 +269,10 @@ export default function Formulaire() {
       }}
       className="client-grid"
     >
-      <section className="projet">
+      <section id="projet" className="projet">
         <h2>Projet et situation</h2>
-        <p className="muted">Les champs sont enregistrés localement à chaque saisie. Après une coupure réseau, utilisez « Reprendre le brouillon ».</p>
-        <button type="button" className="secondary" onClick={reprendreBrouillon}>Reprendre le brouillon</button>
+        <p className="muted">Champs enregistrés sur cet appareil · pièces à joindre à nouveau après actualisation.</p>
+        <button type="button" className="secondary reprendre" onClick={reprendreBrouillon}>Reprendre le brouillon</button>
         {brouillonMsg && <p className="muted" role="status">{brouillonMsg}</p>}
         <label>Nom du dossier fictif<input name="nom" value={nom} onChange={(e) => { setNom(e.target.value); persister({ nom: e.target.value }); }} maxLength={100} required /></label>
         <div className="champs">
@@ -365,8 +365,10 @@ export default function Formulaire() {
       </section>
       <section className="estimation">
         <h2>Estimation indicative</h2>
-        <p>Mensualité disponible indicative · <strong>{euros.format(Math.max(0,
+        <p>Mensualité disponible indicative <strong>{euros.format(Math.max(0,
           (valeurs.revenu + (coemprunteur ? revenuCoemprunteur : 0)) * 0.35 - valeurs.charges))}</strong></p>
+        <progress aria-label="Part de la capacité mensuelle déjà engagée" max={Math.max(1,(valeurs.revenu + (coemprunteur ? revenuCoemprunteur : 0))*0.35)} value={Math.max(0,valeurs.charges)}/>
+        <small>Crédits en cours · {euros.format(valeurs.charges)} / mois</small>
         {tauxSaisi === "" ? <p className="muted">Estimation à 35 % des revenus, crédits en cours déduits. Saisis un taux pour estimer le capital.</p> : <>
         <p className="muted">Le taux saisi est une <strong>hypothèse de calcul</strong>, jamais une offre bancaire. Recalcul immédiat à la modification.</p>
         <dl className="mesures">
@@ -378,7 +380,7 @@ export default function Formulaire() {
         <p className="muted">Hypothèses de démo. Assurance à 0,30 %, taux d’effort de 35 % pour la capacité. Frais d’acquisition / garantie : versionnés côté courtier.</p>
         </>}
       </section>
-      <section className="justificatifs" data-testid="justificatifs-client">
+      <section id="pieces" className="justificatifs" data-testid="justificatifs-client">
         <h2>Justificatifs</h2>
         <progress aria-label="Pièces reçues" value={groupes.reduce((n,g) => n + g.recu, 0)}
           max={groupes.reduce((n,g) => n + g.attendu, 0)} />

@@ -21,3 +21,21 @@
 .scroll thead {background:var(--accent-soft)}
 .scroll tbody tr:nth-child(even) {background:var(--canvas)}
 .detail [role=status] {color:var(--accent);font-weight:bold}
+
+.outils {max-width:76rem;padding:clamp(1rem,3vw,2.1rem)}
+.outils h1 {font-size:clamp(1.7rem,3vw,2.3rem);margin:.5rem 0 1.25rem}
+.outils > a {display:inline-flex;align-items:center;margin:0 .6rem .65rem 0}
+.outils > p {margin:.45rem 0 1.7rem;color:var(--muted);line-height:1.75}
+.outils > p button {margin:0 .4rem .6rem 0}
+.grille aside {background:white;color:var(--ink);border-top:4px solid var(--accent);box-shadow:0 6px 24px #172f5410;padding:clamp(1rem,2vw,1.65rem)}
+.grille aside h2 {font-size:1.2rem;margin:0 0 .85rem}
+.grille aside h2:not(:first-child) {clear:both;border-top:1px solid var(--line);margin-top:1.4rem;padding-top:1.3rem}
+.grille aside strong,.grille tr[aria-current=true] {color:var(--accent)}
+.grille tr[aria-current=true] {background:var(--accent-soft)}
+.grille :is(th,td) {border-color:var(--line);overflow-wrap:anywhere}
+.grille aside p {font-size:.92rem;color:var(--muted);line-height:1.55}
+.grille aside details {clear:both;margin-top:1.35rem;background:#eef3f8;border-radius:.6rem;padding:.85rem}
+.grille summary {font-weight:600;cursor:pointer}
+.cadran {float:right;width:4.2rem;height:4.2rem;border-radius:50%;display:grid;place-items:center;margin:0 0 .8rem .5rem}
+.cadran span {background:white;border-radius:50%;width:80%;height:80%;display:grid;place-items:center;font-size:.8rem;font-weight:bold}
+@media(max-width:500px){.grille table {font-size:.78rem;table-layout:fixed}.grille aside {padding:.85rem}.grille aside strong {font-size:1.4rem}}

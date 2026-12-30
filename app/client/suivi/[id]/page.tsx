@@ -112,10 +112,11 @@ export default async function Suivi({ params }: { params: Promise<{ id: string }
     <>
       <ActualiserSuivi />
       <div className="page-title"><h1>Suivi de mon dossier</h1><p className="intro">{dossier.nom}</p></div>
+      <div className="onglets"><a href="#historique">Historique</a><a href="#pieces">Mes justificatifs</a></div>
       <div className="grid">
         <section>
           <div className="resume-entete">
-            <h2>Historique</h2>
+            <h2 id="historique">Historique</h2>
             <span className="statut">{ouvert && dossier.statut === "Déposé" ? "Consulté" : dossier.statut}</span>
           </div>
           <ol className="chronologie">
@@ -129,7 +130,7 @@ export default async function Suivi({ params }: { params: Promise<{ id: string }
           {!ouvert && dossier.statut === "Déposé" && <p className="muted">En attente de la première consultation par le courtier.</p>}
         </section>
         <section data-testid="suivi-justificatifs">
-          <h2>Justificatifs</h2>
+          <h2 id="pieces">Justificatifs</h2>
           <p className="muted">Tu peux compléter un dossier incomplet ici. Photo floue : déjà signalée au courtier — aucune relance automatique.</p>
 
           <h3>Carte d’identité</h3>

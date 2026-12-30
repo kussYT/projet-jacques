@@ -1,3 +1,4 @@
+import Tableau from "./tableau";
 import { libelleSlot } from "@/lib/checklist-pieces";
 import Synthese from "./synthese";
 import { exigerAccesDemo } from "@/lib/acces-demo";
@@ -235,6 +236,16 @@ export default async function Courtier({
           <Link href="/cabinet">cabinet</Link>
         </p>
       </div>
+      {!selection ? <Tableau dossiers={rows.map(row=>({
+        id:row.id, nom:row.nom, statut:row.statut, prix:Number(row.prix),
+        date:new Intl.DateTimeFormat("fr-FR",{timeZone:"Europe/Paris"}).format(row.created_at),
+      }))}/> : <>
+      <div className="onglets">
+        <Link href="/courtier">← Tous les dossiers</Link>
+        <a href="#synthese">Synthèse</a><a href="#assistant">Assistant</a>
+        <a href="#revenus">Revenus</a><a href="#documents">Justificatifs</a>
+        <a href="#journal">Journal</a><a href="#suivi">Suivi</a>
+      </div>
       <div className={`courtier${preuveSelection ? " courtier-preuve-ouverte" : ""}`}>
         <section className="inbox">
           <h2>Dossiers reçus <span className="compte">{rows.length}</span></h2>
@@ -249,7 +260,7 @@ export default async function Courtier({
             ))}
           </ul>
         </section>
-        {!selection && rows.length > 0 && <section><p>Choisissez un dossier pour le consulter.</p></section>}
+
         {selection && resultat && <div className="details">
           <Synthese verrouille={verrouille} revues={revues} prets={prets} baseMensuelle={revenuFoyer} partiel={foyerEstime?.source === "partiel"} key={selection.id} nom={selection.nom} dossier={selection.id} lot={lot} revenu={Number(selection.revenu) + Number(selection.revenu_coemprunteur)} charges={Number(selection.charges)} manquantes={manquantes} />
           <section className="resume">
@@ -281,7 +292,7 @@ export default async function Courtier({
               {selection.type_bien && <div><dt>Type de bien</dt><dd>{biens[selection.type_bien as keyof typeof biens]}</dd></div>}
             </dl>
           </section>
-          <section className="controle-revenus">
+          <section id="revenus" className="controle-revenus">
             <h2>Revenus · preuve au clic</h2>
             <p className="muted">Un clic ouvre la bonne pièce à droite, à la bonne page. Aucune relance OCR automatique.</p>
             {(selection.situation === "public" || selection.situation_coemprunteur === "public") &&
@@ -422,7 +433,7 @@ export default async function Courtier({
             </>}
           </section>
           <section>
-            <h2>Journal du dossier (JACQ-47)</h2>
+            <h2 id="journal">Journal du dossier</h2>
             {journal.length === 0 && <p className="muted">Aucune entrée.</p>}
             <ul>
               {journal.map((e) => (
@@ -448,7 +459,7 @@ export default async function Courtier({
             </p>
           </section>
           <section>
-            <h2>Relances ciblées (JACQ-48)</h2>
+            <h2>Relances ciblées</h2>
             {relances.length === 0 && <p className="muted">Aucune relance.</p>}
             <ul>
               {relances.map((r) => (
@@ -490,7 +501,7 @@ export default async function Courtier({
               focus={focus ?? null}
             />
           )}
-          <section className="documents">
+          <section id="documents" className="documents">
             <h2>Justificatifs</h2>
             <h3>Carte d’identité</h3>
             {Object.entries(facesIdentite).map(([categorie, libelle]) => {
@@ -571,7 +582,7 @@ export default async function Courtier({
             </div>}
             <ControleLot lot={lot} courtier revues={revues} nomCoemprunteur={nomCo} />
           </section>}
-          <section className="suivi-actions">
+          <section id="suivi" className="suivi-actions">
             <h2>Suivi</h2>
             {selection.complement && <p>{selection.complement}</p>}
             {!verrouille && <>
@@ -604,6 +615,7 @@ export default async function Courtier({
           />
         )}
       </div>
+      </>}
     </>
   );
 }

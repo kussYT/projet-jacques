@@ -47,6 +47,10 @@ test.describe("JACQ-66 recette mobile A/B/C (fictif)", () => {
     await expect(page.getByRole("heading", { name: "Dossiers clients" })).toBeVisible({
       timeout: 30_000,
     });
+    await page.getByRole("searchbox").fill("introuvable-fixture-xyz");
+    await expect(page.getByRole("status")).toContainText("Aucun résultat");
+    await page.getByRole("button",{name:"Effacer les filtres"}).click();
+    await page.getByRole("searchbox").fill("camille");
     await expect(
       page.getByRole("button", { name: /Camille Martin & Jordan Leroy/i }).first(),
     ).toBeVisible();
