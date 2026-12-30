@@ -18,11 +18,31 @@ test("Calculatrices communes : du budget sans taux à la comparaison", async ({p
   await expect(bilan).toContainText(/1\s?000,00/);
   await expect(bilan).toContainText(/288\s?000/);
   await outil.getByLabel("Taux nominal").fill("3,5");
-  await expect(outil.locator("tbody tr")).toHaveCount(3);
+  await expect(bilan.locator("tbody tr")).toHaveCount(3);
   await expect(bilan).toContainText(/1\s?391,90/);
   expect(await outil.evaluate(()=>document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await outil.getByLabel("Durée (années)").fill("-1");
   await expect(bilan).toContainText("Corrigez");
   await outil.getByRole("button",{name:"Réinitialiser"}).click();
   await expect(outil.getByLabel("Taux nominal")).toHaveValue("");
+});
+
+test("Comparaison à capital constant et export de la dernière année",async({page})=>{
+  await page.goto("/calculatrices");
+  await page.getByLabel("Prix du bien").fill("240000");
+  await page.getByLabel("Taux nominal").fill("3,5");
+  await page.getByText("Garder cette offre comme référence").click();
+  await page.getByLabel("Taux nominal").fill("3");
+  await expect(page.getByRole("status")).toContainText("de moins");
+  await page.getByLabel("Année du prêt").selectOption("20");
+  const fin=page.getByRole("region",{name:"Échéances mensuelles"}).locator("tbody tr").last();
+  await expect(fin.locator("th")).toHaveText("240");
+  await expect(fin.locator("td").last()).toHaveText(/^0,00\s€/);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  const [csv]=await Promise.all([page.waitForEvent("download"),page.getByText("Télécharger les 240").click()]);
+  const contenu=await (await import("node:fs/promises")).readFile(await csv.path(),"utf8");
+  expect(contenu.split("\r\n")).toHaveLength(241);
+  expect(contenu.endsWith(";0,00")).toBeTruthy();
+  await page.getByLabel("Apport").fill("5000");
+  await expect(page.getByText("Garder cette offre comme référence")).toBeVisible();
 });

@@ -17,3 +17,25 @@ export function estimation(prix: number, apport: number, duree: number, taux: nu
 }
 
 export const bulletinDemo = { revenu: 2350, periode: "Novembre 2026" };
+
+// Taux fixe, échéances à terme échu, assurance sur le capital initial.
+// Tous les montants retournés sont en centimes. La dernière échéance solde le prêt.
+export function echeancier(capital: number, ans: number, taux: number, assurance: number) {
+  if (![capital,ans,taux,assurance].every(Number.isFinite) || capital <= 0 || capital > 3e9 ||
+      !Number.isInteger(ans) || ans < 1 || ans > 50 || taux < 0 || taux > 100 || assurance < 0 || assurance > 100)
+    throw new RangeError("Paramètres de prêt invalides");
+  const initial = Math.round(capital*100);
+  const fixe = Math.round(estimation(initial/100,0,ans,taux,0,0,0).mensualite*100);
+  const prime = Math.round(initial*assurance/1200);
+  let solde = initial, interets = 0, primes = 0;
+  const lignes = [];
+  for (let mois=1; mois<=ans*12 && solde>0; mois++) {
+    const interet = Math.round(solde*taux/1200);
+    const amorti = mois===ans*12 ? solde : Math.min(solde,Math.max(0,fixe-interet));
+    solde -= amorti;
+    interets += interet;
+    primes += prime;
+    lignes.push({mois, amorti, interet, prime, paiement:amorti+interet+prime, solde});
+  }
+  return {initial,ans,taux,assurance,lignes,interets,primes,cout:interets+primes,mensualite:lignes[0]?.paiement ?? 0};
+}

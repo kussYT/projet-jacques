@@ -12,3 +12,12 @@
 .grille tr[aria-current=true] {color:var(--highlight);font-weight:bold}
 .grille aside p:last-child {font-size:.88rem;opacity:.85}
 @media(max-width:760px){.grille{grid-template-columns:minmax(0,1fr)}.grille aside{position:static}}
+.detail {padding:clamp(.8rem,3vw,2rem);background:white;border-radius:1rem;margin-top:1rem}
+.detail small {display:block;margin:1rem 0;color:var(--muted)}
+.detail select {width:auto;min-width:5rem}
+.scroll {overflow:auto;margin:1rem 0}
+.scroll table {width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.scroll td,.scroll th {text-align:right;padding:.7rem;white-space:nowrap;border-bottom:1px solid var(--line)}
+.scroll thead {background:var(--accent-soft)}
+.scroll tbody tr:nth-child(even) {background:var(--canvas)}
+.detail [role=status] {color:var(--accent);font-weight:bold}

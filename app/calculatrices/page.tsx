@@ -1,4 +1,5 @@
 "use client";
+import Echeances from "./echeances";
 import { useState, useSyncExternalStore } from "react";
 import { estimation, euros } from "@/lib/estimation";
 import styles from "./page.module.css";
@@ -84,8 +85,9 @@ export default function Calculatrices() {
             </>}
           </> : <p>Indiquez le prix du bien pour chiffrer le financement.</p>}
         </>}
-        <p>Simulation indicative, sans accord bancaire. Hypothèse d’effort de 35 %, prêt à taux fixe et assurance constante modifiable. Les frais non renseignés comptent pour zéro. Les comparaisons conservent le même taux et excluent les frais du coût affiché.</p>
+        <p>Simulation indicative, sans accord bancaire. Hypothèse d’effort de 35 %, prêt à taux fixe et assurance constante modifiable. Les frais non renseignés comptent pour zéro. Les comparaisons de durée conservent le même taux et excluent les frais du coût affiché.</p>
       </aside>
     </div>
+    {!incorrect && taux && prix>0 && capital>=0.01 && <Echeances key={Math.round(capital*100)} capital={capital} ans={duree} taux={nombre("taux")} assurance={nombre("assurance")}/>}
   </section>;
 }
