@@ -1,5 +1,6 @@
 "use server";
 
+import { DeclarationAuLieuAvis } from "@/lib/declaration";
 import { exigerSuivi } from "@/lib/suivi-client";
 import { exigerAccesDemo } from "@/lib/acces-demo";
 import { lireActeurDemo } from "@/lib/acteur-demo";
@@ -146,7 +147,8 @@ export async function analyserLot(id: string, form: FormData) {
             }
           }
           pagesRestantes -= pages.length;
-        } catch {
+        } catch (error) {
+          if (error instanceof DeclarationAuLieuAvis) detailLecture = "Déclaration 2042 détectée. Vérifier la pièce et demander l’avis d’imposition si nécessaire.";
           // Conversion/OCR impossible → conserver l’original avec statut manuel.
           pages = pageManuelle;
           statutLecture = "manuel";

@@ -26,3 +26,7 @@ Sur un dossier fictif neuf, déposer fixtures/dossier-c/releve-janvier-2026.pdf 
 - 17. Exemple interne : node scripts/economie-demo.mjs 10 100 20 3 200. Arguments mensuels : cabinets, dossiers ouverts, finalisés, coût unitaire et frais fixes. Les montants sont des hypothèses. Aucune facturation.
 
 Tests locaux sur base jetable : 188 tests Node, compilation, lint et typage réussis. Ollama indisponible. Aucune qualification sur données réelles.
+
+## Contrôle des spécimens Internet
+
+La déclaration 2042 à la place de l’avis doit rester en lecture manuelle, sans extraction fiscale. La miniature bancaire doit déclencher un signalement de lisibilité. Le test supplémentaire vérifie les empreintes des fichiers, le parcours client → courtier et la génération d’un PDF. Voir TASKS.md pour les sources et les critères restants. 189 tests Node réussis. Aucun document de client utilisé. Aucune mise en production.
