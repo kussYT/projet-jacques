@@ -1,0 +1,14 @@
+.outils {max-width:62rem;margin:auto}
+.grille {display:grid;grid-template-columns:1fr 1fr;gap:1.4rem;align-items:start}
+.grille fieldset,.grille aside {min-width:0;background:white;border:1px solid var(--line);border-radius:1rem;padding:1.2rem;margin:0 0 1rem}
+.grille legend {font-weight:bold;font-size:1.2rem;background:var(--canvas);padding:0 .45rem;border-radius:.3rem}
+.grille label {display:block;margin-bottom:.75rem}
+.grille input {display:block;width:100%;margin-top:.25rem;font-size:1rem}
+.grille aside {background:#123d38;color:white;position:sticky;top:1rem;overflow-wrap:anywhere}
+.grille aside :is(h2,p,th,td) {color:inherit}
+.grille aside strong {display:block;font:600 1.8rem var(--font-display);color:var(--highlight);margin:.35rem 0 1rem}
+.grille table {width:100%;font-size:.9rem;border-collapse:collapse}
+.grille :is(th,td) {padding:.6rem .25rem;text-align:right;border-bottom:1px solid #ffffff44}
+.grille tr[aria-current=true] {color:var(--highlight);font-weight:bold}
+.grille aside p:last-child {font-size:.88rem;opacity:.85}
+@media(max-width:760px){.grille{grid-template-columns:minmax(0,1fr)}.grille aside{position:static}}
