@@ -34,3 +34,9 @@ La déclaration 2042 à la place de l’avis doit rester en lecture manuelle, sa
 ## Phases 8 à 10 · synthèse et contrôles
 
 Les corrections modifient la base de calcul de la synthèse. Le scénario B contrôle le total exact après rechargement (4 631 € et 4 632 €) et la mention de vérification partielle. Les rapprochements proposés n’écrivent rien en base. Les tests de lib/controle-montants.test.mjs utilisent les fonctions applicatives avec texte fictif, sans mesurer la qualité OCR. Le corpus de formats reste à élargir. Aucun dossier réel ni changement VPS.
+
+## Phase 11 · assistant courtier
+
+Ollama 0.40.26 sur CPU, qwen2.5:0.5b, boucle locale uniquement. Le modèle classe les questions et les réponses sont assemblées à partir des données du dossier. Sans modèle, les mots-clés restent utilisables. Le test B avec RECETTE_IA=1 vérifie le classement IA des salaires, la correction humaine, la preuve, les pièces manquantes et l’abstention sur une demande de décision. Deux passages Chromium avec modèle, huit parcours ciblés sans modèle, 203 tests Node réussis.
+
+Contre-lecture de texte fictif en 4,325 s sur un seul bulletin. Le modèle a confondu montants et unités et proposé « Salaire » comme titulaire. Désormais, une valeur IA seule reste une suggestion, sans compléter la page. Les anciennes analyses ne sont pas retraitées. Ne pas activer ce modèle pour une extraction autonome. Aucun transfert de justificatif à un service distant. Pas de déploiement.

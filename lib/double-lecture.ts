@@ -357,7 +357,7 @@ export function reconcilierPage(page: PageLue, ia: LectureIa): PageReconcilee {
     } else if (iaPresent) {
       statut = "ia_seule";
       confiance = "a_verifier";
-      valeur = iaVal;
+      valeur = null;
       aSignaller.add(champ);
     } else {
       continue;
@@ -365,41 +365,8 @@ export function reconcilierPage(page: PageLue, ia: LectureIa): PageReconcilee {
     champs.push({ champ, script: scriptPresent ? script : null, ia: iaPresent ? iaVal : null, valeur, statut, confiance });
   }
 
-  const complete: PageLue = { ...page };
-  if (ia.etat === "lu") {
-    if (!complete.titulaire && ia.champs.titulaire) complete.titulaire = ia.champs.titulaire;
-    if (!complete.mois && ia.champs.mois) complete.mois = ia.champs.mois;
-    if (complete.netVerse == null && ia.champs.netVerse != null) complete.netVerse = ia.champs.netVerse;
-    if (complete.netAvantImpot == null && ia.champs.netAvantImpot != null) {
-      complete.netAvantImpot = ia.champs.netAvantImpot;
-    }
-    if (complete.netImposable == null && ia.champs.netImposable != null) {
-      complete.netImposable = ia.champs.netImposable;
-    }
-    if (complete.cumulAnnuel == null && ia.champs.cumulAnnuel != null) {
-      complete.cumulAnnuel = ia.champs.cumulAnnuel;
-    }
-    if (complete.revenuFiscalReference == null && ia.champs.revenuFiscalReference != null) {
-      complete.revenuFiscalReference = ia.champs.revenuFiscalReference;
-    }
-    if (complete.revenusGlobaux == null && ia.champs.revenusGlobaux != null) {
-      complete.revenusGlobaux = ia.champs.revenusGlobaux;
-    }
-    if (complete.anneeFiscale == null && ia.champs.anneeFiscale != null) {
-      complete.anneeFiscale = ia.champs.anneeFiscale;
-    }
-    if (complete.loyerMensuel == null && ia.champs.loyerMensuel != null) {
-      complete.loyerMensuel = ia.champs.loyerMensuel;
-    }
-    if (complete.chargesLocatives == null && ia.champs.chargesLocatives != null) {
-      complete.chargesLocatives = ia.champs.chargesLocatives;
-    }
-    if (!complete.dureeBail && ia.champs.dureeBail) complete.dureeBail = ia.champs.dureeBail;
-    if (complete.prixAcquisition == null && ia.champs.prixAcquisition != null) {
-      complete.prixAcquisition = ia.champs.prixAcquisition;
-    }
-  }
-
+  // Une proposition IA sans source concordante reste dans le détail de relecture.
+  const complete = page;
   for (const c of champs) {
     if (c.valeur != null && c.statut === "accord") aSignaller.delete(c.champ);
     if (c.champ === "netImposable" || c.champ === "netAvantImpot") {

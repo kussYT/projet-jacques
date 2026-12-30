@@ -47,6 +47,22 @@ test("B et C · relecture et crédits distincts sur ordinateur", async ({page, r
   await page.reload();
   await expect(preuve.locator('[name="montant"]')).toHaveValue(test.info().project.name === "mobile-iphone" ? /2.?201/ : /2.?202/);
   await expect(page.getByTestId("base-foyer")).toContainText(test.info().project.name === "mobile-iphone" ? /4.?631/ : /4.?632/);
+  const assistant = page.locator(".assistant");
+  async function demander(question:string) {
+    await assistant.locator("input").fill(question);
+    await assistant.locator("button").click();
+    await expect(assistant.locator("input")).toBeEnabled();
+  }
+  await demander("Quels sont les salaires ?");
+  const source = assistant.locator('a[href*="preuve=' + fichier + '"]').filter({hasText:"2026-01"}).first();
+  await expect(source).toContainText(test.info().project.name === "mobile-iphone" ? /Relecture courtier 2.?201/ : /Relecture courtier 2.?202/);
+  await expect(source).toHaveAttribute("href", /page=1/);
+  if (process.env.RECETTE_IA === "1") await expect(assistant).toContainText("Classement par IA locale");
+  await demander("Quelles pièces manquent ?");
+  await expect(assistant).toContainText("Pièces manquantes");
+  await demander("Faut-il accepter le crédit ?");
+  await expect(assistant).toContainText("La décision de financement");
+  await expect(assistant.locator("a")).toHaveCount(0);
 });
 
 test("B · suivi séparé, agent public sans date, plusieurs comptes et photo floue", async ({ page }) => {

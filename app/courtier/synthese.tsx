@@ -1,3 +1,4 @@
+import type { RevueNet } from "@/lib/net-verifie";
 import { proposerRattachement, type PretEncours } from "@/lib/prets";
 import { echeancesRecurrentes } from "@/lib/lecture-credits";
 import Preparer from "./preparer";
@@ -15,9 +16,9 @@ function intitule(cle: string) {
   return personne + contexte + " · " + piece;
 }
 
-type Props = { prets: PretEncours[]; baseMensuelle: number; partiel: boolean; nom: string; dossier: string; lot: LotLu | null; revenu: number; charges: number; manquantes: string[] };
+type Props = { revues: RevueNet[]; prets: PretEncours[]; baseMensuelle: number; partiel: boolean; nom: string; dossier: string; lot: LotLu | null; revenu: number; charges: number; manquantes: string[] };
 
-export default function Synthese({prets, baseMensuelle, partiel, nom, dossier, lot, revenu, charges, manquantes}: Props) {
+export default function Synthese({revues, prets, baseMensuelle, partiel, nom, dossier, lot, revenu, charges, manquantes}: Props) {
   const pages = (lot?.fichiers ?? []).flatMap(f => f.pages.map(p => ({
     f, p, lien: `/courtier?dossier=${dossier}&preuve=${f.id}&page=${p.page}`,
   })));
@@ -54,6 +55,23 @@ export default function Synthese({prets, baseMensuelle, partiel, nom, dossier, l
       <p>Estimation sur la base indiquée ci-dessus. Relecture du courtier requise avant toute utilisation.</p>
     </div>
     <Assistant dossier={dossier} index={{
+      revenus: pages.filter(({f}) => f.type === "bulletin").map(({f,p,lien}) => {
+        const revue = revues.find(v => v.fichier_id === f.id && v.page === p.page);
+        const personne = f.personneRole === "coemprunteur" ? "Co-emprunteur" : "Emprunteur";
+        const valeurs = [
+          revue?.montant_centimes != null ? "Relecture courtier " + euroCentimes(revue.montant_centimes) : "À vérifier",
+          p.netImposable != null && "Net imposable lu " + euroCentimes(p.netImposable),
+          p.netAvantImpot != null && "Avant impôt " + euroCentimes(p.netAvantImpot),
+          p.netVerse != null && "Versé " + euroCentimes(p.netVerse),
+          p.cumulAnnuel != null && "Cumul annuel " + euroCentimes(p.cumulAnnuel),
+        ].filter(Boolean);
+        return {texte:[personne, p.titulaire || "Titulaire à vérifier", p.mois || "Mois à préciser", ...valeurs, f.nom + " p. " + p.page].join(" · "), lien};
+      }),
+      credits: operations.filter(({op})=>["Échéance possible","BPPF à identifier"].includes(op.nature))
+        .map(({f,p,lien,op})=>({texte:[op.nature,op.date ?? "Date à vérifier",
+          op.centimes == null ? "Montant à vérifier" : euroCentimes(op.centimes),
+          op.nature === "Échéance possible" ? rapprochement(op.extrait,op.centimes) : "Nature à vérifier",
+          f.nom + " p. " + p.page].join(" · "),lien})),
       pieces: manquantes.map(cle => ({texte:intitule(cle)})),
       controles: alertes.map(a => ({texte:a.motif + " · " + a.nom + " p. " + a.page, lien:`/courtier?dossier=${dossier}&preuve=${a.fichier}&page=${a.page}`})),
       comptes: operations.map(({f,p,lien,op}) => ({texte:op.nature + " · " + op.extrait + " · " + f.nom + " p. " + p.page, lien})),
