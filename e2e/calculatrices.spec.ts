@@ -46,3 +46,21 @@ test("Comparaison à capital constant et export de la dernière année",async({p
   await page.getByLabel("Apport").fill("5000");
   await expect(page.getByText("Garder cette offre comme référence")).toBeVisible();
 });
+
+test("Regroupement : distinguer baisse de mensualité et surcoût", async({page})=>{
+  await page.goto("/calculatrices");
+  await page.getByText("Regrouper mes crédits").click();
+  await page.getByText("Essayer un exemple fictif").click();
+  await expect(page.getByTestId("difference")).toContainText("Surcoût");
+  await expect(page.locator("aside")).toContainText(/19\s?500,00/);
+  await expect(page.getByText("Télécharger les 60 échéances")).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.getByText("Ajouter un crédit").click();
+  await expect(page.getByTestId("difference")).toHaveCount(0);
+  await page.getByText("Retirer le crédit 3").click();
+  await page.getByLabel("Taux nominal").fill("0");
+  await expect(page.getByTestId("difference")).toContainText("Économie");
+  await page.getByLabel("Mois restants").first().fill("1");
+  await expect(page.locator("fieldset").getByRole("alert")).toContainText("ne couvrent pas");
+  await expect(page.getByTestId("difference")).toHaveCount(0);
+});

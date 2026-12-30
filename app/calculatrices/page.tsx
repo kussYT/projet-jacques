@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import Echeances from "./echeances";
 import { useState, useSyncExternalStore } from "react";
 import { estimation, euros } from "@/lib/estimation";
@@ -44,6 +45,7 @@ export default function Calculatrices() {
   const taux = !!s.taux.trim();
   return <section className={styles.outils}>
     <h1>Calculatrices immobilières</h1>
+    <Link className="button secondary" href="/calculatrices/regroupement">Regrouper mes crédits →</Link>
     <p>Explorez un projet sans modifier votre dossier. Les calculs restent dans cet onglet.</p>
     <div className={styles.grille}>
       <div>

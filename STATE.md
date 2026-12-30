@@ -58,3 +58,7 @@ Rejouer avec les deux modèles installés sur Ollama local et le réseau externe
 Pas de sélection automatique ni d’activation serveur. Conserver les règles et la relecture. Le 1,5B ajoute encore un montant absent. Ne pas extrapoler à des scans ou à la précision globale. À titre d’hypothèse, pour un serveur dédié à 1 €/h utilisé en continu, 14,768 secondes représentent environ 0,0041 € de temps machine pour ces quatre extraits. Pour un coût par dossier, mesurer aussi les conversions, l’OCR, le stockage, le temps inutilisé et les corrections humaines sur un volume représentatif.
 
 La revue d’une ligne de relevé est persistée dans sa page avec contrôle du droit de correction et comparaison de la version affichée. Écarter retire la ligne des candidats et des récurrences. Réexaminer permet de revenir sur la décision. Confirmer reconnaît l’échéance sans modifier les charges ni rattacher automatiquement un prêt. Le statut de revue ne constitue pas un journal d’audit nominatif.
+
+## Regroupement de crédits
+
+Dans Calculatrices → Regrouper mes crédits, essayer l’exemple fictif. Le premier mois passe de 900 € à 357,57 €. Les deux prêts se terminent en 24 et 18 mois, pour un total restant de 19 500 €. Avec 700 € de frais financés, sur 60 mois à 5 % et 0,30 % d’assurance sur capital initial, total de 21 454,39 €. Vérifier le surcoût de 1 954,39 € et le CSV à 60 échéances. Les prêts actuels sont supposés à mensualité constante, assurance comprise. Pas de trésorerie additionnelle ni de frais payés séparément. Aucune écriture dans le dossier.

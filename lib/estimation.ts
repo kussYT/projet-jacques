@@ -39,3 +39,19 @@ export function echeancier(capital: number, ans: number, taux: number, assurance
   }
   return {initial,ans,taux,assurance,lignes,interets,primes,cout:interets+primes,mensualite:lignes[0]?.paiement ?? 0};
 }
+
+type Encours = {capital:number; mensualite:number; mois:number};
+export function regrouper(credits:Encours[], ans:number, taux:number, assurance:number, frais:number) {
+  // Les entrées monétaires sont en centimes et les mensualités incluent l’assurance.
+  if (credits.length<2 || credits.length>5 || !Number.isSafeInteger(frais) || frais<0 ||
+    credits.some(c=>![c.capital,c.mensualite,c.mois].every(n=>Number.isSafeInteger(n)&&n>0)
+      || c.mois>600 || !Number.isSafeInteger(c.mensualite*c.mois) || c.mensualite*c.mois<c.capital))
+    throw new RangeError("Échéances incohérentes");
+  const capital = credits.reduce((s,c)=>s+c.capital,0);
+  const actuel = credits.reduce((s,c)=>s+c.mensualite,0);
+  const reste = credits.reduce((s,c)=>s+c.mensualite*c.mois,0);
+  const duree = Math.max(...credits.map(c=>c.mois));
+  const pret = echeancier((capital+frais)/100,ans,taux,assurance);
+  const total = pret.initial + pret.cout;
+  return {capital,actuel,reste,duree,pret,total,variation:total-reste,delta:pret.mensualite-actuel};
+}
