@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { revoirNet } from "./revoir-net";
 
 export type PreuveSelection = {
@@ -30,6 +30,11 @@ export default function PreuvePanneau({
   preuve: PreuveSelection | null;
 }) {
   const router = useRouter();
+  const panneau = useRef<HTMLElement>(null);
+  useEffect(() => {
+    panneau.current?.scrollIntoView({ block: "start" });
+  }, [preuve?.fichierId, preuve?.page]);
+  const [erreur, setErreur] = useState(false);
   const [zoom, setZoom] = useState(1);
   const [message, setMessage] = useState("");
   const [pending, startTransition] = useTransition();
@@ -50,7 +55,8 @@ export default function PreuvePanneau({
   };
 
   return (
-    <aside className="preuve-panneau" aria-label="Panneau de preuve">
+    <aside ref={panneau} className="preuve-panneau" aria-label="Panneau de preuve">
+      <div className="lecteur">
       <div className="preuve-entete">
         <div>
           <h2>{preuve.libelle}</h2>
@@ -71,11 +77,12 @@ export default function PreuvePanneau({
       </div>
 
       <div className="preuve-cadre" style={{ ["--preuve-zoom" as string]: String(zoom) }}>
-        {preuve.mediaType.startsWith("image/") ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={`/document-analyse/${preuve.fichierId}`} alt={preuve.libelle} className="preuve-media" />
+        {erreur ? (
+          <p role="alert">Aperçu indisponible. <a href={src} target="_blank" rel="noreferrer">Ouvrir la pièce</a></p>
         ) : (
-          <iframe title={preuve.libelle} src={src} className="preuve-media" />
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={`/document-analyse/${preuve.fichierId}?apercu=${preuve.page}`}
+            onError={() => setErreur(true)} alt={preuve.libelle} className="preuve-media" />
         )}
         {preuve.citation && (
           <div className="preuve-surbrillance" role="status">
@@ -84,7 +91,11 @@ export default function PreuvePanneau({
         )}
       </div>
 
+      </div>
       <section className="preuve-correction">
+        <p className="repere">Contrôle des revenus</p>
+        <h2>{preuve.titulaire ?? "Titulaire à vérifier"}</h2>
+        <p>{preuve.libelle} · {preuve.mois ?? "Période à vérifier"}</p>
         <h3>Correction du montant</h3>
         {preuve.decisionHumaine ? (
           <p className="preuve-humaine" data-decision={preuve.decisionHumaine.decision}>

@@ -62,3 +62,9 @@ La revue d’une ligne de relevé est persistée dans sa page avec contrôle du 
 ## Regroupement de crédits
 
 Dans Calculatrices → Regrouper mes crédits, essayer l’exemple fictif. Le premier mois passe de 900 € à 357,57 €. Les deux prêts se terminent en 24 et 18 mois, pour un total restant de 19 500 €. Avec 700 € de frais financés, sur 60 mois à 5 % et 0,30 % d’assurance sur capital initial, total de 21 454,39 €. Vérifier le surcoût de 1 954,39 € et le CSV à 60 échéances. Les prêts actuels sont supposés à mensualité constante, assurance comprise. Pas de trésorerie additionnelle ni de frais payés séparément. Aucune écriture dans le dossier.
+
+## Épure · première tranche
+
+Navigation commune et révision du montant face à la page source. La route document-analyse rend une page PDF en PNG à la demande après les contrôles du fichier. Vérifier la lisibilité, le zoom, le retour au dossier et le maintien de la correction après rechargement. Le bandeau cite le texte sans localiser graphiquement la ligne.
+
+Recette sur base isolée et données fictives uniquement. 208 tests Node et 30 parcours Chromium réussis avant les derniers ajustements visuels. Les profils mobiles Chromium ne couvrent pas Safari. Reste à reprendre le parcours client et les calculatrices en détail. Aucun déploiement.

@@ -1,0 +1,89 @@
+@media screen {
+  :root {
+    --ink:#142139;
+    --muted:#52647a;
+    --canvas:#f5f7fb;
+    --line:#dae2ec;
+    --accent:#08765f;
+    --accent-hover:#075843;
+    --accent-soft:#e2f6ef;
+    --ok-bg:#dcf7ee;
+    --ok-ink:#08604e;
+    --radius:12px;
+  }
+  body { background:var(--canvas); font-size:.94rem; }
+  .top { background:#101a2d; border:0; position:relative; }
+  .top .brand { color:white; font-size:1.55rem; letter-spacing:-.05em; }
+  .top .nav-links a {
+    display:flex;
+    gap:.7rem;
+    color:#cad4e5;
+    border-radius:8px;
+    font-weight:550;
+    font-size:.88rem;
+  }
+  .top .nav-links a:hover { background:#213149; color:white; }
+  .top .nav-links a[aria-current] { color:#77f1cf; background:#123e40; }
+  .top a:focus-visible { outline:3px solid #78edd0; }
+  .avis-demo { background:white; font-size:.81rem; color:var(--muted); }
+  .page-title h1 { font-size:clamp(1.65rem,3vw,2.1rem); letter-spacing:-.045em; }
+  section, .lecteur { border:1px solid var(--line); border-radius:12px; box-shadow:0 2px 5px #13233e05; }
+  button, .button { border-radius:8px; }
+  input, select, textarea { font-variant-numeric:tabular-nums; }
+  .courtier .preuve-vide, .courtier-preuve-ouverte .inbox { display:none; }
+  .courtier.courtier-preuve-ouverte { display:flex; flex-direction:column; }
+  .courtier-preuve-ouverte > .details { width:100%; }
+  .courtier .preuve-panneau {
+    display:grid;
+    gap:1rem;
+    order:-1;
+    width:100%;
+    position:static;
+    padding:0;
+    background:none;
+    border:0;
+    max-height:none;
+    overflow:visible;
+    grid-template-columns:minmax(0,1fr);
+  }
+  .courtier .preuve-vide { display:none; }
+  .lecteur { background:white; padding:1rem; min-width:0; }
+  .preuve-cadre { background:#edf1f7; max-height:60vh; min-height:0; }
+  img.preuve-media { height:auto; min-height:0; }
+  .preuve-outils a { margin-left:auto; }
+  .preuve-correction { margin:0; min-width:0; }
+  .repere { color:var(--accent); font-size:.75rem; font-weight:750; letter-spacing:.09em; text-transform:uppercase; }
+  .preuve-correction h3 { border-top:1px solid var(--line); padding-top:1.2rem; }
+  .preuve-correction input[name=montant] { font-size:1.3rem; font-weight:650; }
+  .preuve-correction .preuve-aide-actions { font-size:.81rem; }
+}
+@media screen and (min-width:60rem) {
+  .courtier .preuve-panneau { grid-template-columns:minmax(0, .85fr) minmax(0,1.15fr); align-items:start; }
+  .preuve-correction { grid-row:1; grid-column:1; }
+  .lecteur { position:sticky; top:1rem; }
+}
+@media screen and (min-width:75rem) {
+  body:has(.top) { padding-left:12.5rem; }
+  .top { position:fixed; inset:0 auto 0 0; width:12.5rem; overflow:auto; }
+  .top nav { width:auto; padding:1.7rem .9rem; display:grid; gap:2.4rem; }
+  .top .brand { padding-left:.65rem; }
+  .top .nav-links { display:grid; gap:.45rem; }
+  body main { width:min(100% - 3.5rem,90rem); margin-top:1.8rem; }
+}
+@media screen and (max-width:49rem) {
+  .top .nav-links { flex-wrap:nowrap; width:100%; white-space:nowrap; overflow:auto; }
+  .top .nav-links a { font-size:.8rem; padding:0 .55rem; gap:.35rem; }
+  .top .brand { font-size:1.22rem; }
+  .top .brand svg { width:24px; }
+}
+@media screen and (min-width:60rem) {
+  .courtier .details:has(.synthese) {
+    grid-template-areas:"synthese synthese" "resume resume" "revenus simulation" "documents suivi";
+    grid-template-columns:repeat(2,minmax(0,1fr));
+  }
+  .details > .synthese { grid-area:synthese; }
+  .bandeau-dossier { background:linear-gradient(112deg,#11213a,#0c5253); border-radius:10px; }
+}
+@media screen {
+  .depot-text small { white-space:normal; overflow-wrap:anywhere; }
+}

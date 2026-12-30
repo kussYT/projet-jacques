@@ -62,10 +62,16 @@ test.describe("JACQ-66 recette mobile A/B/C (fictif)", () => {
     if (!fichier) throw new Error("Fichier fictif de référence manquant");
     const url = "/document-analyse/" + fichier;
     expect((await page.request.get(url)).status()).toBe(403);
+    expect((await page.request.get(url + "?apercu=1")).status()).toBe(403);
     await choisirActeur(page, "Courtier · Cabinet fictif Sud");
     expect((await page.request.get(url)).status()).toBe(403);
+    expect((await page.request.get(url + "?apercu=1")).status()).toBe(403);
     await choisirActeur(page, "Courtier · Cabinet fictif Nord");
     expect((await page.request.get(url)).status()).toBe(200);
+    const rendu = await page.request.get(url + "?apercu=1");
+    expect(rendu.headers()["content-type"]).toBe("image/png");
+    expect(rendu.headers()["cache-control"].split(",").map(v => v.trim())).toContain("no-store");
+    expect((await page.request.get(url + "?apercu=0")).status()).toBe(400);
   });
 
   test("métadonnées scénarios A/B/C chargées", async () => {

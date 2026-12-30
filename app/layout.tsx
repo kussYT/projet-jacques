@@ -1,22 +1,23 @@
 import Navigation from "./navigation";
 import type { Metadata } from "next";
-import { Fraunces, Source_Sans_3 } from "next/font/google";
+import { Manrope, Inter } from "next/font/google";
 import "./globals.css";
+import "./epure.css";
 
-const display = Fraunces({
+const display = Manrope({
   subsets: ["latin"],
   variable: "--font-display",
   display: "swap",
 });
 
-const body = Source_Sans_3({
+const body = Inter({
   subsets: ["latin"],
   variable: "--font-body",
   display: "swap",
 });
 
 export const metadata: Metadata = {
-  title: "Projet Jacques",
+  title: "Épure · Projet Jacques",
   description: "Démonstration de pré-étude de crédit immobilier",
   robots: { index: false, follow: false },
 };

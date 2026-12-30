@@ -40,6 +40,7 @@ test("B et C · relecture et crédits distincts sur ordinateur", async ({page, r
   await expect(preuve).toContainText("Jordan Leroy");
   await expect(preuve).toContainText("2026-01");
   await expect(preuve).toContainText("page 1");
+  await expect.poll(() => preuve.locator("img.preuve-media").evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
   await preuve.locator('[name="montant"]').fill(test.info().project.name === "mobile-iphone" ? "2201" : "2202");
   await preuve.locator('[value="corriger"]').click();
   await expect(preuve).toContainText(test.info().project.name === "mobile-iphone" ? /2.?201/ : /2.?202/);
