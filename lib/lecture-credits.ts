@@ -141,6 +141,7 @@ export const libelleQualiteEcheance: Record<QualiteEcheance, string> = {
 };
 
 export type OperationReleve = {
+  revue?: "confirmer" | "ecarter";
   nature: string;
   date: string | null;
   centimes: number | null;
@@ -178,7 +179,7 @@ export function operationsReleve(texte: string, page: number): OperationReleve[]
 export function echeancesRecurrentes(lignes: {role:string; op:OperationReleve}[]) {
   const groupes = new Map<string, Set<string>>();
   for (const {role,op} of lignes) {
-    if (op.nature !== "Échéance possible" || !op.date || !op.centimes) continue;
+    if (op.revue === "ecarter" || op.nature !== "Échéance possible" || !op.date || !op.centimes) continue;
     const ref = normaliser(op.extrait).match(/\bPRET\s+([A-Z][A-Z0-9-]{2,}\d)\b/)?.[1];
     if (!ref) continue;
     const cle = [role,ref,op.centimes].join(":");

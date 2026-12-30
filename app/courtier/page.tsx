@@ -251,7 +251,7 @@ export default async function Courtier({
         </section>
         {!selection && rows.length > 0 && <section><p>Choisissez un dossier pour le consulter.</p></section>}
         {selection && resultat && <div className="details">
-          <Synthese revues={revues} prets={prets} baseMensuelle={revenuFoyer} partiel={foyerEstime?.source === "partiel"} key={selection.id} nom={selection.nom} dossier={selection.id} lot={lot} revenu={Number(selection.revenu) + Number(selection.revenu_coemprunteur)} charges={Number(selection.charges)} manquantes={manquantes} />
+          <Synthese verrouille={verrouille} revues={revues} prets={prets} baseMensuelle={revenuFoyer} partiel={foyerEstime?.source === "partiel"} key={selection.id} nom={selection.nom} dossier={selection.id} lot={lot} revenu={Number(selection.revenu) + Number(selection.revenu_coemprunteur)} charges={Number(selection.charges)} manquantes={manquantes} />
           <section className="resume">
             <div className="resume-entete">
               <div>

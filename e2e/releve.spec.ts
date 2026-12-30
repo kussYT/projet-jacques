@@ -21,6 +21,18 @@ test("Relevé fictif déposé, analysé puis retrouvé par le courtier", async (
   const sources = page.locator(".assistant a");
   await expect(sources.first()).toContainText("Échéance possible");
   await expect(sources.first()).toHaveAttribute("href", /preuve=.+page=1/);
+  const ligne = page.locator(".synthese details").filter({hasText:"Échéance possible"}).first();
+  await ligne.getByText("Écarter cet indice").click();
+  await expect(ligne.locator("summary")).toContainText("Écartée");
+  await page.reload();
+  await expect(ligne.locator("summary")).toContainText("Écartée");
+  await ligne.locator("summary").click();
+  await ligne.getByText("Réexaminer").click();
+  await expect(ligne.locator("summary")).not.toContainText("Écartée");
+  await ligne.getByText("Confirmer l’échéance").click();
+  await expect(ligne.locator("summary")).toContainText("Confirmée");
+  await page.reload();
+  await expect(ligne.locator("summary")).toContainText("Confirmée");
   await page.locator(".preparer summary").click();
   await page.locator('.preparer input').fill("2027-01-08T10:00");
   await expect(page.locator(".preparer a")).toHaveAttribute("download","rappel.ics");

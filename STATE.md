@@ -40,3 +40,21 @@ Les corrections modifient la base de calcul de la synthèse. Le scénario B cont
 Ollama 0.40.26 sur CPU, qwen2.5:0.5b, boucle locale uniquement. Le modèle classe les questions et les réponses sont assemblées à partir des données du dossier. Sans modèle, les mots-clés restent utilisables. Le test B avec RECETTE_IA=1 vérifie le classement IA des salaires, la correction humaine, la preuve, les pièces manquantes et l’abstention sur une demande de décision. Deux passages Chromium avec modèle, huit parcours ciblés sans modèle, 203 tests Node réussis.
 
 Contre-lecture de texte fictif en 4,325 s sur un seul bulletin. Le modèle a confondu montants et unités et proposé « Salaire » comme titulaire. Désormais, une valeur IA seule reste une suggestion, sans compléter la page. Les anciennes analyses ne sont pas retraitées. Ne pas activer ce modèle pour une extraction autonome. Aucun transfert de justificatif à un service distant. Pas de déploiement.
+
+## Chantier 1 · qualification de la contre-lecture
+
+Sur CPU local, trois extraits de bulletins et un extrait fiscal fictifs. Texte fourni directement aux fonctions applicatives, sans OCR, sans justificatif externe ni envoi de données client. Huit valeurs attendues en centimes et trois absences contrôlées. Une exécution par modèle, incluant la première requête. Seuls les champs annotés sont comptés.
+
+| Méthode | Justes / 8 | Erronés | Omis | Ajouts sur 3 absences | Durée cumulée |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Règles | 8 | 0 | 0 | 0 | 0,009 s |
+| Qwen 2.5 0,5B | 0 | 6 | 2 | 3 | 7,852 s |
+| Qwen 2.5 1,5B | 5 | 2 | 1 | 1 | 14,768 s |
+
+Rejouer avec les deux modèles installés sur Ollama local et le réseau externe désactivé pour l’inférence.
+
+    OLLAMA_MODELE_DOCUMENTS=qwen2.5:0.5b OLLAMA_TIMEOUT_MS=45000 node --experimental-strip-types scripts/benchmark-ia.mjs qwen2.5:0.5b qwen2.5:1.5b
+
+Pas de sélection automatique ni d’activation serveur. Conserver les règles et la relecture. Le 1,5B ajoute encore un montant absent. Ne pas extrapoler à des scans ou à la précision globale. À titre d’hypothèse, pour un serveur dédié à 1 €/h utilisé en continu, 14,768 secondes représentent environ 0,0041 € de temps machine pour ces quatre extraits. Pour un coût par dossier, mesurer aussi les conversions, l’OCR, le stockage, le temps inutilisé et les corrections humaines sur un volume représentatif.
+
+La revue d’une ligne de relevé est persistée dans sa page avec contrôle du droit de correction et comparaison de la version affichée. Écarter retire la ligne des candidats et des récurrences. Réexaminer permet de revenir sur la décision. Confirmer reconnaît l’échéance sans modifier les charges ni rattacher automatiquement un prêt. Le statut de revue ne constitue pas un journal d’audit nominatif.

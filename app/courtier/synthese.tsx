@@ -1,3 +1,4 @@
+import { revoirOperation } from "./revoir-operation";
 import type { RevueNet } from "@/lib/net-verifie";
 import { proposerRattachement, type PretEncours } from "@/lib/prets";
 import { echeancesRecurrentes } from "@/lib/lecture-credits";
@@ -16,13 +17,13 @@ function intitule(cle: string) {
   return personne + contexte + " · " + piece;
 }
 
-type Props = { revues: RevueNet[]; prets: PretEncours[]; baseMensuelle: number; partiel: boolean; nom: string; dossier: string; lot: LotLu | null; revenu: number; charges: number; manquantes: string[] };
+type Props = { verrouille: boolean; revues: RevueNet[]; prets: PretEncours[]; baseMensuelle: number; partiel: boolean; nom: string; dossier: string; lot: LotLu | null; revenu: number; charges: number; manquantes: string[] };
 
-export default function Synthese({revues, prets, baseMensuelle, partiel, nom, dossier, lot, revenu, charges, manquantes}: Props) {
+export default function Synthese({verrouille, revues, prets, baseMensuelle, partiel, nom, dossier, lot, revenu, charges, manquantes}: Props) {
   const pages = (lot?.fichiers ?? []).flatMap(f => f.pages.map(p => ({
     f, p, lien: `/courtier?dossier=${dossier}&preuve=${f.id}&page=${p.page}`,
   })));
-  const operations = pages.flatMap(({f,p,lien}) => (p.operations ?? []).map(op => ({f,p,lien,op})));
+  const operations = pages.flatMap(({f,p,lien}) => (p.operations ?? []).map((op,position) => ({f,p,lien,op,position})));
   const recurrentes = echeancesRecurrentes(operations.map(({f,op}) => ({role:f.personneRole ?? "inconnu",op})));
   function rapprochement(libelle: string, montantCentimes: number | null) {
     if (!prets.length) return "Aucun prêt enregistré. Vérifier si une échéance manque au dossier.";
@@ -34,6 +35,12 @@ export default function Synthese({revues, prets, baseMensuelle, partiel, nom, do
   }
   const budget = Math.max(0, Math.round(baseMensuelle * 35) - charges * 100);
   const alertes = lot ? controlesDossier(lot) : [];
+  const indices = operations.filter(({op})=>["Échéance possible","BPPF à identifier"].includes(op.nature));
+  const actifs = indices.filter(({op})=>op.revue !== "ecarter");
+  const enAttente = actifs.filter(({op})=>!op.revue);
+  const sansPret = actifs.filter(({op}) => op.nature === "Échéance possible" && op.centimes != null &&
+    !proposerRattachement({libelle:op.extrait,montantCentimes:op.centimes},prets).candidats.length);
+  const aDemander = prets.filter(pret => !pret.tableauRecu);
   return <section className="synthese">
     <div className="bandeau-dossier">
       <small>PRÉ-ÉTUDE · DONNÉES FICTIVES</small>
@@ -47,6 +54,10 @@ export default function Synthese({revues, prets, baseMensuelle, partiel, nom, do
       {partiel && <p>Revenus partiellement vérifiés · calcul provisoire, certains mois restent à contrôler.</p>}
       <small>Hypothèse indicative à 35 % · {manquantes.length} pièce(s) manquante(s)</small>
     </div>
+    <h2>Revue du dossier</h2>
+    <p data-testid="bilan-revue">{pages.length} page(s) analysée(s) · {alertes.length} point(s) de contrôle · {enAttente.length} ligne(s) de crédit à examiner · {actifs.length - enAttente.length} confirmée(s) · {indices.length - actifs.length} écartée(s).</p>
+    {aDemander.length > 0 && <p>Échéanciers à vérifier avant relance · {aDemander.map(p=>p.code).join(", ")}.</p>}
+    {sansPret.length > 0 && <p>{sansPret.length} ligne(s) sans prêt correspondant. Crédit potentiellement non déclaré. Vérifiez les lignes ci-dessous avant de demander un échéancier. Plusieurs lignes peuvent concerner le même prêt.</p>}
     <Imprimer />
     <Preparer key={manquantes.join(",")} pieces={manquantes.map(cle => intitule(cle))} />
     <div className="fiche-pdf">
@@ -67,8 +78,8 @@ export default function Synthese({revues, prets, baseMensuelle, partiel, nom, do
         ].filter(Boolean);
         return {texte:[personne, p.titulaire || "Titulaire à vérifier", p.mois || "Mois à préciser", ...valeurs, f.nom + " p. " + p.page].join(" · "), lien};
       }),
-      credits: operations.filter(({op})=>["Échéance possible","BPPF à identifier"].includes(op.nature))
-        .map(({f,p,lien,op})=>({texte:[op.nature,op.date ?? "Date à vérifier",
+      credits: actifs
+        .map(({f,p,lien,op})=>({texte:[op.revue === "confirmer" ? "Échéance confirmée" : op.nature,op.date ?? "Date à vérifier",
           op.centimes == null ? "Montant à vérifier" : euroCentimes(op.centimes),
           op.nature === "Échéance possible" ? rapprochement(op.extrait,op.centimes) : "Nature à vérifier",
           f.nom + " p. " + p.page].join(" · "),lien})),
@@ -85,10 +96,18 @@ export default function Synthese({revues, prets, baseMensuelle, partiel, nom, do
       {r.reference} · {r.role} · {euroCentimes(r.centimes)} observés sur {r.mois.length} mois distincts. Vérifier le rattachement au prêt.
     </p>)}
     {!operations.length && <p>Aucune ligne identifiée. Vérifier les relevés manuellement.</p>}
-    {operations.map(({f,p,lien,op},i) => <details key={i}>
-      <summary>{op.nature} · {op.date ?? "Date à vérifier"} · {op.centimes == null ? "Montant à vérifier" : euroCentimes(op.centimes)}</summary>
+    {operations.map(({f,p,lien,op,position}) => <details key={f.id + ":" + p.page + ":" + position}>
+      <summary>{op.revue === "ecarter" ? "Écartée · " : op.revue === "confirmer" ? "Confirmée · " : ""}{op.nature} · {op.date ?? "Date à vérifier"} · {op.centimes == null ? "Montant à vérifier" : euroCentimes(op.centimes)}</summary>
       <p>{op.extrait}</p>
-      {op.nature === "Échéance possible" && <p data-testid="rapprochement">{rapprochement(op.extrait, op.centimes)}</p>}<a href={lien}>{f.nom} · page {p.page}</a>
+      {["Échéance possible","BPPF à identifier"].includes(op.nature) && !verrouille &&
+        <form action={revoirOperation.bind(null,f.id,p.page,position,op)}>
+          {op.revue ? <button name="choix" value="rouvrir">Réexaminer</button> : <>
+            <button name="choix" value="confirmer">Confirmer l’échéance</button>{" "}
+            <button name="choix" value="ecarter">Écarter cet indice</button>
+          </>}
+          <small> Cette revue ne modifie ni les charges ni les prêts et ne déclenche aucun envoi.</small>
+        </form>}
+      {op.revue !== "ecarter" && op.nature === "Échéance possible" && <p data-testid="rapprochement">{rapprochement(op.extrait, op.centimes)}</p>}<a href={lien}>{f.nom} · page {p.page}</a>
     </details>)}
   </section>;
 }

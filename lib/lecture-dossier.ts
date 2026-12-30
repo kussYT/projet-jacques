@@ -421,7 +421,7 @@ export function lireChamps(texte: string, page: number, methode: PageLue["method
     methode,
     titulaire: nom,
     mois: estBulletin || type == null ? mois : null,
-    netVerse: montant(source, "NET (?:A PAYER(?: AU SALARIE)?|VERSE|PAYE)"),
+    netVerse: montant(source, "NET (?:A PAYER(?: AU SALARIE| APRES IMPOT(?: SUR LE REVENU)?)?|VERSE|PAYE)"),
     revenuFiscalReference: rfr,
     revenusGlobaux,
     anneeFiscale,
@@ -456,6 +456,12 @@ export function controlesDossier(lot: LotLu) {
     if (!attendu || !p.titulaire || !p.mois) {
       signaler("Titulaire ou période à préciser");
       continue;
+    }
+    if (p.netImposable != null && titulaire(p,attendu) === "Concorde" &&
+      pages.some(x => x.f.type === "bulletin" && (x.f.personneRole ?? "emprunteur") === role
+        && x.p.mois === p.mois && titulaire(x.p,attendu) === "Concorde"
+        && x.p.netImposable != null && x.p.netImposable !== p.netImposable)) {
+      signaler("Nets imposables différents pour " + attendu + " · " + p.mois + ". Comparer les bulletins avant de retenir un montant.");
     }
     if (p.motifRevueRevenu) signaler("Prime ou variation du bulletin à examiner");
     if (p.netImposable == null && p.netAvantImpot == null) signaler("Net non déterminé");
