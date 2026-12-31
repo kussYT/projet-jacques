@@ -1,3 +1,7 @@
+# Variante publique isolée · PR 26
+
+Base a3ae113. [Guide, limites et retour arrière](docs/DEMO-PUBLIQUE.md). Serveur Node autonome sans base, 4 PDF fictifs, simulation client et courtier sans login. [CI e465d00](https://github.com/kussYT/projet-jacques/actions/runs/53011597873) publique et privée verte. Revue indépendante suivie du durcissement du lanceur, du cycle de vie et des droits invités. Voir la CI du dernier commit. Aucune publication ou modification VPS.
+
 # IA V2 · PR #26
 
 Base f3ede2d. [Recette 63261cb](https://github.com/kussYT/projet-jacques/actions/runs/52998092314) · 152 métier, 68 garde-fous, 46 Chrome. Corpus hors modèle 44/44 dont 21 abstentions attendues. Voir [rapport et commandes](docs/IA-V2.md). Vérifier la CI de tête pour le test additionnel de citation et la période de preuve.

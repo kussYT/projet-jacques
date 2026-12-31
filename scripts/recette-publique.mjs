@@ -1,5 +1,5 @@
 import {chromium} from "@playwright/test";
-import {spawn} from "node:child_process";
+import {spawn,spawnSync} from "node:child_process";
 import {once} from "node:events";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
@@ -15,8 +15,34 @@ process.env.DATABASE_URL="disabled";
 assert.throws(()=>serveurPublic());
 delete process.env.DATABASE_URL;
 
+for(const env of [{},{EPURE_PUBLIC_DEMO:"true",DATABASE_URL:"disabled"}]){
+  const echec=spawnSync(process.execPath,["scripts/demarrer.mjs","--public-only"],{env,timeout:3000});
+  assert.equal(echec.status,1);
+  assert.match(String(echec.stderr),/requis/);
+}
+let temps=0;
+const temporaire=serveurPublic(()=>temps);
+temporaire.listen(0,"127.0.0.1");
+await once(temporaire,"listening");
+try{
+  const prefixe="http://127.0.0.1:"+temporaire.address().port+"/api/demo/";
+  const headers={"x-epure-demo":"1"};
+  const creation=await fetch(prefixe+"nouveau",{method:"POST",headers});
+  assert.match(creation.headers.get("set-cookie"),/; Secure/);
+  headers.cookie=creation.headers.get("set-cookie").split(";")[0];
+  const invite=()=>fetch(prefixe+"inviter",{method:"POST",headers});
+  const initial=await (await invite()).json();
+  assert.ok(initial.invitation);
+  assert.equal((await invite()).status,409);
+  assert.equal((await fetch(prefixe+"rejoindre",{method:"POST",headers:{...headers,"x-invitation":initial.invitation}})).status,409);
+  temps=11*60000;
+  assert.equal((await fetch(prefixe+"rejoindre",{method:"POST",headers:{"x-epure-demo":"1","x-invitation":initial.invitation}})).status,410);
+  assert.equal((await invite()).status,200);
+  temps=31*60000;
+  assert.deepEqual(await (await fetch(prefixe+"etat",{headers})).json(),{dossier:null});
+}finally{temporaire.close();}
 const baseURL="http://127.0.0.1:3198";
-const proc=spawn(process.execPath,["scripts/demarrer.mjs","--port","3198"],{stdio:"inherit",env:{EPURE_PUBLIC_DEMO:"true",PATH:process.env.PATH}});
+const proc=spawn(process.execPath,["scripts/demarrer.mjs","--public-only","--port","3198"],{stdio:"inherit",env:{EPURE_PUBLIC_DEMO:"true",EPURE_COOKIE_SECURE:"false",PATH:process.env.PATH}});
 let browser;
 const id="camille-2025-12";
 const file=readFileSync("fixtures/preuve-clic/"+id+".pdf");
@@ -54,6 +80,8 @@ try{
   await clic(tiers,"Ouvrir le dossier fictif");
   await tiers.getByText("Invitation utilisée ou expirée.").waitFor();
   const api=client.request;
+  const agir=action=>api.post("/api/demo/"+action,{headers:{"x-epure-demo":"1"}});
+  for(const action of ["inviter","examiner","valider","demander"])assert.equal((await agir(action)).status(),403);
   const post=(url,data,ct="application/pdf")=>api.post(url,{headers:{"x-epure-demo":"1","content-type":ct},data});
   const lire=async()=> (await (await api.get("/api/demo/etat")).json()).dossier;
   const url="/api/demo/depot/"+id;
@@ -91,6 +119,7 @@ try{
   await statut(courtier,"Complément demandé");
   await clic(client,"Actualiser");
   await statut(client,"Complément demandé");
+  assert.equal((await agir("transmettre")).status(),409);
   for(let n=2;n<=4;n++){
     await client.getByRole("button",{name:"Utiliser le spécimen"}).first().click();
     await client.getByText(new RegExp(n+" sur 4")).waitFor();
@@ -112,10 +141,24 @@ try{
   await clic(client,"Actualiser");
   await statut(client,"Pré-étude validée");
   assert.equal((await post(url,file)).status(),409);
+  assert.equal((await agir("message")).status(),409);
   for(const p of [client,courtier]){
     assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
     assert.equal(await p.evaluate(()=>localStorage.length+sessionStorage.length),0);
   }
+  let depotLimite=false;
+  for(let i=0;i<17;i++){
+    const statut=(await post(url,modifie)).status();
+    if(statut===429){depotLimite=true;break;}
+    assert.equal(statut,400);
+  }
+  assert.ok(depotLimite);
+  await tiers.goto("/client");
+  await clic(tiers,"Créer le dossier fictif");
+  await statut(tiers,"Brouillon");
+  await tiers.getByText("Passer côté courtier").click();
+  await tiers.getByText("Assistant dossier",{exact:true}).waitFor();
+  await tiers.getByText("0 sur 4",{exact:false}).waitFor();
   let termine=false;
   for(let i=0;i<35;i++){
     const rep=await tiers.request.post("/api/demo/nouveau",{headers:{"x-epure-demo":"1"}});

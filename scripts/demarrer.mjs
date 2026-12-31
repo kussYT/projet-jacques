@@ -1,5 +1,6 @@
 // Le processus public ne charge pas Next.js, ses actions, ses fichiers .env ou pg.
 const mode=process.env.EPURE_PUBLIC_DEMO;
+if(process.argv.includes("--public-only") && mode!=="true")throw Error("EPURE_PUBLIC_DEMO=true requis pour ce lanceur");
 if(mode==="true"){
   const {serveurPublic}=await import("../demo-publique/serveur.mjs");
   const args=process.argv.slice(2);

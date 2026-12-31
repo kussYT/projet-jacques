@@ -15,7 +15,7 @@ function quota(n){
   };
 }
 
-export function serveurPublic(){
+export function serveurPublic(maintenant=Date.now){
   if(process.env.EPURE_PUBLIC_DEMO!=="true"||process.env.DATABASE_URL)throw Error("Processus public isolé sans DATABASE_URL requis");
   const routes=new Map();
   const html=lire("index.html");
@@ -32,8 +32,8 @@ export function serveurPublic(){
   }
   const sessions=new Map(),invitations=new Map();
   function expirer(){
-    for(const [id,d] of sessions)if(d.fin<=Date.now())sessions.delete(id);
-    for(const [id,d] of invitations)if(d.expiration<=Date.now()||d.fin<=Date.now())invitations.delete(id);
+    for(const [id,{d}] of sessions)if(d.fin<=maintenant())sessions.delete(id);
+    for(const [id,d] of invitations)if(d.expiration<=maintenant()||d.fin<=maintenant()){d.invite=false;invitations.delete(id);}
   }
   const minuterie=setInterval(expirer,minute).unref();
   const requetes=quota(1800),creer=quota(30),inviter=quota(30),depot=quota(120),muter=quota(240);
@@ -60,8 +60,9 @@ export function serveurPublic(){
       const taille=Number(h["content-length"]||0);
       if(!Number.isSafeInteger(taille)||taille<0||taille>65536)return envoyer(413,"Taille non autorisée.");
       const id=h.cookie?.match(/(?:^|; *)epure_demo=([a-f0-9]{64})(?:;|$)/)?.[1];
-      let d=sessions.get(id);
-      const etat=()=>d?{statut:d.statut,pieces:[...d.pieces],message:d.message}:null;
+      let d=sessions.get(id)?.d;
+      let clientSeul=sessions.get(id)?.clientSeul??false;
+      const etat=()=>d?{clientSeul,invitable:!clientSeul&&!d.invite,transmissible:d.pieces.size>d.dernierDepot,statut:d.statut,pieces:[...d.pieces],message:d.message}:null;
       if(req.method==="GET"&&!taille){
         if(chemin==="/api/demo/etat")return envoyer(200,{dossier:etat()});
         const fichier=routes.get(chemin);
@@ -74,7 +75,8 @@ export function serveurPublic(){
       const attendu=kit.get(chemin);
       if(attendu){
         if(!depot())return limite();
-        if(!d||!d.uploads()||h["content-type"]!=="application/pdf"||taille!==attendu.taille)return refus();
+        if(d&&!d.uploads())return limite();
+        if(!d||h["content-type"]!=="application/pdf"||taille!==attendu.taille)return refus();
         const hash=createHash("sha256");
         let total=0;
         for await(const bloc of req){
@@ -83,7 +85,7 @@ export function serveurPublic(){
           hash.update(bloc);
         }
         if(total!==attendu.taille||hash.digest("hex")!==attendu.sha)return refus();
-        if(d.fin<=Date.now()||!["Brouillon","Complément demandé"].includes(d.statut))return envoyer(409,"Dossier fermé au dépôt.");
+        if(d.fin<=maintenant()||!["Brouillon","Complément demandé"].includes(d.statut))return envoyer(409,"Dossier fermé au dépôt.");
         // Seul l'identifiant de catalogue est retenu, jamais les octets entrants.
         d.pieces.add(attendu.id);
         return envoyer(200,{dossier:etat()});
@@ -94,26 +96,34 @@ export function serveurPublic(){
       if(action==="nouveau"||action==="rejoindre"){
         if(sessions.size>=400||!creer())return limite();
         if(action==="nouveau"){
-          d={fin:Date.now()+30*minute,statut:"Brouillon",pieces:new Set(),message:false,uploads:quota(16),invite:false};
+          d={dernierDepot:0,fin:maintenant()+30*minute,statut:"Brouillon",pieces:new Set(),message:false,uploads:quota(16),invite:false};
         }else{
           const code=h["x-invitation"];
+          if(d&&d===invitations.get(code))return envoyer(409,"Ouvrez cette invitation dans une autre session.");
           d=invitations.get(code);
           if(!d||d.statut!=="Brouillon")return envoyer(410,"Invitation utilisée ou expirée.");
           invitations.delete(code);
         }
         const cle=jeton();
-        sessions.set(cle,d);
-        res.setHeader("Set-Cookie","epure_demo="+cle+"; Path=/; HttpOnly; SameSite=Strict; Max-Age=1800"+(process.env.EPURE_COOKIE_SECURE==="true"?"; Secure":""));
+        clientSeul=action==="rejoindre";
+        if(id)sessions.delete(id);
+        sessions.set(cle,{d,clientSeul});
+        res.setHeader("Set-Cookie","epure_demo="+cle+"; Path=/; HttpOnly; SameSite=Strict; Max-Age=1800"+(process.env.EPURE_COOKIE_SECURE!=="false"?"; Secure":""));
       }else if(!d)return envoyer(409,"Créez un dossier fictif.");
+      else if(clientSeul&&!["message","transmettre"].includes(action))return envoyer(403,"Invitation limitée au parcours client.");
+      else if(d.statut==="Pré-étude validée")return envoyer(409,"Pré-étude terminée.");
       else if(action==="inviter"&&!d.invite&&d.statut==="Brouillon"){
         if(!inviter())return limite();
         const code=jeton();
         d.invite=true;
-        d.expiration=Date.now()+10*minute;
+        d.expiration=Math.min(d.fin,maintenant()+10*minute);
         invitations.set(code,d);
         return envoyer(200,{invitation:code});
       }else if(action==="message")d.message=true;
-      else if(action==="transmettre"&&["Brouillon","Complément demandé"].includes(d.statut)&&d.pieces.size)d.statut="Transmis";
+      else if(action==="transmettre"&&["Brouillon","Complément demandé"].includes(d.statut)&&d.pieces.size>d.dernierDepot){
+        d.dernierDepot=d.pieces.size;
+        d.statut="Transmis";
+      }
       else if(action==="examiner"&&d.statut==="Transmis")d.statut="En analyse";
       else if(action==="demander"&&d.statut==="En analyse"&&d.pieces.size<kit.size)d.statut="Complément demandé";
       else if(action==="valider"&&d.statut==="En analyse"&&d.pieces.size===kit.size)d.statut="Pré-étude validée";

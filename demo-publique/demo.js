@@ -17,6 +17,8 @@ const preuve=id=>'<a target="_blank" rel="noopener noreferrer" href="/kit/'+id+'
 const recu=id=>courant.pieces.includes(id);
 function afficher(d){
   courant=d;
+  if(d?.clientSeul&&pro&&!invitation){location.replace("/client");return;}
+  document.querySelector("nav").hidden=!!d?.clientSeul;
   const titre=pro?"Espace courtier":"Mon projet immobilier";
   const projet='<article class="hero"><div>Valenciennes · Résidence principale</div><div class="prix">285 000 €</div><p>Apport de 45 000 €</p><strong>Camille Martin et Jordan Leroy</strong></article>';
   if(invitation){
@@ -31,14 +33,14 @@ function afficher(d){
   const pieces=kit.map(([id,nom,info])=>'<div class="piece"><div class="ligne"><h3>'+nom+'</h3><strong>'+(recu(id)?"Reçu":"À déposer")+'</strong></div>'+
     (recu(id)?'<p>'+info+'</p>'+preuve(id):!pro&&editable?bouton("kit/"+id,"Utiliser le spécimen")+' <a download href="/kit/'+id+'.pdf">Télécharger le PDF</a><label><small>Réimporter uniquement ce PDF du kit</small><input type="file" accept="application/pdf" data-piece="'+id+'"></label>':"")+'</div>').join("");
   let actions=bouton("actualiser","Actualiser","secondaire");
-  if(!pro&&editable&&n)actions+=bouton("transmettre","Transmettre au courtier");
+  if(!pro&&editable&&d.transmissible)actions+=bouton("transmettre","Transmettre au courtier");
   if(pro&&d.statut==="Transmis")actions+=bouton("examiner","Commencer la vérification");
   if(pro&&d.statut==="En analyse")actions+=n===kit.length?bouton("valider","Valider la pré-étude"):bouton("demander","Demander les pièces manquantes");
-  if(pro&&d.statut==="Brouillon")actions+=lien?'<label>Invitation à usage unique · 10 min<input id="lien" readonly></label>':bouton("inviter","Créer une invitation");
+  if(pro&&d.statut==="Brouillon"&&(d.invitable||lien))actions+=lien?'<label>Invitation à usage unique · autre session · 10 min maximum<input id="lien" readonly></label>':bouton("inviter","Créer une invitation");
   if(d.message)actions+="<p>Message reçu · Merci de vérifier les pièces déposées.</p>";
-  else if(!pro)actions+=bouton("message","Demander une vérification","secondaire");
+  else if(!pro&&d.statut!=="Pré-étude validée")actions+=bouton("message","Demander une vérification","secondaire");
   const chat=pro?'<hr><h2>Assistant dossier</h2><small>Réponses de démonstration à partir des spécimens reçus.</small><div id="fil" role="log"></div>'+questions.map((q,i)=>bouton("question/"+i,q,"secondaire")).join(""):"";
-  espace.innerHTML='<div class="ligne"><h1>'+titre+'</h1><span class="pastille">'+d.statut+'</span></div><div class="colonnes"><div>'+projet+'<article><h2>Justificatifs · '+n+' sur 4</h2><progress max="4" value="'+n+'"></progress>'+pieces+'</article></div><aside><h2>Suivi du dossier</h2><p>Les données de ce scénario sont fictives. Les deux rôles sont simulés.</p><div class="ligne">'+actions+'</div><p><a href="'+(pro?"/client":"/courtier")+'">Passer côté '+(pro?"client":"courtier")+' →</a></p>'+chat+'</aside></div>';
+  espace.innerHTML='<div class="ligne"><h1>'+titre+'</h1><span class="pastille">'+d.statut+'</span></div><div class="colonnes"><div>'+projet+'<article><h2>Justificatifs · '+n+' sur 4</h2><progress max="4" value="'+n+'"></progress>'+pieces+'</article></div><aside><h2>Suivi du dossier</h2><p>Les données de ce scénario sont fictives. Les deux rôles sont simulés.</p><div class="ligne">'+actions+'</div>'+(d.clientSeul?"":'<p><a href="'+(pro?"/client":"/courtier")+'">Passer côté '+(pro?"client":"courtier")+' →</a></p>')+chat+'</aside></div>';
   if(document.querySelector("#lien"))document.querySelector("#lien").value=lien;
 }
 function repondre(i){
@@ -76,7 +78,7 @@ async function agir(action,fichier){
     const resultat=await rep.json();
     if(!rep.ok)throw Error(resultat.erreur);
     if(action==="rejoindre")invitation="";
-    if(action==="nouveau")lien="";
+    if(action==="nouveau"||resultat.dossier?.invitable||resultat.dossier?.statut!=="Brouillon")lien="";
     if(resultat.invitation)lien=location.origin+"/client#invitation="+resultat.invitation;
     afficher(resultat.dossier??(resultat.invitation?courant:null));
   }catch(e){erreur.textContent=e.message;erreur.scrollIntoView();}
