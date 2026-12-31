@@ -265,7 +265,7 @@ test("Accès à la preuve cloisonné entre les profils de démo",async({page})=>
   if(!id||!process.env.RECETTE_AB)throw Error("Fixtures absentes");
   for(const profil of ["courtier-sud","agence-orpi-a","collab-nord-revoque","client-demo"]){
     await page.goto("/demo-acteur");
-    await page.locator('form:has(input[name=acteur][value="'+profil+'"]) button').click();
+    await page.locator('main form:has(input[name=acteur][value="'+profil+'"]) button').click();
     await page.waitForURL(/\/(courtier|agence|client)$/);
     expect((await page.request.get("/document-analyse/"+id+"?apercu=1")).status()).toBe(403);
     await page.goto("/courtier?dossier="+process.env.RECETTE_AB);
@@ -278,7 +278,7 @@ test("Assistant fixe sur ordinateur sans zoom mobile", async({browser,baseURL})=
   try{
     if(!process.env.RECETTE_C)throw Error("Fixture C absente");
     await page.goto("/demo-acteur");
-    await page.locator('form:has(input[value="courtier-nord"]) button').click();
+    await page.locator('main form:has(input[value="courtier-nord"]) button').click();
     await page.waitForURL("**/courtier*");
     await page.goto("/courtier?dossier="+process.env.RECETTE_C);
     const champ=page.locator("#assistant input");
