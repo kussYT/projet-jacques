@@ -219,7 +219,7 @@ export function validerReponseIa(type: TypePieceAnalyse, brut: unknown): Partial
       continue;
     }
     if (champ === "anneeFiscale") {
-      const n = typeof v === "number" ? v : Number(String(v).trim());
+      const n = typeof v === "number" ? v : NaN;
       out.anneeFiscale = Number.isInteger(n) && n >= 1990 && n <= 2100 ? n : null;
       continue;
     }

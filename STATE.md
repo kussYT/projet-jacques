@@ -1,3 +1,9 @@
+# IA V2 · PR #26
+
+Base f3ede2d. [Recette 63261cb](https://github.com/kussYT/projet-jacques/actions/runs/52998092314) · 152 métier, 68 garde-fous, 46 Chrome. Corpus hors modèle 44/44 dont 21 abstentions attendues. Voir [rapport et commandes](docs/IA-V2.md). Vérifier la CI de tête pour le test additionnel de citation et la période de preuve.
+
+Le contexte courtier prévaut sur Ollama. Une sortie de modèle ne remplace ni le script ni la revue humaine. Aucun changement de maquette, déploiement ou accès VPS. Prochaine mesure indépendante sur modèles locaux et documents fictifs uniquement.
+
 # Sprint assistant courtier · PR 26
 
 Base dcf70ff. [Premier passage sur 5cbfaec](https://github.com/kussYT/projet-jacques/actions/runs/52961195434) · 145 métier et 68 garde-fous réussis. 39/42 Chrome avant adaptation du parcours relevé au tiroir et séparation du test ordinateur du zoom mobile.

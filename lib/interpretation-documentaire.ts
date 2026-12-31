@@ -22,7 +22,7 @@ export const OLLAMA_CHAT_OPTIONS = { temperature: 0, num_ctx: 2048 } as const;
 export const OLLAMA_KEEP_ALIVE = "5m";
 
 type Champ = keyof typeof champs;
-type Extrait = { champ: Champ; valeur: string; citation: string; origine?: "lecture directe" };
+type Extrait = { champ: Champ; valeur: string; citation: string; periodeSource?: string; origine?: "lecture directe" };
 type EtatSansExtrait = "indisponible" | "illisible" | "a_verifier";
 export type Interpretation = { etat: "lu"; extraits: Extrait[]; etatModele?: EtatSansExtrait }
   | { etat: EtatSansExtrait };
@@ -108,6 +108,7 @@ export async function interpreterPage(texte: string, modele: string, signal: Abo
       const citation = citationModele || (lignesCorrespondantes.length === 1 ? lignesCorrespondantes[0] : "");
       if (!citation || citation.length > 300 || !source.includes(citation) || !citation.includes(valeur)) {reserve=true;continue;}
       const cle=monetaire[extrait.champ];
+      let periodeSource:string|undefined;
       if(cle){
         const preuve=preuveMontant(page,cle);
         if(!preuve || !citationModele || normaliser(preuve.citation)!==citation ||
@@ -115,10 +116,11 @@ export async function interpreterPage(texte: string, modele: string, signal: Abo
           donnees.extraits.filter((x:{champ?:string})=>x?.champ===extrait.champ).length!==1){
           reserve=true;continue;
         }
+        periodeSource=preuve.periode;
       }else if(!["periode","type"].includes(extrait.champ)&&/\d+[,.]\d{2}|€/.test(valeur)){
         reserve=true;continue;
       }
-      extraits.push({ champ: extrait.champ, valeur, citation });
+      extraits.push({ champ: extrait.champ, valeur, citation, ...(periodeSource?{periodeSource}:{}) });
     }
     const uniques = dedupeExtraits(extraits);
     return uniques.length ? { etat: "lu", extraits: uniques, ...(reserve?{etatModele:"a_verifier" as const}:{}) } : { etat: "a_verifier" };
@@ -145,7 +147,9 @@ export function lireNetAvantImpot(texte: string): Extrait | null {
 
 export async function interpreterPageDocumentaire(texte: string, modele: string, signal: AbortSignal): Promise<Interpretation> {
   const resultat = await interpreterPage(texte, modele, signal);
-  const net = preuveMontant(texte,"netAvantImpot") ? lireNetAvantImpot(texte) : null;
+  const preuve = preuveMontant(texte,"netAvantImpot");
+  const net = preuve ? lireNetAvantImpot(texte) : null;
+  if(net&&preuve)net.periodeSource=preuve.periode;
   const autres = resultat.etat === "lu" ? resultat.extraits.filter(({ champ }) => champ !== "net_avant_impot") : [];
   if (net) return {
     etat: "lu", extraits: dedupeExtraits([net, ...autres]),
