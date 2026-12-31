@@ -147,4 +147,52 @@ test("Doublon initial et conservation lors du retour des calculatrices",async({p
   for(const i of [0,1]) await champs.nth(i).setInputFiles("fixtures/preuve-clic/camille-2025-12.pdf");
   await expect(page.getByText(/Doublon détecté/)).toBeVisible();
   await expect(page.locator(".client-grid progress")).toHaveAttribute("value","1");
+  await page.locator('.nav-links a[href="/calculatrices"]').click();
+  await page.locator(".retour-projet").click();
+  await expect(page.getByText(/Doublon détecté/)).toBeVisible();
+  expect(await champs.first().evaluate((el:HTMLInputElement)=>el.files?.length)).toBe(1);
+});
+
+test("Invitation, réception et validation de la pré-étude en deux sessions",async({page,browser,baseURL})=>{
+  const pro=await browser.newPage({baseURL,viewport:{width:1366,height:850}});
+  try{
+    await pro.goto("/demo-acteur");
+    await pro.locator("form").filter({hasText:"Courtier · Cabinet fictif Nord"}).locator("button").click();
+    await pro.getByRole("button",{name:/Nouveau dossier/}).click();
+    const invitation=pro.getByLabel("Lien d’invitation");
+    await expect(invitation).toBeVisible();
+    const lien=await invitation.inputValue();
+    await page.goto(lien);
+    await expect(page.locator("select[name=cabinetDestinataire]")).toBeDisabled();
+    const nom="Recette fictive "+Date.now();
+    await page.locator('[name="nom"]').fill(nom);
+    await page.locator('.etapes a[href="#pieces"]').click();
+    const fichiers=page.locator('.client-grid input[type="file"]');
+    const nombre=await fichiers.count();
+    expect(nombre).toBeGreaterThan(6);
+    // Fiches de transport uniquement. La reconnaissance est testée séparément.
+    const sharp=(await import("sharp")).default;
+    for(let i=0;i<nombre;i++){
+      const champ=fichiers.nth(i);
+      const cle=await champ.getAttribute("name");
+      const svg='<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1200"><rect width="100%" height="100%" fill="white"/><text x="50" y="130" font-size="26">SPECIMEN FICTIF '+i+' '+cle+'</text></svg>';
+      await champ.setInputFiles({name:"specimen-"+i+".png",mimeType:"image/png",buffer:await sharp(Buffer.from(svg)).png().toBuffer()});
+    }
+    await page.locator('.etapes a[href="#envoi"]').click();
+    await page.locator('[name="confirmation"]').check();
+    await page.locator("button.submit").click();
+    await page.waitForURL("**/client/suivi/*",{timeout:15000});
+    const ouvrir=pro.getByRole("button",{name:"Ouvrir le dossier de "+nom});
+    await pro.bringToFront();
+    await expect(ouvrir).toBeVisible({timeout:22000});
+    await ouvrir.click();
+    await pro.locator('#suivi button[value="examen"]').click();
+    await page.bringToFront();
+    await expect(page.locator(".mobile-client .actuel")).toHaveText(/En cours de vérification/,{timeout:22000});
+    const revue=pro.locator('[name="revuePieces"]');
+    if(await revue.count()) await revue.check();
+    await pro.locator('#suivi button[value="valider"]').click();
+    await page.bringToFront();
+    await expect(page.locator(".mobile-client .actuel")).toHaveText(/Pré-étude validée/,{timeout:22000});
+  }finally{await pro.close();}
 });

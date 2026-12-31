@@ -263,7 +263,7 @@ export default async function Courtier({
 
 
         {selection && resultat && <div className="details">
-          <Synthese echeances={echeances} compromis={compromis} dates={[selection.debut_cdi, ...(selection.nom_coemprunteur ? [selection.debut_cdi_co] : [])]} disponible={Math.max(0, (foyerEstime ? foyerEstime.emprunteur + foyerEstime.coemprunteur : revenuFoyer)*0.35 - Number(selection.charges))} prix={Number(selection.prix)} apport={Number(selection.apport)} total={new Set<string>([...manquantes,...pieces.map(p=>p.categorie).filter(c=>!c.startsWith("complement_"))]).size} verrouille={verrouille} revues={revues} prets={prets} baseMensuelle={revenuFoyer} partiel={foyerEstime?.source === "partiel"} key={selection.id} nom={selection.nom} dossier={selection.id} lot={lot} revenu={Number(selection.revenu) + Number(selection.revenu_coemprunteur)} charges={Number(selection.charges)} manquantes={manquantes} />
+          <Synthese echeances={echeances} compromis={compromis} dates={[selection.debut_cdi, ...(selection.nom_coemprunteur ? [selection.debut_cdi_co] : [])]} prix={Number(selection.prix)} apport={Number(selection.apport)} total={new Set<string>([...manquantes,...pieces.map(p=>p.categorie).filter(c=>!c.startsWith("complement_"))]).size} verrouille={verrouille} revues={revues} prets={prets} baseMensuelle={revenuFoyer} partiel={foyerEstime?.source === "partiel"} key={selection.id} nom={selection.nom} dossier={selection.id} lot={lot} revenu={Number(selection.revenu) + Number(selection.revenu_coemprunteur)} charges={Number(selection.charges)} manquantes={manquantes} />
           <section className="resume">
             <div className="resume-entete">
               <div>
@@ -603,7 +603,7 @@ export default async function Courtier({
               {(manquantes.length > 0 || fiscalManquant || selection.statut === "Complément demandé") &&
                 <p className="muted">Les pièces et revenus requis doivent être renseignés avant de valider.</p>}
               <div className="bouton-groupe">
-                {pieces.some(p=>p.motif_lisibilite) && <label><input type="checkbox" name="revuePieces"/> J’ai contrôlé les pièces signalées et leur rubrique.</label>}
+                {pieces.some(p=>p.motif_lisibilite) && <label><input type="checkbox" required name="revuePieces"/> J’ai contrôlé les pièces signalées et leur rubrique.</label>}
                 <button name="action" value="valider" disabled={manquantes.length > 0 || fiscalManquant || selection.statut === "Complément demandé"}>Valider la pré-étude</button>
               </div>
             </form>

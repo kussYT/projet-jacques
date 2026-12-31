@@ -20,12 +20,12 @@ function intitule(cle: string) {
 
 type Props = {
   dates: (string|null|undefined)[];
-  disponible: number;
+
   echeances: Awaited<ReturnType<typeof import("@/lib/credits-dossier").echeancesDuDossier>>;
   compromis: Awaited<ReturnType<typeof import("@/lib/credits-dossier").compromisDuDossier>>;
  prix:number; apport:number; total:number; verrouille: boolean; revues: RevueNet[]; prets: PretEncours[]; baseMensuelle: number; partiel: boolean; nom: string; dossier: string; lot: LotLu | null; revenu: number; charges: number; manquantes: string[] };
 
-export default function Synthese({dates,disponible,echeances,compromis,prix,apport,total,verrouille, revues, prets, baseMensuelle, partiel, nom, dossier, lot, revenu, charges, manquantes}: Props) {
+export default function Synthese({dates,echeances,compromis,prix,apport,total,verrouille, revues, prets, baseMensuelle, partiel, nom, dossier, lot, revenu, charges, manquantes}: Props) {
   const pages = (lot?.fichiers ?? []).flatMap(f => f.pages.map(p => ({
     f, p, lien: `/courtier?dossier=${dossier}&preuve=${f.id}&page=${p.page}`,
   })));
@@ -51,14 +51,14 @@ export default function Synthese({dates,disponible,echeances,compromis,prix,appo
     "Prêt enregistré · "+p.code+" · "+p.libelle+" · "+euroCentimes(p.mensualiteCentimes)+"/mois · "+(p.tableauRecu?"tableau reçu":"échéancier manquant")}));
   const manques = aDemander.map(p=>({texte:"Prêt "+p.code+" · tableau d’amortissement manquant"}));
   const detections = echeances.map(e=>({texte:
-    "Relevé p. "+e.page+" · "+e.libelle+" · "+euroCentimes(e.montantCentimes)+" · "+e.statut+" · "+(prets.find(p=>p.id===e.pretId)?.code??"sans rattachement")+(e.alerteAmbiguite?" · "+e.alerteAmbiguite:"")}));
+    "Relevé p. "+e.page+" · "+e.libelle+" · "+(e.montantCentimes===null?"Montant à vérifier":euroCentimes(e.montantCentimes))+" · "+e.statut+" · "+(prets.find(p=>p.id===e.pretId)?.code??"sans rattachement")+(e.alerteAmbiguite?" · "+e.alerteAmbiguite:"")}));
   const points = [
     ...manques,
     ...compromis.filter(c=>c.illisible).map(c=>({texte:"Compromis"+(c.page?" p. "+c.page:"")+" · "+c.champ+" illisible"})),
     ...detections.filter((_,i)=>echeances[i].alerteAmbiguite || echeances[i].fauxPositifPossible),
     ...enAttente.map(({op,f,p,lien})=>({texte:op.nature+" · "+f.nom+" p. "+p.page,lien})),
   ];
-  const budget = {texte:"Mensualité disponible indicative · "+euroCentimes(Math.round(disponible*100))+" · hypothèse de 35 % sur la base de la synthèse, charges déclarées déduites"};
+  const estimationBudget = {texte:"Mensualité disponible indicative · "+euroCentimes(budget)+" · hypothèse de 35 % sur la base de la synthèse, charges déclarées déduites"};
   return <section id="synthese" className="synthese">
     <div className="resume-finance">
       <div className="montants">{(["Prix du bien","Apport","Revenus déclarés","Charges déclarées"]).map((label,i)=>
@@ -89,8 +89,8 @@ export default function Synthese({dates,disponible,echeances,compromis,prix,appo
         return {texte:[personne, p.titulaire || "Titulaire à vérifier", p.mois || "Mois à préciser", ...valeurs, f.nom + " p. " + p.page].join(" · "), lien};
       }),
       anciennete: dates.map((date,i)=>({texte:(i?"Co-emprunteur":"Emprunteur")+" · début de CDI déclaré : "+(date||"date non renseignée, à vérifier")})),
-      resume: [{texte:nom+" · projet déclaré "+euroCentimes(prix*100)+" · apport "+euroCentimes(apport*100)+" · revenus déclarés "+euroCentimes(revenu*100)+" · charges déclarées "+euroCentimes(charges*100)},budget,...points],
-      mensualite: [budget,{texte:"Charges déclarées · "+euroCentimes(charges*100)},...pretsSaisis,...detections],
+      resume: [{texte:nom+" · projet déclaré "+euroCentimes(prix*100)+" · apport "+euroCentimes(apport*100)+" · revenus déclarés "+euroCentimes(revenu*100)+" · charges déclarées "+euroCentimes(charges*100)},estimationBudget,...points],
+      mensualite: [estimationBudget,{texte:"Charges déclarées · "+euroCentimes(charges*100)},...pretsSaisis,...detections],
       credits: [...pretsSaisis,...detections,...actifs
         .map(({f,p,lien,op})=>({texte:[op.revue === "confirmer" ? "Échéance confirmée" : op.nature,op.date ?? "Date à vérifier",
           op.centimes == null ? "Montant à vérifier" : euroCentimes(op.centimes),

@@ -42,7 +42,7 @@ async function verifierRubrique(contenu:Uint8Array,categorie:string) {
   if(!attendu) return null;
   try {
     const {getDocument}=await import("pdfjs-dist/legacy/build/pdf.mjs");
-    const chargement=getDocument({data:new Uint8Array(contenu),isEvalSupported:false});
+    const chargement=getDocument({data:new Uint8Array(contenu)});
     try {
       const page=await (await chargement.promise).getPage(1);
       const texte=(await page.getTextContent()).items.map(i=>"str" in i?i.str:"").join(" ").normalize("NFD").replace(/\p{Diacritic}/gu,"").toLowerCase();
