@@ -48,7 +48,7 @@ export default function Calculatrices() {
   return <section className={styles.outils}>
     <h1>Calculatrices immobilières</h1>
     <a className="button secondary" href="/calculatrices" target="_blank" rel="noopener noreferrer">Nouvel onglet ↗</a>
-    <Link className="button secondary" href="/calculatrices/regroupement">Regrouper mes crédits →</Link>
+    <div className="onglets-outils"><span>Achat immobilier</span><Link href="/calculatrices/regroupement">Regrouper mes crédits</Link></div>
     <p>Simulation indépendante du dossier.</p>
     <div className={styles.grille}>
       <div>

@@ -132,6 +132,7 @@ export default async function Courtier({
   const eurosFiscaux = new Intl.NumberFormat("fr-FR", {
     style: "currency", currency: "EUR", minimumFractionDigits: 2,
   });
+  const messagesClient=selection?(await db.query("SELECT id, date, detail FROM dossier_evenements WHERE dossier_id=$1 AND type='message_client' ORDER BY id DESC",[selection.id])).rows:[];
   const consultation = selection && (await db.query(
     "SELECT date FROM dossier_evenements WHERE dossier_id = $1 AND type = 'consultation'", [selection.id],
   )).rows[0];
@@ -242,26 +243,25 @@ export default async function Courtier({
       {preuveSelection?.bulletin ? <div className="entete-paies">
         <Link href={"/courtier?dossier="+selection?.id} aria-label="Retour au dossier"><span aria-hidden="true">‹</span>{preuveSelection.titulaire ?? "Titulaire à vérifier"} <span>/</span> {preuveSelection.mois && /^\d{4}-(0[1-9]|1[0-2])$/.test(preuveSelection.mois) ? new Date(preuveSelection.mois+"-01T12:00:00Z").toLocaleDateString("fr-FR",{month:"long",year:"numeric",timeZone:"UTC"}).replace(/^./,s=>s.toUpperCase()) : "Période à vérifier"}</Link>
         <h1>Contrôle des revenus</h1>
-      </div> : <div className="page-title">
-        <p className="repere">Espace courtier{selection ? "  /  "+selection.nom : ""}</p>
-        <h1>{preuveSelection ? "Contrôle des revenus" : selection ? "Revue du dossier" : vue==="clients"?"Clients":"Dossiers clients"}</h1>
+      </div> : <div className={selection?"page-title fiche-titre":"hors-ecran"}>
+        <p className="repere">Dossiers{selection ? "  /  "+String(selection.id).slice(0,8).toUpperCase() : ""}</p>
+        <h1>{selection ? selection.nom : "Dossiers clients"} {selection&&<span className="statut">{selection.statut}</span>}</h1>
         {!selection && <p className="muted">Sélectionnez un dossier pour vérifier les pièces et préparer le suivi.</p>}
       </div>}
-      {!selection ? <Tableau clients={vue==="clients"} dossiers={rows.map(row=>({
+      {!selection ? <Tableau nomProfil={acteur.code==="courtier-nord"?"Jacques":acteur.label} moisActuel={new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Paris"}).format(new Date()).slice(0,7)}  clients={vue==="clients"} dossiers={rows.map(row=>({
         id:row.id, nom:vue==="clients" ? [row.nom_emprunteur,row.nom_coemprunteur].filter(Boolean).join(" & ")||row.nom : row.nom, statut:row.statut, prix:Number(row.prix),
+        mois:new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Paris"}).format(row.created_at).slice(0,7), bien:row.type_bien==="neuf"?"Neuf":row.type_bien==="ancien"?"Ancien":"Immobilier", apport:Number(row.apport),
         date:new Intl.DateTimeFormat("fr-FR",{timeZone:"Europe/Paris"}).format(row.created_at),
       }))}/> : <>
       <div className="onglets parcours-pro">
-        <Link href="/courtier">← Tous les dossiers</Link>
-        <a href="#synthese">1 · Synthèse</a>
-        <a href="#revenus">2 · Revenus</a><a href="#documents">3 · Justificatifs</a>
-        <a href="#suivi">4 · Suivi</a><a href="#assistant">Assistant</a><a href="#journal">Journal</a>
+        <a href="#synthese">Synthèse</a><a href="#revenus">Revenus</a><a href="#banque">Comptes</a>
+        <a href="#documents">Documents</a><a href="#journal">Historique</a><a href="#suivi">Suivi</a>
       </div>
       <div className={`courtier${preuveSelection ? " courtier-preuve-ouverte" : ""}`}>
 
 
         {selection && resultat && <div className="details">
-          <Synthese verrouille={verrouille} revues={revues} prets={prets} baseMensuelle={revenuFoyer} partiel={foyerEstime?.source === "partiel"} key={selection.id} nom={selection.nom} dossier={selection.id} lot={lot} revenu={Number(selection.revenu) + Number(selection.revenu_coemprunteur)} charges={Number(selection.charges)} manquantes={manquantes} />
+          <Synthese prix={Number(selection.prix)} apport={Number(selection.apport)} total={selection.pieces_requises.length} verrouille={verrouille} revues={revues} prets={prets} baseMensuelle={revenuFoyer} partiel={foyerEstime?.source === "partiel"} key={selection.id} nom={selection.nom} dossier={selection.id} lot={lot} revenu={Number(selection.revenu) + Number(selection.revenu_coemprunteur)} charges={Number(selection.charges)} manquantes={manquantes} />
           <section className="resume">
             <div className="resume-entete">
               <div>
@@ -433,6 +433,7 @@ export default async function Courtier({
           </section>
           <section>
             <h2 id="journal">Journal du dossier</h2>
+            {messagesClient.map(m=><article key={m.id}><strong>Message du client · {new Date(m.date).toLocaleString("fr-FR",{timeZone:"Europe/Paris"})}</strong><p>{m.detail}</p></article>)}
             {journal.length === 0 && <p className="muted">Aucune entrée.</p>}
             <ul>
               {journal.map((e) => (

@@ -1,4 +1,5 @@
 "use client";
+import Icone from "../../icones";
 import Link from "next/link";
 import {simulation} from "../memoire";
 import {useSyncExternalStore} from "react";
@@ -33,16 +34,17 @@ export default function Regroupement(){
   const valide=Number.isInteger(ans)&&ans>0&&ans<=50&&taux>=0&&taux<=100&&assurance>=0&&assurance<=100&&frais>=0&&frais<=1e10;
   const r=complet && valide && !erreurs.some(Boolean) ? regrouper(credits,ans,taux,assurance,frais) : null;
   return <section className={styles.outils}>
-    <Link href="/calculatrices">← Calculatrices</Link>
+    
     <h1>Regroupement de crédits</h1>
+    <div className="onglets-outils"><Link href="/calculatrices">Achat immobilier</Link><span>Regroupement</span></div>
     <a className="button secondary" href="/calculatrices/regroupement" target="_blank" rel="noopener noreferrer">Nouvel onglet ↗</a>
     <p>Comparez les remboursements qui restent à faire à partir d’aujourd’hui. Utilisez des mensualités constantes, assurance comprise, sans différé ni échéance finale majorée.</p>
     <p><button disabled={!actif} onClick={()=>{set(exemple);changer({ans:"5",taux:"5",assurance:"0,30",frais:"700"});}}>Essayer un exemple fictif</button>{" "}
     <button disabled={!actif} onClick={()=>{set([vide,vide]);changer(depart);}}>Réinitialiser</button></p>
-    <div className={styles.grille}>
+    <div className={styles.grille+" regroup"}>
       <div>
         {lignes.map((c,i)=><fieldset key={i} disabled={!actif}>
-          <legend>Crédit {i+1}</legend>
+          <legend><Icone nom="couches"/> Crédit {i+1}</legend>
           {(["capital","mensualite","mois"] as const).map(k=><label key={k}>
             {{capital:"Capital restant dû (€)",mensualite:"Mensualité actuelle (€)",mois:"Mois restants"}[k]}
             <input inputMode={k==="mois"?"numeric":"decimal"} value={c[k]} onChange={e=>set(lignes.map((v,j)=>j===i?{...v,[k]:e.target.value}:v))}/>
@@ -52,7 +54,7 @@ export default function Regroupement(){
         </fieldset>)}
         {lignes.length<5 && <button disabled={!actif} onClick={()=>set([...lignes,vide])}>Ajouter un crédit</button>}
         <fieldset disabled={!actif}>
-          <legend>Nouveau prêt</legend>
+          <legend><Icone nom="accueil"/> Nouveau prêt</legend>
           {(["ans","taux","assurance","frais"] as const).map(k=><label key={k}>
             {{ans:"Durée en années entières",taux:"Taux nominal annuel (%)",assurance:"Assurance annuelle sur capital initial (%)",frais:"Frais et indemnités financés (€)"}[k]}
             <input inputMode="decimal" value={projet[k]} placeholder={k==="frais"?"0":undefined} onChange={e=>changer({...projet,[k]:e.target.value})}/>
@@ -63,19 +65,20 @@ export default function Regroupement(){
       <aside aria-live="polite">
         <h2>Avant et après</h2>
         {!r ? <p>Renseignez de deux à cinq prêts et les conditions du regroupement. Saisissez 0 si le prêt est sans assurance.</p> : <>
-          Nouvelle mensualité initiale<strong>{eur(r.pret.mensualite)}</strong>
+          <h3>Mensualité <small>(tous crédits)</small></h3>
+          {[r.actuel,r.pret.mensualite].map((val,i)=><div className="barre-credit" key={i}><span>{i?"Après":"Avant"}<small>{i?"Regroupement":lignes.length+" crédits"}</small></span><i><b style={{width:100*val/Math.max(1,r.actuel,r.pret.mensualite)+"%"}}/></i><strong>{eur(val)}</strong></div>)}
           <p>{r.delta===0?"Mensualité inchangée":eur(Math.abs(r.delta))+(r.delta<0?" de moins":" de plus")+" le premier mois"}</p>
           <table><thead><tr><th>Indicateur</th><th>Avant</th><th>Après</th></tr></thead>
           <tbody>{[["Capital",eur(r.capital),eur(r.pret.initial)],["Premier mois",eur(r.actuel),eur(r.pret.mensualite)],["Durée",r.duree+" mois",r.pret.lignes.length+" mois"],["Total restant",eur(r.reste),eur(r.total)]].map(l=>
             <tr key={l[0]}><th>{l[0]}</th><td>{l[1]}</td><td>{l[2]}</td></tr>)}</tbody></table>
-          <p data-testid="difference">{r.variation===0?"Total inchangé":r.variation>0?"Surcoût estimé":"Économie totale estimée"}<strong>{eur(Math.abs(r.variation))}</strong></p>
+          <p className="ecart-credit" data-hausse={r.variation>0} data-testid="difference"><Icone nom={r.variation>0?"alerte":"ok"}/> {r.variation===0?"Total inchangé":r.variation>0?"Surcoût estimé":"Économie totale estimée"}<strong>{eur(Math.abs(r.variation))}</strong></p>
           {r.delta<0 && r.variation>0 && <p>La mensualité baisse, mais le total à rembourser augmente.</p>}
-          <p>Les anciens crédits prennent fin à des dates différentes si leurs durées divergent. La variation du premier mois ne se prolonge donc pas nécessairement.</p>
+          <a className="button voir-plan" href="#plan-credit">Voir l’échéancier</a><p>Les anciens crédits prennent fin à des dates différentes si leurs durées divergent. La variation du premier mois ne se prolonge donc pas nécessairement.</p>
           <p>Frais financés {eur(frais)} · intérêts {eur(r.pret.interets)} · assurance {eur(r.pret.primes)}</p>
         </>}
         <details><summary>Hypothèses de calcul</summary><p>Simulation indicative à taux fixe, sans trésorerie supplémentaire. Les frais non renseignés sont supposés nuls. Aucun dossier modifié.</p></details>
       </aside>
     </div>
-    {r && <Echeances key={r.pret.initial} capital={r.pret.initial/100} ans={ans} taux={taux} assurance={assurance}/>}
+    {r && <div id="plan-credit"><Echeances key={r.pret.initial} capital={r.pret.initial/100} ans={ans} taux={taux} assurance={assurance}/></div>}
   </section>;
 }

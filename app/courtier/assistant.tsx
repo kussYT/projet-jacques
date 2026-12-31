@@ -19,8 +19,8 @@ export default function Assistant({dossier, index}: {dossier:string; index:Recor
       catch { choisir("erreur"); }
       finally { patienter(false); }
     }}>
-      <label><Icone nom="etoile"/> Interroger le dossier<input name="question" list="idees" disabled={attente} onChange={()=>choisir("")} maxLength={300} required placeholder="Quelles pièces manquent ?" /></label>
-      <button disabled={attente}>{attente ? "Recherche…" : "Rechercher"}</button>
+      <label><span className="hors-ecran">Interroger le dossier</span><input name="question" list="idees" disabled={attente} onChange={()=>choisir("")} maxLength={300} required placeholder="Interroger le dossier" /></label>
+      <button aria-label="Rechercher" disabled={attente}>{attente ? "…" : <Icone nom="envoi"/>}</button>
     </form>
     <datalist id="idees">
       {["Quels sont les salaires ?", "Quelles pièces manquent ?", "Quels crédits en cours ?", "Quelles anomalies ?"].map(q=><option key={q} value={q}/>)}

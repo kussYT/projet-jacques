@@ -353,3 +353,153 @@
   .courtier .preuve-panneau.paie {grid-template-columns:34% minmax(0,1fr)}
   .courtier .preuve-panneau.paie .preuve-cadre {padding:1.55rem 4.2%}
 }
+
+.mobile-client {display:none}
+@media screen {
+  body:has(.bureau,.resume-finance,.regroup) {background:#f5f7fb;color:#090f21}
+  body:has(.bureau,.resume-finance,.regroup) main {width:calc(100% - 3rem);margin:1.35rem auto 0}
+  .bureau,.activite,.chiffres,.montants,.resume-finance {display:grid;gap:1.15rem;min-width:0}
+  .bureau {gap:1.55rem}
+  .bureau>*,.resume-finance>* {min-width:0}
+  .tete {display:flex;align-items:center;gap:.8rem;flex-wrap:wrap}
+  .tete :is(h1,h2) {margin:0 auto 0 0}
+  .tete h1,.fiche-titre h1 {font:760 clamp(1.7rem,2.6vw,2.65rem)/1.15 var(--font-body);letter-spacing:-.04em}
+  .bureau h2,.resume-finance h2 {font:730 clamp(1.15rem,1.7vw,1.7rem)/1.2 var(--font-body);letter-spacing:-.035em;margin-bottom:0}
+  .bureau section,.resume-finance>div,.chiffres button,.montants>div {background:white;color:inherit;padding:clamp(1rem,1.4vw,1.45rem);border:1px solid #ccd5e2;border-radius:1rem}
+  .bureau .tete :is(select,button,a:not(.button)) {margin:0;display:inline-flex;align-items:center;width:auto;height:auto;min-height:2.2rem;padding:.45rem .95rem;border:1px solid #cad4e0;background:white;color:inherit;box-shadow:none}
+  .bureau>.tete :is(button,a:not(.button)) {min-height:3.3rem;min-width:3.3rem;justify-content:center;border-radius:.9rem}
+  .bureau>.tete svg {width:1.55rem;height:1.55rem}
+  .bureau>.tete .button,.reste-pieces a.button {font-size:1.16rem;padding:1rem 1.4rem;background:#00664c;border-radius:.72rem;color:white}
+  .chiffres {grid-template-columns:repeat(3,minmax(0,1fr))}
+  .chiffres button,.montants>div,#priorites button {display:flex;text-align:left;justify-content:start;align-items:start;gap:1.1rem;font-size:clamp(.95rem,1.2vw,1.22rem);font-weight:500;min-width:0}
+  .chiffres button:hover,.lignes-epure button:hover,#priorites button:hover {background:#effaf6}
+  .chiffres b,.montants strong {display:block;font:760 clamp(2rem,3vw,3rem)/1.1 var(--font-body);letter-spacing:-.04em;margin-top:.4rem}
+  .bureau i,.montants i {flex:none;display:grid;place-items:center;width:3.6rem;height:3.6rem;background:#e6f8ef;color:#006449;border-radius:.9rem}
+  .bureau i svg,.montants svg {width:56%;height:56%}
+  .chiffres button:nth-child(2) i {background:#fff5e8;color:#a95204}
+  .activite {grid-template-columns:minmax(0,1.45fr) minmax(0,1fr)}
+  .activite section>svg {margin-top:1.2rem;display:block;width:100%}
+  #priorites button {width:100%;border:0;background:white;color:inherit;align-items:center;font-weight:650;box-shadow:none;padding:1.1rem 0;border-radius:0}
+  #priorites button+button {border-top:1px solid #e0e5ef}
+  #priorites small {display:block;font-size:.84rem;margin-top:.24rem;color:#455065;font-weight:400}
+  #priorites i {width:3rem;height:3rem}
+  #priorites b {margin-left:auto;background:#ffeac4;color:#894305;padding:.27rem .75rem;border-radius:.65rem}
+  .bureau #dossiers .tete button {border-radius:1.1rem;font-weight:500}
+  .bureau #dossiers .tete button[aria-pressed=true] {background:#d6f7ec;border-color:transparent;color:#004638;font-weight:700}
+  .bureau #recherche {max-width:22rem;margin:1rem 0 .45rem;font-size:.91rem;min-height:2.3rem}
+  .lignes-epure {padding:0;list-style:none;margin:0}
+  .lignes-epure button,.colonnes {display:grid;grid-template-columns:1.45fr 1fr 1fr 1.2fr 1fr .8fr;width:100%;align-items:center;text-align:left;padding:.65rem .25rem;gap:.6rem;min-width:0;background:white;color:inherit;border:0;border-top:1px solid #d5deea;border-radius:0;box-shadow:none;font-weight:500;font-size:1rem;overflow-wrap:anywhere;white-space:normal}
+  .lignes-epure .personne,.lignes-epure button span:nth-child(3){font-weight:700}
+  .lignes-epure svg {vertical-align:middle}
+  .lignes-epure li:nth-child(3n+1) b {background:#d6f8eb;color:#005942}
+  .lignes-epure li:nth-child(3n+2) b {background:#eee3ff;color:#6131ae}
+  .colonnes {color:var(--muted);font-size:.92rem;border:0}
+  .fiche-titre.page-title {max-width:none;padding:.2rem 1.3rem;margin-bottom:1.5rem}
+  .fiche-titre .repere {text-transform:none;color:#4b5469;letter-spacing:0;font-size:1.12rem;margin-bottom:1.65rem}
+  .fiche-titre .statut {vertical-align:middle;font-size:1rem;letter-spacing:0;background:#d6faeb;color:#005840}
+  .parcours-pro,.onglets-outils {display:flex;gap:.65rem;flex-wrap:wrap;background:#f5f7fb;padding:0;border-bottom:1px solid #c5cfdf;margin:0 0 2rem}
+  .parcours-pro a,.onglets-outils>* {padding:1rem 1.1rem;background:none;border:0;border-bottom:4px solid transparent;color:#4b5369;border-radius:0;text-decoration:none;font-size:clamp(.95rem,1.35vw,1.36rem);font-weight:500}
+  .parcours-pro a:first-child,.onglets-outils span {border-color:#008060;color:#005940;font-weight:700}
+  .parcours-pro a:hover,.onglets-outils span {background:#d0f7ea}
+  .courtier .details>.synthese {background:transparent;padding:0;border:0;box-shadow:none}
+  .resume-finance {grid-template-columns:minmax(0,1.52fr) minmax(0,1fr);margin-bottom:2rem}
+  .resume-finance>div {padding:clamp(1rem,1.7vw,1.7rem)}
+  .montants {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .montants strong {font-size:clamp(1.4rem,2.26vw,2.3rem);overflow-wrap:anywhere}
+  .reste-pieces h2 {display:flex;justify-content:space-between;align-items:center}
+  .reste-pieces small {font-size:1.1rem}
+  .reste-pieces progress,.compteur progress {width:100%;accent-color:#13b68b;height:1.15rem;margin:1rem 0}
+  .reste-pieces a:not(.button) {color:inherit;text-decoration:none;display:flex;align-items:center;gap:.85rem;padding:1rem;border:1px solid #dae2ed}
+  .reste-pieces a span {margin-left:auto;font-size:.9rem;color:#a54e00}
+  .reste-pieces a.button {display:inline-flex;margin-top:1.6rem}
+  .aide-revue {grid-column:2;grid-row:1/3;display:flex;flex-direction:column;gap:1.3rem}
+  .aide-revue h2 svg {vertical-align:middle;color:#493bfa;width:2rem;height:2rem;margin-right:.65rem}
+  .attention {padding:1.15rem 1rem 1.15rem 4rem;position:relative;background:#fff8ee;border:1px solid #ffe6c8;border-radius:.9rem}
+  .attention>svg {position:absolute;left:1rem;top:1.2rem;width:2rem;height:2rem;color:#d57800}
+  .attention strong {font-size:1.24rem}
+  .attention a {color:inherit;font-weight:600}
+  .aide-revue .assistant {margin:auto 0 0;background:white;border:1px solid #b5c3d6;padding:.5rem;border-radius:.85rem}
+  .aide-revue .assistant form {display:flex;align-items:center;gap:.45rem;margin:0}
+  .aide-revue .assistant label {flex:1;min-width:0;margin:0}
+  .aide-revue .assistant input,.aide-revue .assistant button {margin:0}
+  .aide-revue .assistant input {background:white;border:none}
+  .aide-revue .assistant>small {display:none}
+  .aide-revue .assistant button {padding:.75rem}
+  .aide-revue .assistant button svg {display:block}
+}
+@media screen and (max-width:73rem) {
+  .activite,.resume-finance {grid-template-columns:minmax(0,1fr)}
+  .aide-revue {grid-column:auto;grid-row:auto}
+  .colonnes {display:none}
+  .lignes-epure button {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media screen and (max-width:48rem) {
+  body:has(.bureau,.resume-finance,.regroup) main {width:calc(100% - 1.5rem)}
+  .chiffres {grid-template-columns:1fr}
+  .montants>div {display:block;padding:.6rem;font-size:.8rem}
+  .montants i {width:2.25rem;height:2.25rem;margin-bottom:.6rem}
+  .montants strong {font-size:1.1rem}
+  .resume-finance>.montants {gap:.6rem;padding:.7rem}
+  .bureau section,.resume-finance>div {padding:.9rem}
+  .parcours-pro a,.onglets-outils>* {padding:.55rem;font-size:.9rem}
+  .reste-pieces a:not(.button) {padding:.55rem;flex-wrap:wrap}
+}
+
+@media screen and (max-width:48rem) {
+  body:has(.mobile-client) {background:#f5f8fb;color:#0b1224}
+  body:has(.mobile-client) .top {background:none}
+  body:has(.mobile-client) .top .brand {color:#0a1423;font-size:1.55rem}
+  body:has(.mobile-client) .top .nav-links {display:none}
+  body:has(.mobile-client) main {margin:1rem auto 0;width:calc(100% - 2rem);padding-bottom:calc(9rem + env(safe-area-inset-bottom))}
+  body:has(.mobile-client) .bascule {bottom:calc(4.5rem + env(safe-area-inset-bottom));right:.5rem;padding:2px}
+  body:has(.mobile-client) .bascule button {padding:.25rem .55rem;min-height:2rem;font-size:.73rem}
+  .mobile-client {display:block}
+  .suivi-classique:not(:target) {display:none}
+  .pastille-client {position:absolute;top:1rem;right:1rem;border-radius:50%;background:#d6f4eb;color:#0b2333;font-weight:bold;display:grid;place-items:center;width:2.4rem;height:2.4rem}
+  .mobile-client h1 {font:770 clamp(1.42rem,6.1vw,1.9rem) var(--font-body);letter-spacing:-.04em;margin:0 0 .75rem}
+  .mobile-client h2 {font:730 1.24rem var(--font-body);letter-spacing:-.03em}
+  .mobile-client section {margin:1rem 0;padding:1rem;border-radius:.85rem}
+  .mobile-client .bien {display:grid;align-content:center;min-height:8rem;background:#0b1c2a url(/maison-epure.svg) right bottom / 58% auto no-repeat;color:#fff;padding:1rem;border-radius:.9rem}
+  .bien strong {display:block;font-size:clamp(1.55rem,7vw,2.1rem);letter-spacing:-.04em}
+  .mobile-client ol {padding:0;list-style:none}
+  .mobile-client li,.mobile-client summary,.piece-action,.mobile-client .button,.mobile-client button,.compteur,.filtres,.pied-mobile {display:flex;align-items:center;gap:.65rem}
+  .mobile-client li {position:relative;padding:.6rem 0;font-weight:650}
+  .mobile-client li:not(:last-child)::after {content:"";position:absolute;top:calc(50% + 10px);bottom:calc(-50% + 8px);left:9px;width:2px;background:#1a946e}
+  .mobile-client :is(li,summary) svg,.piece-action svg,.mobile-client .piece-mobile svg {color:#008566;flex:none}
+  .mobile-client .actuel,.piece-action {background:#e2f8f1;border-radius:.5rem}
+  .piece-action {color:#006e56;text-decoration:none;padding:.75rem;font-weight:700}
+  .mobile-client small {font-weight:400;display:block;font-size:.84rem;color:var(--muted)}
+  .mobile-client button,.mobile-client .button {width:100%;min-height:2.8rem;justify-content:center;margin:.55rem 0;font-size:1rem}
+  .mobile-client progress {margin:.3rem 0;flex:1;min-width:0}
+  .compteur {margin-bottom:.55rem}
+  .filtres {border:1px solid var(--line);border-radius:.7rem;padding:.2rem;margin:1rem 0;gap:.25rem}
+  .filtres button {flex:1;min-width:0;overflow-wrap:anywhere;box-shadow:none;background:none;color:inherit;margin:0;padding:.3rem;min-height:2.35rem}
+  .filtres button[aria-pressed=true] {background:#d7f4eb;color:#006550}
+  .mobile-client .piece-mobile,.mobile-client details {border:1px solid var(--line);border-radius:.7rem;padding:.95rem .7rem;background:white;color:inherit;text-align:left;overflow-wrap:anywhere}
+  .mobile-client .piece-mobile {justify-content:start;font-size:.92rem}
+  .mobile-client .piece-mobile[aria-pressed=true] {border-color:#008466}
+  .piece-mobile b {margin-left:auto;background:#fff0cd;color:#86460c;padding:.25rem;border-radius:.45rem;font-size:.76rem;white-space:nowrap}
+  .mobile-client details {margin-bottom:.3rem;font-weight:650}
+  .mobile-client summary::after {content:"⌄";margin-left:auto}
+  .mobile-client .secondary {background:white}
+  .mobile-client>small {text-align:center}
+  .details-mobile {display:block;margin:1rem 0}
+  .pied-mobile {position:fixed;inset:auto 0 0;padding:.55rem .5rem calc(.55rem + env(safe-area-inset-bottom));z-index:35;background:white;border-top:1px solid var(--line)}
+  .pied-mobile a {flex:1;display:grid;justify-items:center;gap:.15rem;text-decoration:none;color:#566276;font-size:.82rem}
+  .pied-mobile a[aria-current] {font-weight:700;color:#00785c}
+}
+
+@media screen and (max-width:48rem) {
+  .mobile-client[data-vue="2"] ~ .lot-section {display:none}
+  .mobile-client .piece-mobile:disabled {opacity:.55}
+  .mobile-client textarea {min-height:8rem}
+  .mobile-client p {overflow-wrap:anywhere}
+  body:has(.mobile-client) :is(button,input,textarea,a) {scroll-margin-bottom:9rem}
+}
+@media screen {
+  .parcours-pro:has(~ .courtier :target) a:first-child {border-color:transparent;color:var(--muted)}
+  .parcours-pro:has(~ .courtier #synthese:target) a[href="#synthese"],.parcours-pro:has(~ .courtier #revenus:target) a[href="#revenus"],.parcours-pro:has(~ .courtier #banque:target) a[href="#banque"],.parcours-pro:has(~ .courtier #documents:target) a[href="#documents"],.parcours-pro:has(~ .courtier #journal:target) a[href="#journal"],.parcours-pro:has(~ .courtier #suivi:target) a[href="#suivi"] {border-color:#008060;color:#005940;font-weight:700}
+  .bureau .lignes-epure .personne {min-width:0}
+  .bureau .lignes-epure .personne b {font-weight:600}
+  .bureau .lignes-epure button span {min-width:0}
+}

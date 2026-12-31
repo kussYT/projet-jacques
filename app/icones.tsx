@@ -1,4 +1,12 @@
 const traits = {
+  euros:"M2 12a6 2 0 1 0 12 0 6 2 0 1 0-12 0v7a6 2 0 0 0 12 0v-7M2 16q6 4 12 0M10 5a6 2 0 1 0 12 0 6 2 0 1 0-12 0v4M22 5v10q0 2-6 2M16 11q6 0 6-2M16 14q6 0 6-2",
+  carte:"M2 5h20v14H2zM2 10h20M15 15h4",
+  alerte:"M12 8v5m0 3v.3M2 12a10 10 0 1 0 20 0 10 10 0 1 0-20 0",
+  cloche:"M5 10a7 7 0 1 1 14 0v4l2 4H3l2-4zM10 21h4",
+  photo:"M2 7h5l2-3h6l2 3h5v13H2zM16 13a4 4 0 1 0-8 0 4 4 0 1 0 8 0",
+  depot:"M12 16V3L6 9m6-6 6 6M3 14v7h18v-7",
+  message:"M4 17a10 8 0 1 1 4 2l-6 2z",
+  couches:"M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5",
   accueil:"M3 11 12 3l9 8v10h-6v-7H9v7H3z",
   tableau:"M3 3h7v10H3zM14 3h7v6h-7zM3 17h7v4H3zM14 13h7v8h-7z",
   dossier:"M2 5h8l2 3h10v12H2zM2 11h20",

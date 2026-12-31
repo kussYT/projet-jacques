@@ -13,6 +13,15 @@ test("A · CDI, mensualité sans taux, reprise du bulletin et suivi privé", asy
   await page.locator('[name="confirmation"]').check();
   await page.locator("button.submit").click();
   await page.waitForURL("**/client/suivi/*", { timeout: 10000 });
+  await expect(page.getByRole("heading",{name:"Suivi de mon dossier",exact:true})).toBeVisible();
+  await page.locator(".pied-mobile").getByText("Documents").click();
+  await expect(page.locator(".mobile-client h1")).toHaveText("Mes justificatifs");
+  await expect(page.locator('input[capture=environment]')).toHaveCount(1);
+  await page.locator(".pied-mobile").getByText("Messages").click();
+  await page.locator('.mobile-client textarea').fill("Test fictif de suivi");
+  await page.locator(".mobile-client form button").click();
+  await expect(page.locator(".mobile-client section")).toContainText("Test fictif de suivi");
+  await page.locator(".details-mobile").click();
   await expect(page.getByTestId("suivi-justificatifs")).toBeVisible();
   expect((await request.get(page.url())).status()).toBe(404);
   await page.locator(".lot-form button").click();
