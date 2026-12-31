@@ -117,7 +117,7 @@ export default async function Suivi({ params }: { params: Promise<{ id: string }
         cabinet={(dossier.cabinet_id||dossier.cabinet_destinataire)==="cabinet-fictif-nord"?"Cabinet fictif Nord":"Cabinet destinataire"}
         statut={dossier.statut} date={euroDate.format(dossier.created_at)}
         evenements={historique.rows.map(e=>({label:libelles[e.type]||e.type,date:euroDate.format(e.date),message:["demande","message_client","identite_a_renvoyer"].includes(e.type)?e.detail:null}))}
-        pieces={cles.filter(cle=>!cle.startsWith("complement_")).map(cle=>({cle,nom:groupes.flatMap(g=>g.slots).find(s=>s.cle===cle)?.libelle||libellePiece(cle),recu:recues.has(cle)}))}
+        pieces={cles.filter(cle=>!cle.startsWith("complement_")).map(cle=>({cle,nom:groupes.flatMap(g=>g.slots).find(s=>s.cle===cle)?.libelle||libellePiece(cle),recu:recues.has(cle),reserve:pieces.rows.find(p=>p.categorie===cle)?.motif_lisibilite,verifiee:!!pieces.rows.find(p=>p.categorie===cle)?.verifiee_le}))}
       />
       <div className="suivi-classique" id="detail-suivi">
       <div className="page-title"><h1>Suivi de mon dossier</h1><p className="intro">{dossier.nom}</p></div>

@@ -47,14 +47,16 @@ export default function Synthese({dates,echeances,compromis,prix,apport,total,ve
   const sansPret = actifs.filter(({op}) => op.nature === "Échéance possible" && op.centimes != null &&
     !proposerRattachement({libelle:op.extrait,montantCentimes:op.centimes},prets).candidats.length);
   const aDemander = prets.filter(pret => !pret.tableauRecu);
-  const pretsSaisis = prets.map(p=>({texte:
+  const source=(id:string|null,page:number|null)=>id&&page?
+    "/courtier?dossier="+encodeURIComponent(dossier)+"&preuve="+encodeURIComponent(id)+"&page="+page:undefined;
+  const pretsSaisis = prets.map(p=>({lien:source(p.fichierTableauId,1),texte:
     "Prêt enregistré · "+p.code+" · "+p.libelle+" · "+euroCentimes(p.mensualiteCentimes)+"/mois · "+(p.tableauRecu?"tableau reçu":"échéancier manquant")}));
   const manques = aDemander.map(p=>({texte:"Prêt "+p.code+" · tableau d’amortissement manquant"}));
-  const detections = echeances.map(e=>({texte:
+  const detections = echeances.map(e=>({lien:source(e.fichierId,e.page),texte:
     "Relevé p. "+e.page+" · "+e.libelle+" · "+(e.montantCentimes===null?"Montant à vérifier":euroCentimes(e.montantCentimes))+" · "+e.statut+" · "+(prets.find(p=>p.id===e.pretId)?.code??"sans rattachement")+(e.alerteAmbiguite?" · "+e.alerteAmbiguite:"")}));
   const points = [
     ...manques,
-    ...compromis.filter(c=>c.illisible).map(c=>({texte:"Compromis"+(c.page?" p. "+c.page:"")+" · "+c.champ+" illisible"})),
+    ...compromis.filter(c=>c.illisible).map(c=>({lien:source(c.fichierId,c.page),texte:"Compromis"+(c.page?" p. "+c.page:"")+" · "+c.champ+" illisible"})),
     ...detections.filter((_,i)=>echeances[i].alerteAmbiguite || echeances[i].fauxPositifPossible),
     ...enAttente.map(({op,f,p,lien})=>({texte:op.nature+" · "+f.nom+" p. "+p.page,lien})),
   ];
@@ -67,7 +69,8 @@ export default function Synthese({dates,echeances,compromis,prix,apport,total,ve
       <div className="reste-pieces"><h2>Justificatifs <small>{total-manquantes.length} sur {total}</small></h2>
         <progress value={total-manquantes.length} max={total||1}/>
         {manquantes.map(cle=><a key={cle} href="#documents"><Icone nom="pieces"/>{intitule(cle)}<span>Manquant</span></a>)}
-        {manquantes.length>0?<a className="button" href="#suivi">Préparer une demande →</a>:<a className="button" href="#documents">Vérifier les pièces →</a>}
+        {manques.map(p=><a href="#banque" key={p.texte}><Icone nom="pieces"/>{p.texte}</a>)}
+        {manquantes.length+manques.length>0?<a className="button" href="#suivi">Préparer une demande →</a>:<a className="button" href="#documents">Vérifier les pièces →</a>}
       </div>
       <div className="aide-revue"><h2><Icone nom="etoile"/> Assistant dossier</h2>
         <strong>{alertes.length+points.length} point(s) à vérifier</strong>
@@ -113,7 +116,7 @@ export default function Synthese({dates,echeances,compromis,prix,apport,total,ve
         <div><dt>Disponible / mois</dt><dd>{euroCentimes(budget)}</dd></div>
       </dl>
       {partiel && <p>Revenus partiellement vérifiés · calcul provisoire, certains mois restent à contrôler.</p>}
-      <small>Hypothèse indicative à 35 % · {manquantes.length} pièce(s) manquante(s)</small>
+      <small>Hypothèse indicative à 35 % · {manquantes.length} pièce(s) de collecte manquante(s) · {manques.length} échéancier(s) non rattaché(s)</small>
     </div>
     <h2>Revue du dossier</h2>
     <div className="revue-rapide" data-testid="bilan-revue">
@@ -125,7 +128,7 @@ export default function Synthese({dates,echeances,compromis,prix,apport,total,ve
     {aDemander.length > 0 && <p>Échéanciers à vérifier avant relance · {aDemander.map(p=>p.code).join(", ")}.</p>}
     {sansPret.length > 0 && <p>{sansPret.length} ligne(s) sans prêt correspondant. Crédit potentiellement non déclaré. Vérifiez les lignes ci-dessous avant de demander un échéancier. Plusieurs lignes peuvent concerner le même prêt.</p>}
     <Imprimer />
-    <Preparer key={manquantes.join(",")} pieces={manquantes.map(cle => intitule(cle))} />
+    <Preparer key={[...manquantes,...aDemander.map(p=>p.id)].join(",")} pieces={[...manquantes.map(cle => intitule(cle)),...aDemander.map(p=>"Tableau d’amortissement · "+p.code)]} />
     <div className="fiche-pdf">
       <h2>Justificatifs en attente</h2>
       <ul>{manquantes.map(cle => <li key={cle}>{intitule(cle)}</li>)}</ul>

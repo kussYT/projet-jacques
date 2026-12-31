@@ -515,3 +515,14 @@
 @media screen and (max-width:40rem) {
   .top .nav-links a {min-height:3.25rem;font-size:.72rem;gap:.15rem}
 }
+
+@media screen and (max-width:40rem) {
+  .top:has(.bascule) {display:grid;grid-template-columns:1fr auto;align-items:center;padding:.5rem .65rem;gap:.45rem}
+  .top:has(.bascule) nav {display:contents}
+  .top:has(.bascule) .nav-links {grid-row:2;grid-column:1/-1}
+  .top:has(.bascule) .brand {font-size:1.24rem;gap:.3rem}
+  .top:has(.bascule) .brand svg {width:1.35rem;height:2rem}
+  .top .bascule {grid-column:2;grid-row:1;margin:0;padding:2px}
+  .top .bascule button {font-size:.74rem;min-height:44px;padding:.25rem .55rem}
+  .top .bascule button svg {display:none}
+}

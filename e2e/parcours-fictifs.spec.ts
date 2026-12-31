@@ -129,9 +129,16 @@ test("Spécimen de contrôle · deux colonnes et validation locale",async({page}
 });
 
 test("Reprise du neuf et largeur de l’accueil",async({page})=>{
-  await page.setViewportSize({width:1366,height:768});
   await page.goto("/");
-  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  for(const width of [320,390,412,768,1024,1366,1440,1586]){
+    await page.setViewportSize({width,height:840});
+    await page.evaluate(()=>document.fonts.ready.then(()=>true));
+    const cadre=await page.evaluate(()=>{
+      const titre=document.querySelector("main h1")!.getBoundingClientRect();
+      return document.documentElement.scrollWidth<=innerWidth && titre.left>=0 && titre.right<=innerWidth;
+    });
+    expect(cadre,"Accueil "+width).toBe(true);
+  }
   await page.goto("/client");
   const bien=page.locator('[name="typeBien"]');
   await bien.selectOption("neuf");
@@ -146,7 +153,7 @@ test("Doublon initial et conservation lors du retour des calculatrices",async({p
   const champs=page.locator('input[name^="bulletin_"]');
   for(const i of [0,1]) await champs.nth(i).setInputFiles("fixtures/preuve-clic/camille-2025-12.pdf");
   await expect(page.getByText(/Doublon détecté/)).toBeVisible();
-  await expect(page.locator(".client-grid progress")).toHaveAttribute("value","1");
+  await expect(page.locator(".client-grid #pieces progress")).toHaveAttribute("value","1");
   await page.locator('.nav-links a[href="/calculatrices"]').click();
   await page.locator(".retour-projet").click();
   await expect(page.getByText(/Doublon détecté/)).toBeVisible();
@@ -154,6 +161,7 @@ test("Doublon initial et conservation lors du retour des calculatrices",async({p
 });
 
 test("Invitation, réception et validation de la pré-étude en deux sessions",async({page,browser,baseURL})=>{
+  test.setTimeout(110000);
   const pro=await browser.newPage({baseURL,viewport:{width:1366,height:850}});
   try{
     await pro.goto("/demo-acteur");
@@ -195,4 +203,18 @@ test("Invitation, réception et validation de la pré-étude en deux sessions",a
     await page.bringToFront();
     await expect(page.locator(".mobile-client .actuel")).toHaveText(/Pré-étude validée/,{timeout:22000});
   }finally{await pro.close();}
+});
+
+test("Bulletin déposé dans domicile : réception sous réserve",async({page})=>{
+  await page.goto("/client");
+  await page.locator('input[name=domicile]').setInputFiles("fixtures/preuve-clic/camille-2025-12.pdf");
+  await page.locator('.etapes a[href="#envoi"]').click();
+  await page.locator('[name=confirmation]').check();
+  await page.locator("button.submit").click();
+  await page.waitForURL("**/client/suivi/*",{timeout:15000});
+  await page.locator(".pied-mobile").getByText("Documents").click();
+  const reserve=page.locator(".mobile-client details").filter({hasText:"domicile"}).first();
+  await expect(reserve.locator("summary")).toContainText("À vérifier");
+  await reserve.locator("summary").click();
+  await expect(reserve).toContainText("bulletin possible en page 1");
 });

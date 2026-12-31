@@ -2,7 +2,7 @@
 import {useFragment} from "../fragment";
 import Icone from "../icones";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { bulletinDemo, estimation, euros } from "@/lib/estimation";
 import { biens, dateParis, situations, tailleDossier, taillePiece } from "@/lib/dossier";
@@ -120,7 +120,7 @@ export default function Formulaire() {
   const versions = useRef(new Map<string,number>());
   const recues = useMemo(()=>{
     const uniques=new Map<string,string>();
-    for(const [cle,hash] of Object.entries(empreintes)) uniques.set(hash,cle);
+    for(const [cle,hash] of Object.entries(empreintes)) if(!uniques.has(hash)) uniques.set(hash,cle);
     return new Set(uniques.values());
   },[empreintes]);
   const doublon=recues.size<Object.keys(empreintes).length;
@@ -244,7 +244,7 @@ export default function Formulaire() {
     setBrouillonMsg("Brouillon local repris (reprise après coupure).");
   };
 
-  const marquerRempli = async (cle:string, rempli:boolean, fichier?:File) => {
+  const marquerRempli = useCallback(async (cle:string, rempli:boolean, fichier?:File) => {
     const version=(versions.current.get(cle)??0)+1;
     versions.current.set(cle,version);
     let hash="";
@@ -258,12 +258,13 @@ export default function Formulaire() {
     }
     if(versions.current.get(cle)!==version) return;
     changerEmpreintes(prev=>{
+      if(!hash && !prev[cle]) return prev;
       const next={...prev};
       if(hash) next[cle]=hash;
       else delete next[cle];
       return next;
     });
-  };
+  },[]);
 
   const groupesParOrganisation = {
     personne: groupes.filter((g) => g.organisation === "personne"),
@@ -291,6 +292,10 @@ export default function Formulaire() {
       onSubmit={async (event) => {
         event.preventDefault();
         if (envoi) return;
+        if(doublon){
+          setErreur("Un fichier apparaît plusieurs fois. Retourne aux justificatifs pour retirer la copie.");
+          return;
+        }
         setErreur("");
         const form = new FormData(event.currentTarget);
         const slots = groupes.flatMap((g) => g.slots);
@@ -483,6 +488,7 @@ export default function Formulaire() {
                         key={slot.cle}
                         categorie={slot.cle}
                         libelle={slot.libelle}
+                        doublon={!!empreintes[slot.cle]&&!recues.has(slot.cle)}
                         onChangeFilled={marquerRempli}
                       />
                     ))}
