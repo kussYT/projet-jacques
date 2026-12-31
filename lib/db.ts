@@ -8,6 +8,7 @@ const pool = new Pool({
 let schemaReady: Promise<unknown> | undefined;
 
 export async function database() {
+  if (process.env.EPURE_PUBLIC_DEMO === "true") throw new Error("Base interdite en démonstration publique.");
   schemaReady ??= pool.query(`
     CREATE TABLE IF NOT EXISTS invitations_projet (
       empreinte text PRIMARY KEY, cabinet text NOT NULL, auteur text NOT NULL,
