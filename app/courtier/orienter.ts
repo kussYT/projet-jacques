@@ -12,7 +12,7 @@ export async function orienter(dossier: string, question: string) {
   const local = classerQuestion(question);
   if (local === "decision") return {choix:local, ia:false};
   const config = lireConfigOllama();
-  if (config.active) {
+  if (config.active && /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?\/?$/.test(config.url)) {
     try {
       const rep = await fetch(config.url + "/api/chat", {
         method: "POST", redirect: "error", signal: AbortSignal.timeout(6000),

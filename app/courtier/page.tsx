@@ -263,7 +263,10 @@ export default async function Courtier({
 
 
         {selection && resultat && <div className="details">
-          <Synthese echeances={echeances} compromis={compromis} dates={[selection.debut_cdi, ...(selection.nom_coemprunteur ? [selection.debut_cdi_co] : [])]} prix={Number(selection.prix)} apport={Number(selection.apport)} total={new Set<string>([...manquantes,...pieces.map(p=>p.categorie).filter(c=>!c.startsWith("complement_"))]).size} verrouille={verrouille} revues={revues} prets={prets} baseMensuelle={revenuFoyer} partiel={foyerEstime?.source === "partiel"} key={selection.id} nom={selection.nom} dossier={selection.id} lot={lot} revenu={Number(selection.revenu) + Number(selection.revenu_coemprunteur)} charges={Number(selection.charges)} manquantes={manquantes} />
+          <Synthese commissions={commissions} personnes={[
+            {nom:nomEmprunteur,base:retenu,declare:Number(selection.revenu),origine:selection.revenu_fiscal!=null?"Fiscal saisi":retenuHumainEmp?.retenuCentimes!=null?"Moyenne contrôlée":selection.revenu_retenu!=null?"Saisie courtier":"Déclaré",mois:retenuHumainEmp?.mois.filter(m=>m.entreDansCalcul).map(m=>m.periode)??[]},
+            ...(nomCo?[{nom:nomCo,base:retenuCo,declare:Number(selection.revenu_coemprunteur),origine:selection.revenu_fiscal_co!=null?"Fiscal saisi":retenuHumainCo?.retenuCentimes!=null?"Moyenne contrôlée":"Déclaré",mois:retenuHumainCo?.mois.filter(m=>m.entreDansCalcul).map(m=>m.periode)??[]}]:[])
+          ]} echeances={echeances} compromis={compromis} dates={[selection.debut_cdi, ...(selection.nom_coemprunteur ? [selection.debut_cdi_co] : [])]} prix={Number(selection.prix)} apport={Number(selection.apport)} total={new Set<string>([...manquantes,...pieces.map(p=>p.categorie).filter(c=>!c.startsWith("complement_"))]).size} verrouille={verrouille} revues={revues} prets={prets} baseMensuelle={revenuFoyer} partiel={foyerEstime?.source === "partiel"} key={acteur.code+":"+selection.id} nom={selection.nom} dossier={selection.id} lot={lot} revenu={Number(selection.revenu) + Number(selection.revenu_coemprunteur)} charges={Number(selection.charges)} manquantes={manquantes} />
           <section className="resume">
             <div className="resume-entete">
               <div>

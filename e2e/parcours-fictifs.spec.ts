@@ -49,10 +49,33 @@ test("B et C · relecture et crédits distincts sur ordinateur", async ({page, r
   const aideC=page.locator(".assistant");
   for(const [question,attendu] of [["Quels crédits ?","P-ALPHA-8841"],["Quelles pièces manquent ?","P-BETA-8842"],["Quelles anomalies ?","parcelle illisible"]]){
     await aideC.locator("input").fill(question);
-    await aideC.locator("button").click();
+    await aideC.locator("button[type=submit]").click();
     await expect(aideC).toContainText(attendu);
   }
+  const poser=async(q:string)=>{
+    const n=await aideC.locator("article").count();
+    await aideC.locator("input").fill(q);
+    await aideC.locator("input").press("Enter");
+    await expect(aideC.locator("article")).toHaveCount(n+1);
+    return aideC.locator("article").last();
+  };
+  await expect(await poser("Quelles commissions ?")).toContainText(/8,50/);
+  await poser("Quels crédits ?");
+  await expect(await poser("D’où vient cette mensualité ?")).toContainText("Précisez");
+  const beta=await poser("Beta");
+  await expect(beta).toContainText("P-BETA-8842");
+  await expect(beta).not.toContainText("ALPHA");
+  await expect(await poser("D’où vient cette mensualité ?")).toContainText("P-BETA-8842");
+  await page.setViewportSize({width:1366,height:768});
+  await expect(aideC.locator("input")).toBeInViewport();
+  await page.setViewportSize({width:390,height:844});
+  await page.locator(".ouvrir-chat").click();
+  await expect(aideC.locator("input")).toBeFocused();
+  await aideC.locator("input").press("Escape");
+  await expect(aideC).toBeHidden();
+  await page.setViewportSize({width:1440,height:960});
   await page.goto("/courtier?dossier=" + ab);
+  await expect(aideC.locator("article")).toHaveCount(0);
   await page.locator('a[href*="preuve=' + fichier + '"][href*="focus="]').first().click();
   const preuve = page.locator(".preuve-panneau");
   await expect(preuve).toContainText("Jordan Leroy");
@@ -70,9 +93,15 @@ test("B et C · relecture et crédits distincts sur ordinateur", async ({page, r
   const assistant = page.locator(".assistant");
   async function demander(question:string) {
     await assistant.locator("input").fill(question);
-    await assistant.locator("button").click();
+    await assistant.locator("button[type=submit]").click();
     await expect(assistant.locator("input")).toBeEnabled();
   }
+  await demander("Quels revenus mensuels retenus pour le foyer ?");
+  await expect(assistant.locator("article").last()).toContainText(test.info().project.name==="mobile-iphone"?/4.?631/:/4.?632/);
+  await demander("Et Jordan ?");
+  await expect(assistant.locator("article").last()).toContainText("Jordan");
+  await demander("Quelle source ?");
+  await expect(assistant.locator("article").last().locator('a[href*="preuve='+fichier+'"]')).toHaveCount(1);
   await demander("Quels sont les salaires ?");
   const source = assistant.locator('a[href*="preuve=' + fichier + '"]').filter({hasText:"2026-01"}).first();
   await expect(source).toContainText(test.info().project.name === "mobile-iphone" ? /Relecture courtier 2.?201/ : /Relecture courtier 2.?202/);
@@ -82,7 +111,7 @@ test("B et C · relecture et crédits distincts sur ordinateur", async ({page, r
   await expect(assistant).toContainText("Pièces manquantes");
   await demander("Faut-il accepter le crédit ?");
   await expect(assistant).toContainText("La décision de financement");
-  await expect(assistant.locator("a")).toHaveCount(0);
+  await expect(assistant.locator("article").last().locator("a")).toHaveCount(0);
 });
 
 test("B · suivi séparé, agent public sans date, plusieurs comptes et photo floue", async ({ page }) => {
