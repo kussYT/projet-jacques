@@ -1,4 +1,5 @@
 "use client";
+import {useRouter} from "next/navigation";
 import {useState,useRef} from "react";
 import Icone from "../../../icones";
 import {useFragment} from "../../../fragment";
@@ -8,6 +9,7 @@ import {publier} from "./message";
 type Piece={cle:string;nom:string;recu:boolean};
 type Props={id:string;nom:string;prix:number;statut:string;cabinet:string;date:string;personnes:string[];pieces:Piece[];evenements:{label:string;date:string;message:string|null}[]};
 export default function SuiviMobile({id,nom,prix,statut,cabinet,date,personnes,pieces,evenements}:Props){
+  const router=useRouter();
   const hash=useFragment();
   const vue=hash==="#pieces"?1:hash==="#messages"?2:0;
   const [filtre,choisir]=useState(0);
@@ -57,7 +59,7 @@ export default function SuiviMobile({id,nom,prix,statut,cabinet,date,personnes,p
       <p role="status">{busy?"Envoi…":info}</p>
     </>:<section><h2>{cabinet}</h2>
       {evenements.filter(e=>e.message).map((e,i)=><p key={i}><small>{e.label} · {e.date}</small>{e.message}</p>)}
-      <form onSubmit={async e=>{e.preventDefault();const form=e.currentTarget;attendre(true);try{await publier(id,new FormData(form));form.reset();notifier("Message ajouté au dossier.");}catch{notifier("Envoi impossible.");}finally{attendre(false);}}}>
+      <form onSubmit={async e=>{e.preventDefault();const form=e.currentTarget;attendre(true);try{await publier(id,new FormData(form));form.reset();location.hash="messages";router.refresh();notifier("Message ajouté au dossier.");}catch{notifier("Envoi impossible.");}finally{attendre(false);}}}>
         <label>Message fictif au courtier<textarea required name="texte" maxLength={1000}/></label>
         <button disabled={busy}>Envoyer</button><p role="status">{info}</p>
       </form></section>}

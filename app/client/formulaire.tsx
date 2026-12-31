@@ -41,6 +41,7 @@ type Brouillon = {
   coemprunteur: boolean;
   revenuCoemprunteur: number;
   situationFamiliale: string;
+  typeBien: string;
   cabinet: string;
   nbCredits: number;
   tauxSaisi?: string;
@@ -62,6 +63,7 @@ const defauts: Brouillon = {
   coemprunteur: false,
   revenuCoemprunteur: 0,
   situationFamiliale: "concubinage",
+  typeBien: "ancien",
   cabinet: "cabinet-fictif-nord",
   nbCredits: 0,
   compteJoint: false,
@@ -96,6 +98,16 @@ export default function Formulaire() {
   const [coemprunteur, setCoemprunteur] = useState(defauts.coemprunteur);
   const [revenuCoemprunteur, setRevenuCoemprunteur] = useState(defauts.revenuCoemprunteur);
   const [situationFamiliale, setSituationFamiliale] = useState(defauts.situationFamiliale);
+  const [typeBien, setTypeBien] = useState(defauts.typeBien);
+  useEffect(() => {
+    function avertir(event: BeforeUnloadEvent) {
+      if (!Array.from(document.querySelectorAll<HTMLInputElement>('.client-grid input[type=file]')).some(input => input.files?.length)) return;
+      event.preventDefault();
+      event.returnValue = true;
+    }
+    window.addEventListener("beforeunload", avertir);
+    return () => window.removeEventListener("beforeunload", avertir);
+  }, []);
   const [cabinet, setCabinet] = useState(defauts.cabinet);
   const [nom, setNom] = useState(defauts.nom);
   const [nomEmprunteur, setNomEmprunteur] = useState(defauts.nomEmprunteur);
@@ -188,7 +200,7 @@ export default function Formulaire() {
       coemprunteur,
       revenuCoemprunteur,
       situationFamiliale,
-      cabinet,
+      typeBien, cabinet,
       nbCredits,
       tauxSaisi, nbEmp, nbCo, avisCommun, compteJoint,
       ...patch,
@@ -213,6 +225,7 @@ export default function Formulaire() {
     setCoemprunteur(data.coemprunteur);
     setRevenuCoemprunteur(data.revenuCoemprunteur);
     setSituationFamiliale(data.situationFamiliale);
+    setTypeBien(data.typeBien);
     setCabinet(data.cabinet);
     setNbCredits(data.nbCredits ?? 0);
     setNbEmp(data.nbEmp ?? 1);
@@ -312,7 +325,7 @@ export default function Formulaire() {
               {Object.entries(cabinetsDemo).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
             </select>
           </label>
-          <label>Type de bien<select name="typeBien">
+          <label>Type de bien<select name="typeBien" value={typeBien} onChange={e=>{setTypeBien(e.target.value);persister({typeBien:e.target.value});}}>
             {Object.entries(biens).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
           </select></label>
           <label>Situation professionnelle de l’emprunteur<select name="situation" value={situation} onChange={(event) => { setSituation(event.target.value); persister({ situation: event.target.value }); }}>

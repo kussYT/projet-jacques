@@ -52,3 +52,9 @@ jobs:
       - name: Recette Phase 7 points d’arrêt (unitaires)
         if: hashFiles('lib/recette-points-arret.test.mjs') != ''
         run: node --test --experimental-strip-types lib/recette-points-arret.test.mjs
+
+      - name: Tests métier complets
+        run: node --experimental-strip-types --test lib/*.test.mjs
+      - name: Recette locale sur données fictives
+        if: github.event.pull_request.number == 26
+        run: bash scripts/run-recette-phase7.sh

@@ -54,7 +54,6 @@ export default function Navigation({role,profil}:{role:string;profil:string}) {
         </div>
         {pro && <Link href="/demo-acteur" className="profil"><b aria-hidden="true">{profil.slice(0,1)}</b><span>{profil}</span></Link>}
       </nav>
-    </header>
     <div className="bascule" role="group" aria-label="Changer de vue de démonstration">
       {([["client","Client","client-demo","/client"],["courtier","Courtier","courtier-nord","/courtier"]] as const).map(([icone,nom,code,url])=>{
         const actif=!special && (icone==="courtier"?pro&&role!=="client"&&role!=="agence":!pro&&role==="client");
@@ -67,6 +66,6 @@ export default function Navigation({role,profil}:{role:string;profil:string}) {
           <button type="submit" aria-pressed={actif} disabled={actif}><Icone nom={icone}/>{nom}</button>
         </form>;
       })}
-    </div>
+    </div></header>
   </>;
 }

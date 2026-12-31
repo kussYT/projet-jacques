@@ -119,3 +119,15 @@ test("Spécimen de contrôle · deux colonnes et validation locale",async({page}
   await page.setViewportSize({width:390,height:844});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
+
+test("Reprise du neuf et largeur de l’accueil",async({page})=>{
+  await page.setViewportSize({width:1366,height:768});
+  await page.goto("/");
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await page.goto("/client");
+  const bien=page.locator('[name="typeBien"]');
+  await bien.selectOption("neuf");
+  await page.reload();
+  await page.locator(".reprendre").click();
+  await expect(bien).toHaveValue("neuf");
+});

@@ -55,7 +55,7 @@ export default async function CabinetPage() {
   return (
     <>
       <div className="page-title">
-        <h1>Espace cabinet</h1>
+        <h1>Espace cabinet</h1><p>Paramètres de démonstration. Aucune connexion externe à la messagerie ou au calendrier.</p>
         <p className="muted">{acteur.label} · <Link href="/demo-acteur">changer d’acteur</Link></p>
       </div>
 

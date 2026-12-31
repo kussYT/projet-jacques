@@ -1,5 +1,6 @@
 import Tableau from "./tableau";
 import { libelleSlot } from "@/lib/checklist-pieces";
+import ActualiserSuivi from "../client/suivi/[id]/actualiser";
 import Synthese from "./synthese";
 import { exigerAccesDemo } from "@/lib/acces-demo";
 import { lireActeurDemo } from "@/lib/acteur-demo";
@@ -248,6 +249,7 @@ export default async function Courtier({
         <h1>{selection ? selection.nom : "Dossiers clients"} {selection&&<span className="statut">{selection.statut}</span>}</h1>
         {!selection && <p className="muted">Sélectionnez un dossier pour vérifier les pièces et préparer le suivi.</p>}
       </div>}
+      <ActualiserSuivi/>
       {!selection ? <Tableau nomProfil={acteur.code==="courtier-nord"?"Jacques":acteur.label} moisActuel={new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Paris"}).format(new Date()).slice(0,7)}  clients={vue==="clients"} dossiers={rows.map(row=>({
         id:row.id, nom:vue==="clients" ? [row.nom_emprunteur,row.nom_coemprunteur].filter(Boolean).join(" & ")||row.nom : row.nom, statut:row.statut, prix:Number(row.prix),
         mois:new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Paris"}).format(row.created_at).slice(0,7), bien:row.type_bien==="neuf"?"Neuf":row.type_bien==="ancien"?"Ancien":"Immobilier", apport:Number(row.apport),

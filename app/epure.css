@@ -503,3 +503,15 @@
   .bureau .lignes-epure .personne b {font-weight:600}
   .bureau .lignes-epure button span {min-width:0}
 }
+
+@media screen {
+  main .accueil {width:100%;max-width:100%;margin:0 0 1.5rem;padding:clamp(1.25rem,4vw,4rem)}
+  .top .bascule {position:static;width:fit-content;margin:.5rem auto;box-shadow:none}
+  .top .bascule button {padding:.45rem .65rem;gap:.3rem;font-size:.8rem}
+}
+@media screen and (min-width:60rem) {
+  .top:has(.bascule) nav {min-height:calc(100dvh - 5rem);height:auto}
+}
+@media screen and (max-width:40rem) {
+  .top .nav-links a {min-height:3.25rem;font-size:.72rem;gap:.15rem}
+}
