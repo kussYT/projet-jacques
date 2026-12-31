@@ -45,7 +45,7 @@ function repondre(question:string,choix:string,avant:Sujet|undefined,index:Index
     return court("Quelle mensualité ? Précisez "+codes.join(" ou ")+".",{type});
   if(type==="bases"&&preuve)type="revenus";
   const moisFiltre=periode??(preuve?avant?.mois:undefined);
-  const sujet:Sujet={type,personne:type==="bases"||type==="revenus"?personne:undefined,code:type==="credits"?code:undefined,mois:type==="revenus"?moisFiltre:undefined};
+  const sujet:Sujet={type,personne:type==="bases"||type==="revenus"||type==="anciennete"?personne:undefined,code:type==="credits"||type==="pieces"?code:undefined,mois:type==="revenus"?moisFiltre:undefined};
   let lignes=index[type];
   if(type==="bases"||type==="revenus"){
     if(personne!=null)lignes=lignes.filter(e=>e.personne===personne);
@@ -58,7 +58,7 @@ function repondre(question:string,choix:string,avant:Sujet|undefined,index:Index
   }
   if(type==="mensualite")lignes=[...lignes.slice(0,2),...index.bases.slice(0,1)];
   if(type==="comptes")lignes=[...lignes,...index.commissions];
-  if(type==="pieces"&&prets[0])lignes=lignes.filter(e=>e.texte.includes(prets[0]));
+  if(type==="pieces"&&code)lignes=lignes.filter(e=>e.texte.includes(code));
   if(preuve&&type==="revenus"&&!periode&&(avant?.type==="bases"||choix==="bases")){
     const retenues=lignes.filter(e=>e.inclus);
     if(!retenues.length)return {question,titre:"Aucun bulletin retenu comme preuve de cette base. Vérifiez la saisie.",sujet,lignes:index.bases.filter(e=>personne==null||e.personne===personne)};

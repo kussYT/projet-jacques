@@ -308,6 +308,11 @@ export function documenter(texte:string,type:TypePieceAnalyse,bruts:Partial<Cham
   for(const cle of Object.keys(champs) as (keyof ChampsIa)[]){
     const montant=champs[cle];
     if(typeof montant!=="number"||cle==="anneeFiscale")continue;
+    if(type!=="bulletin"&&type!=="fiscal"){
+      // Hors périmètre de la vérification monétaire : garder le script seul.
+      champs[cle]=null;
+      continue;
+    }
     const preuve=preuveMontant(texte,cle);
     const periode=type==="bulletin"?champs.mois:type==="fiscal"?String(champs.anneeFiscale):null;
     if(!preuve||preuve.centimes!==montant||preuve.periode!==periode){
@@ -365,8 +370,8 @@ export function reconcilierPage(page: PageLue, ia: LectureIa): PageReconcilee {
     let valeur: string | number | null;
 
     const preuve=ia.preuves?.[champ];
-    const divergence=ia.reserves?.includes(champ)|| (preuve && (
-      (page.mois!=null && preuve.periode!==page.mois) ||
+    const divergence=(typeof iaVal==="number" && champ!=="anneeFiscale" && !preuve) || ia.reserves?.includes(champ)|| (preuve && (
+      (preuve.periode.length===4 ? String(page.anneeFiscale)!==preuve.periode : page.mois!==preuve.periode) ||
       (ia.champs.titulaire && page.titulaire && !egal(page.titulaire,ia.champs.titulaire))));
     if(divergence){
       statut="desaccord";

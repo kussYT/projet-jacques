@@ -55,6 +55,8 @@ jobs:
 
       - name: Tests métier complets
         run: node --experimental-strip-types --test lib/*.test.mjs
+      - name: Corpus IA V2 sans modèle
+        run: node --experimental-strip-types scripts/benchmark-ia-v2.mjs
       - name: Recette locale sur données fictives
         if: github.event.pull_request.number == 26
         run: bash scripts/run-recette-phase7.sh
