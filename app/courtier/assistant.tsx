@@ -36,6 +36,8 @@ function repondre(question:string,choix:string,avant:Sujet|undefined,index:Index
   if(type==="mensualite" && (code||avant?.type==="credits"&&suite)) type="credits";
   if(type==="mensualite" && /cette|d ou/.test(q)&&!avant&&!code)return court("De quelle mensualité parlez-vous ? Précisez le prêt ou la capacité disponible.");
   if(!type)return court("Précisez le revenu, la pièce ou le crédit à rechercher.",avant);
+  if((role!=null||personnes.length)&&!["bases","revenus","anciennete"].includes(type))
+    return court("Ce résultat n’est pas ventilé par personne. Précisez le revenu ou le prêt à vérifier.");
   if(/\bbrut\b/.test(q))return court("Salaire brut non indexé. Consultez le bulletin original.");
   if(type==="credits"&&!code&&codes.length>1&&(preuve||/cette mensualite|ce pret/.test(q)))
     return court("Quelle mensualité ? Précisez "+codes.join(" ou ")+".",{type});
@@ -47,11 +49,12 @@ function repondre(question:string,choix:string,avant:Sujet|undefined,index:Index
     if(personne!=null)lignes=lignes.filter(e=>e.personne===personne);
     if(moisFiltre)lignes=lignes.filter(e=>e.mois?.endsWith(moisFiltre));
   }
+  if(type==="anciennete"&&personne!=null)lignes=lignes.filter((_,i)=>i===personne);
   if(type==="credits"&&code)lignes=lignes.filter(e=>e.code===code);
-  if(type==="mensualite")lignes=lignes.slice(0,2);
+  if(type==="mensualite")lignes=[...lignes.slice(0,2),...index.bases.slice(0,1)];
   if(type==="comptes")lignes=[...lignes,...index.commissions];
   if(type==="pieces"&&prets[0])lignes=lignes.filter(e=>e.texte.includes(prets[0]));
-  if(preuve&&type==="revenus"&&avant?.type==="bases"){
+  if(preuve&&type==="revenus"&&!periode&&(avant?.type==="bases"||choix==="bases")){
     const retenues=lignes.filter(e=>e.inclus);
     if(!retenues.length)return {question,titre:"Aucun bulletin retenu comme preuve de cette base. Vérifiez la saisie.",sujet,lignes:index.bases.filter(e=>personne==null||e.personne===personne)};
     lignes=retenues;
@@ -59,10 +62,16 @@ function repondre(question:string,choix:string,avant:Sujet|undefined,index:Index
   return {question,titre:rubriques[type],sujet,lignes:lignes.length?lignes:[{texte:"Aucune donnée correspondante indexée. Un contrôle manuel reste nécessaire."}]};
 }
 
-export default function Assistant({dossier,index,noms,codes}:{dossier:string;index:Index;noms:string[];codes:string[]}){
+export default function Assistant({profil,dossier,index,noms,codes}:{profil:string;dossier:string;index:Index;noms:string[];codes:string[]}){
   const [fil,modifier]=useState<Tour[]>([]);
   const [attente,bloquer]=useState(false);
   const [ouvert,ouvrir]=useState(false);
+  useEffect(()=>{
+    const large=window.matchMedia("(min-width:1200px)");
+    function fermerSurBureau(){if(large.matches)ouvrir(false);}
+    large.addEventListener("change",fermerSurBureau);
+    return ()=>large.removeEventListener("change",fermerSurBureau);
+  },[]);
   const liste=useRef<HTMLDivElement>(null), champ=useRef<HTMLInputElement>(null), bouton=useRef<HTMLButtonElement>(null);
   useEffect(()=>{
     if(ouvert)champ.current?.focus();
@@ -72,8 +81,15 @@ export default function Assistant({dossier,index,noms,codes}:{dossier:string;ind
   function fermer(){ouvrir(false);bouton.current?.focus();}
   return <>
     <button className="ouvrir-chat" ref={bouton} aria-expanded={ouvert} aria-controls="assistant" onClick={()=>ouvrir(!ouvert)}>Assistant dossier</button>
-    <aside className="assistant" id="assistant" aria-label="Assistant dossier" data-ouvert={ouvert}
-      onKeyDown={e=>{if(e.key==="Escape")fermer();}}>
+    <aside role={ouvert?"dialog":"complementary"} aria-modal={ouvert||undefined} className="assistant" id="assistant" aria-label="Assistant dossier" data-ouvert={ouvert}
+      onKeyDown={e=>{
+        if(e.key==="Escape"&&ouvert)fermer();
+        if(e.key!=="Tab"||!ouvert)return;
+        const cibles=Array.from(e.currentTarget.querySelectorAll<HTMLElement>("button:enabled,input:enabled,a[href]")).filter(el=>el.getClientRects().length);
+        const premier=cibles[0],dernier=cibles.at(-1);
+        if(e.shiftKey&&e.target===premier){e.preventDefault();dernier?.focus();}
+        else if(!e.shiftKey&&e.target===dernier){e.preventDefault();premier?.focus();}
+      }}>
       <header><Icone nom="etoile"/>Assistant dossier<button className="fermer-chat" type="button" onClick={fermer} aria-label="Fermer">×</button></header>
       <div className="conversation" role="log" ref={liste}>
       {!fil.length&&<p>Interrogez les revenus, les crédits ou les justificatifs. Les réponses s’appuient sur ce dossier.</p>}
@@ -89,11 +105,12 @@ export default function Assistant({dossier,index,noms,codes}:{dossier:string;ind
         if(!question||attente)return;
         bloquer(true);
         try{
-          const {choix,ia}=await orienter(dossier,question);
+          const {choix,ia}=await orienter(dossier,question,profil);
+          if(choix==="profil"){modifier([]);location.reload();return;}
           const tour=repondre(question,choix,fil.at(-1)?.sujet,index,noms,codes);
           modifier([...fil,{...tour,ia}]);
           if(champ.current)champ.current.value="";
-        }catch{modifier([...fil,{question,titre:"Recherche indisponible. Rechargez le dossier.",lignes:[]}]);}
+        }catch{modifier([{question:"",titre:"Accès ou recherche indisponible. Rechargez le dossier.",lignes:[]}]);}
         finally{bloquer(false);requestAnimationFrame(()=>champ.current?.focus());}
       }}>
         <label><span className="hors-ecran">Interroger le dossier</span><input ref={champ} autoComplete="off" name="question" list="idees" disabled={attente} maxLength={300} required placeholder="Interroger le dossier"/></label>

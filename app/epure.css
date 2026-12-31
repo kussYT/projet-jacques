@@ -541,14 +541,14 @@
   .assistant .fermer-chat,.ouvrir-chat {display:none}
   .assistant .fermer-chat {margin-left:auto}
 }
-@media screen and (min-width:80rem) {
+@media screen and (min-width:1200px) {
   main:has(#assistant) {padding-right:calc(clamp(20rem,25vw,26rem) + 1.4rem)}
   .courtier:has(#assistant) .resume-finance {grid-template-columns:1fr}
   .courtier:has(#assistant) .aide-revue {grid-column:auto;grid-row:auto}
-  .courtier:has(#assistant) .details:has(.synthese) {display:flex;flex-direction:column;min-width:0}
+  .courtier:has(#assistant) .details:has(.synthese) {display:flex;flex-direction:column;align-items:stretch;min-width:0}
   .courtier:has(#assistant) .details>* {min-width:0;max-width:100%}
 }
-@media screen and (max-width:79.99rem) {
+@media screen and (max-width:1199.99px) {
   .ouvrir-chat,.assistant .fermer-chat {display:block}
   .aide-revue .assistant {inset:auto 0 0 auto;width:min(100%,29rem);height:85dvh;border-radius:1rem 1rem 0 0;padding-bottom:calc(1rem + env(safe-area-inset-bottom));box-shadow:0 -1rem 3rem #14274030}
   .aide-revue .assistant[data-ouvert=false] {display:none}

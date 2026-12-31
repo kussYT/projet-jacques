@@ -1,3 +1,11 @@
+# Sprint assistant courtier · PR 26
+
+Base dcf70ff. [Premier passage sur 5cbfaec](https://github.com/kussYT/projet-jacques/actions/runs/52961195434) · 145 métier et 68 garde-fous réussis. 39/42 Chrome avant adaptation du parcours relevé au tiroir et séparation du test ordinateur du zoom mobile.
+
+Historique en mémoire de la vue, lié au profil et au dossier. Actualisation complète efface le fil. Les calculs restent ceux de la synthèse. Une moyenne vérifiée renvoie aux bulletins concordants retenus. Les déclarations et saisies sans preuve ne sont pas certifiées. Les commissions sont des lignes et ne sont pas déduites à nouveau. Aucun avis de financement.
+
+Recette sur base jetable avec scripts/run-recette-phase7.sh. Consulter le dernier run de la PR pour le verdict. Chrome émulé et viewport bureau. Ollama facultatif sur boucle locale uniquement, non mesuré. Aucune donnée réelle, aucun envoi, aucune mise en production.
+
 # Recette fictive Jacques · JACQ-97 / JACQ-74
 
 Base a6e1df2. Démo ouverte, rôles simulés. Le suivi créé dans ce navigateur dépend d’un cookie de session par dossier. Les anciens liens seuls ne suffisent plus. Prévoir une reprise contrôlée avant usage multi-appareils.

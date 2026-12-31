@@ -7,7 +7,7 @@ import Preparer from "./preparer";
 import Imprimer from "./imprimer";
 import Assistant from "./assistant";
 import { libelleSlot } from "@/lib/checklist-pieces";
-import { controlesDossier, euroCentimes, type LotLu } from "@/lib/lecture-dossier";
+import { preuveBulletin, controlesDossier, euroCentimes, type LotLu } from "@/lib/lecture-dossier";
 
 function intitule(cle: string) {
   const personne = cle.startsWith("co_") ? "Co-emprunteur" : /^(joint|commun|credit)_/.test(cle) ? "Foyer" : "Emprunteur";
@@ -19,6 +19,7 @@ function intitule(cle: string) {
 }
 
 type Props = {
+  profil:string;
   personnes: {nom:string;base:number|null|undefined;declare:number;origine:string;mois:string[]}[];
   commissions: Awaited<ReturnType<typeof import("@/lib/credits-dossier").commissionsDuDossier>>;
   dates: (string|null|undefined)[];
@@ -27,7 +28,7 @@ type Props = {
   compromis: Awaited<ReturnType<typeof import("@/lib/credits-dossier").compromisDuDossier>>;
  prix:number; apport:number; total:number; verrouille: boolean; revues: RevueNet[]; prets: PretEncours[]; baseMensuelle: number; partiel: boolean; nom: string; dossier: string; lot: LotLu | null; revenu: number; charges: number; manquantes: string[] };
 
-export default function Synthese({personnes,commissions,dates,echeances,compromis,prix,apport,total,verrouille, revues, prets, baseMensuelle, partiel, nom, dossier, lot, revenu, charges, manquantes}: Props) {
+export default function Synthese({profil,personnes,commissions,dates,echeances,compromis,prix,apport,total,verrouille, revues, prets, baseMensuelle, partiel, nom, dossier, lot, revenu, charges, manquantes}: Props) {
   const pages = (lot?.fichiers ?? []).flatMap(f => f.pages.map(p => ({
     f, p, lien: `/courtier?dossier=${dossier}&preuve=${f.id}&page=${p.page}`,
   })));
@@ -80,7 +81,7 @@ export default function Synthese({personnes,commissions,dates,echeances,compromi
         {points.slice(0,2).map((p,i)=><div className="attention" key={i}><Icone nom="alerte"/>{p.texte}</div>)}
         {alertes.slice(0,Math.max(0,2-points.length)).map((alerte,i)=><div className="attention" key={i}><Icone nom="alerte"/><strong>{alerte.motif}</strong><p>{alerte.nom} · page {alerte.page}</p><a href={`/courtier?dossier=${dossier}&preuve=${alerte.fichier}&page=${alerte.page}`}>Consulter la pièce</a></div>)}
         {alertes.length+points.length>2 && <a href="#controles">Tous les points de contrôle</a>}
-    <Assistant dossier={dossier} noms={personnes.map(p=>p.nom)} codes={prets.map(p=>p.code)} index={{
+    <Assistant profil={profil} dossier={dossier} noms={personnes.map(p=>p.nom)} codes={prets.map(p=>p.code)} index={{
       bases:[
         {texte:"Foyer · base mensuelle "+euroCentimes(Math.round(baseMensuelle*100))+(partiel?" · vérification partielle":"")+" · déclaré "+euroCentimes(Math.round(revenu*100))},
         ...personnes.map((p,i)=>({personne:i,texte:p.nom+" · "+(p.base==null?"montant absent":euroCentimes(Math.round(p.base*100)))+" · "+p.origine+(p.origine==="Moyenne contrôlée"?" sur "+p.mois.join(", "):"")+" · déclaré "+euroCentimes(Math.round(p.declare*100))}))
@@ -88,7 +89,7 @@ export default function Synthese({personnes,commissions,dates,echeances,compromi
       commissions:commissions.map(c=>({texte:"Commission d’intervention · "+(c.montant_centimes==null?"montant absent":euroCentimes(Number(c.montant_centimes)))+" · "+(c.date??"date à vérifier")+" · "+c.libelle+" · "+(c.decision_courtier||"détectée, à vérifier")+" · p. "+c.page,lien:source(c.fichier_id,c.page)})),
       revenus: pages.filter(({f}) => f.type === "bulletin").map(({f,p,lien}) => {
         const revue = revues.find(v => v.fichier_id === f.id && v.page === p.page);
-        const personne = f.personneRole === "coemprunteur" ? "Co-emprunteur" : f.personneRole==="emprunteur"?"Emprunteur":"Titulaire à vérifier";
+        const personne = f.personneRole === "coemprunteur" ? "Co-emprunteur" : (f.personneRole??"emprunteur")==="emprunteur"?"Emprunteur":"Titulaire à vérifier";
         const valeurs = [
           revue?.montant_centimes != null ? "Relecture courtier " + euroCentimes(revue.montant_centimes) : "À vérifier",
           p.netImposable != null && "Net imposable lu " + euroCentimes(p.netImposable),
@@ -96,8 +97,10 @@ export default function Synthese({personnes,commissions,dates,echeances,compromi
           p.netVerse != null && "Versé " + euroCentimes(p.netVerse),
           p.cumulAnnuel != null && "Cumul annuel " + euroCentimes(p.cumulAnnuel),
         ].filter(Boolean);
-        const titulaire=f.personneRole==="coemprunteur"?personnes[1]:f.personneRole==="emprunteur"?personnes[0]:undefined;
-        return {inclus:!!(p.mois&&titulaire?.origine==="Moyenne contrôlée"&&titulaire.mois.includes(p.mois)&&revue?.montant_centimes!=null),personne:f.personneRole==="coemprunteur"?1:f.personneRole==="emprunteur"?0:undefined,mois:p.mois??undefined,texte:[personne, p.titulaire || "Titulaire à vérifier", p.mois || "Mois à préciser", ...valeurs, f.nom + " p. " + p.page].join(" · "), lien};
+        const role=f.personneRole??"emprunteur";
+        const titulaire=role==="coemprunteur"?personnes[1]:role==="emprunteur"?personnes[0]:undefined;
+        const retenue=lot&&p.mois&&titulaire?preuveBulletin(lot,role,p.mois,titulaire.nom):null;
+        return {inclus:!!(retenue?.fichier.id===f.id&&retenue.page.page===p.page&&p.mois&&titulaire?.origine==="Moyenne contrôlée"&&titulaire.mois.includes(p.mois)&&revue?.montant_centimes!=null),personne:role==="coemprunteur"?1:role==="emprunteur"?0:undefined,mois:p.mois??undefined,texte:[personne, p.titulaire || "Titulaire à vérifier", p.mois || "Mois à préciser", ...valeurs, f.nom + " p. " + p.page].join(" · "), lien};
       }),
       anciennete: dates.map((date,i)=>({texte:(i?"Co-emprunteur":"Emprunteur")+" · début de CDI déclaré : "+(date||"date non renseignée, à vérifier")})),
       resume: [{texte:nom+" · projet déclaré "+euroCentimes(prix*100)+" · apport "+euroCentimes(apport*100)+" · revenus déclarés "+euroCentimes(revenu*100)+" · charges déclarées "+euroCentimes(charges*100)},estimationBudget,...points],

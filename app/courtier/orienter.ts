@@ -1,12 +1,14 @@
 "use server";
 
 import { classerQuestion, rubriques } from "@/lib/questions-dossier";
+import { lireActeurDemo } from "@/lib/acteur-demo";
 import { exigerAccesDemo } from "@/lib/acces-demo";
 import { exigerDroitDossier } from "@/lib/acces-pieces";
 import { lireConfigOllama } from "@/lib/ollama-config";
 
-export async function orienter(dossier: string, question: string) {
+export async function orienter(dossier: string, question: string, profil:string) {
   await exigerAccesDemo();
+  if((await lireActeurDemo()).code!==profil)return {choix:"profil",ia:false};
   if (!await exigerDroitDossier(dossier, "lire_piece")) throw new Error("Accès refusé");
   if (typeof question !== "string" || question.length > 300 || !question.trim()) return {choix:"aide", ia:false};
   const local = classerQuestion(question);

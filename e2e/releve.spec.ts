@@ -17,11 +17,13 @@ test("Relevé fictif déposé, analysé puis retrouvé par le courtier", async (
   await page.goto("/courtier?dossier=" + dossier);
   await page.locator(".synthese details summary").filter({hasText:"Échéance possible"}).first().click();
   await expect(page.getByTestId("rapprochement").first()).toContainText("Aucun prêt enregistré");
+  await page.locator(".ouvrir-chat").click();
   await page.locator('[name="question"]').fill("Quels crédits apparaissent ?");
-  await page.locator(".assistant button").click();
+  await page.locator(".assistant button[type=submit]").click();
   const sources = page.locator(".assistant a");
   await expect(sources.first()).toContainText("Échéance possible");
   await expect(sources.first()).toHaveAttribute("href", /preuve=.+page=1/);
+  await page.locator(".fermer-chat").click();
   const ligne = page.locator(".synthese details").filter({hasText:"Échéance possible"}).first();
   await ligne.getByText("Écarter cet indice").click();
   await expect(ligne.locator("summary")).toContainText("Écartée");

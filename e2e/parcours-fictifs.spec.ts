@@ -66,12 +66,17 @@ test("B et C · relecture et crédits distincts sur ordinateur", async ({page, r
   await expect(beta).toContainText("P-BETA-8842");
   await expect(beta).not.toContainText("ALPHA");
   await expect(await poser("D’où vient cette mensualité ?")).toContainText("P-BETA-8842");
-  await page.setViewportSize({width:1366,height:768});
-  await expect(aideC.locator("input")).toBeInViewport();
+  await aideC.locator("input").blur();
   await page.setViewportSize({width:390,height:844});
   await page.locator(".ouvrir-chat").click();
   await expect(aideC.locator("input")).toBeFocused();
-  await aideC.locator("input").press("Escape");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  await expect(aideC.locator(".fermer-chat")).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(aideC.locator("button[type=submit]")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".ouvrir-chat")).toBeFocused();
   await expect(aideC).toBeHidden();
   await page.setViewportSize({width:1440,height:960});
   await page.goto("/courtier?dossier=" + ab);
@@ -102,6 +107,8 @@ test("B et C · relecture et crédits distincts sur ordinateur", async ({page, r
   await expect(assistant.locator("article").last()).toContainText("Jordan");
   await demander("Quelle source ?");
   await expect(assistant.locator("article").last().locator('a[href*="preuve='+fichier+'"]')).toHaveCount(1);
+  await assistant.locator("input").fill("Question en cours");
+  await expect(assistant.locator("article").last().locator("a").first()).toBeVisible();
   await demander("Quels sont les salaires ?");
   const source = assistant.locator('a[href*="preuve=' + fichier + '"]').filter({hasText:"2026-01"}).first();
   await expect(source).toContainText(test.info().project.name === "mobile-iphone" ? /Relecture courtier 2.?201/ : /Relecture courtier 2.?202/);
@@ -112,6 +119,8 @@ test("B et C · relecture et crédits distincts sur ordinateur", async ({page, r
   await demander("Faut-il accepter le crédit ?");
   await expect(assistant).toContainText("La décision de financement");
   await expect(assistant.locator("article").last().locator("a")).toHaveCount(0);
+  await source.click();
+  await expect(page.locator(".preuve-media").first()).toHaveAttribute("src",new RegExp(fichier+"\\?apercu=1"));
 });
 
 test("B · suivi séparé, agent public sans date, plusieurs comptes et photo floue", async ({ page }) => {
@@ -231,6 +240,9 @@ test("Invitation, réception et validation de la pré-étude en deux sessions",a
     await pro.locator('#suivi button[value="valider"]').click();
     await page.bringToFront();
     await expect(page.locator(".mobile-client .actuel")).toHaveText(/Pré-étude validée/,{timeout:22000});
+    await page.goto(lien);
+    await expect(page.getByRole("heading",{name:"Invitation indisponible"})).toBeVisible();
+    await expect(page.locator(".client-grid")).toHaveCount(0);
   }finally{await pro.close();}
 });
 
@@ -246,4 +258,43 @@ test("Bulletin déposé dans domicile : réception sous réserve",async({page})=
   await expect(reserve.locator("summary")).toContainText("À vérifier");
   await reserve.locator("summary").click();
   await expect(reserve).toContainText("bulletin possible en page 1");
+});
+
+test("Accès à la preuve cloisonné entre les profils de démo",async({page})=>{
+  const id=process.env.RECETTE_FICHIER;
+  if(!id||!process.env.RECETTE_AB)throw Error("Fixtures absentes");
+  for(const profil of ["courtier-sud","agence-orpi-a","collab-nord-revoque","client-demo"]){
+    await page.goto("/demo-acteur");
+    await page.locator('form:has(input[name=acteur][value="'+profil+'"]) button').click();
+    await page.waitForURL(/\/(courtier|agence|client)$/);
+    expect((await page.request.get("/document-analyse/"+id+"?apercu=1")).status()).toBe(403);
+    await page.goto("/courtier?dossier="+process.env.RECETTE_AB);
+    await expect(page.locator("#assistant")).toHaveCount(0);
+  }
+});
+
+test("Assistant fixe sur ordinateur sans zoom mobile", async({browser,baseURL})=>{
+  const page=await browser.newPage({baseURL,isMobile:false,hasTouch:false,viewport:{width:1366,height:768}});
+  try{
+    if(!process.env.RECETTE_C)throw Error("Fixture C absente");
+    await page.goto("/demo-acteur");
+    await page.locator('form:has(input[value="courtier-nord"]) button').click();
+    await page.waitForURL("**/courtier*");
+    await page.goto("/courtier?dossier="+process.env.RECETTE_C);
+    const champ=page.locator("#assistant input");
+    for(const width of [1366,1586]){
+      await page.setViewportSize({width,height:768});
+      await expect(champ).toBeInViewport({ratio:1});
+      await page.evaluate(()=>window.scrollTo(0,document.body.scrollHeight));
+      await expect(champ).toBeInViewport({ratio:1});
+      await page.evaluate(()=>window.scrollTo(0,0));
+    }
+    await champ.fill("Quelles commissions ?");
+    await champ.press("Enter");
+    const lien=page.locator("#assistant article a").first();
+    await expect(lien).toContainText("8,50");
+    const url=new URL((await lien.getAttribute("href"))!,page.url());
+    await lien.click();
+    await expect.poll(async()=> (await page.locator(".preuve-media").first().getAttribute("src"))?.split("&")[0]).toBe("/document-analyse/"+url.searchParams.get("preuve")+"?apercu="+url.searchParams.get("page"));
+  }finally{await page.close();}
 });
