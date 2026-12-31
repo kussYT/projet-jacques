@@ -3,6 +3,7 @@ import Link from "next/link";
 import {useEffect,useRef,useState} from "react";
 import Icone from "../icones";
 import {rubriques,type Rubrique} from "@/lib/questions-dossier";
+import {prioriteDialogue} from "@/lib/questions-dossier";
 import {orienter} from "./orienter";
 
 type Entree={texte:string;lien?:string;personne?:number;code?:string;mois?:string;inclus?:boolean};
@@ -29,10 +30,11 @@ function repondre(question:string,choix:string,avant:Sujet|undefined,index:Index
   const personne=role??personnes[0]??(!foyer&&suite?avant?.personne:undefined);
   const code=prets[0]??(suite?avant?.code:undefined);
   let type=Object.hasOwn(rubriques,choix)?choix as Rubrique:undefined;
-  if(prets.length && (!type||type==="mensualite"))type="credits";
+  if(prets.length && (!type||type==="mensualite"||preuve&&type!=="pieces"))type="credits";
   if(!type&&(preuve||foyer||personnes.length||role!=null||periode))type=avant?.type;
   if(!type&&(foyer||personnes.length||role!=null))type="bases";
   if(periode&&(!type||type==="bases"))type="revenus";
+  if(avant?.type==="credits"&&preuve&&(!type||type==="mensualite"||type==="credits"))type="credits";
   if(type==="mensualite" && (code||avant?.type==="credits"&&suite)) type="credits";
   if(type==="mensualite" && /cette|d ou/.test(q)&&!avant&&!code)return court("De quelle mensualité parlez-vous ? Précisez le prêt ou la capacité disponible.");
   if(!type)return court("Précisez le revenu, la pièce ou le crédit à rechercher.",avant);
@@ -50,7 +52,10 @@ function repondre(question:string,choix:string,avant:Sujet|undefined,index:Index
     if(moisFiltre)lignes=lignes.filter(e=>e.mois?.endsWith(moisFiltre));
   }
   if(type==="anciennete"&&personne!=null)lignes=lignes.filter((_,i)=>i===personne);
-  if(type==="credits"&&code)lignes=lignes.filter(e=>e.code===code);
+  if(type==="credits"&&code){
+    lignes=lignes.filter(e=>e.code===code);
+    if(preuve&&!lignes.some(e=>e.lien))lignes=[...lignes,{texte:"Aucune page justificative reliée à ce crédit. Vérifiez le dossier."}];
+  }
   if(type==="mensualite")lignes=[...lignes.slice(0,2),...index.bases.slice(0,1)];
   if(type==="comptes")lignes=[...lignes,...index.commissions];
   if(type==="pieces"&&prets[0])lignes=lignes.filter(e=>e.texte.includes(prets[0]));
@@ -105,7 +110,7 @@ export default function Assistant({profil,dossier,index,noms,codes}:{profil:stri
         if(!question||attente)return;
         bloquer(true);
         try{
-          const {choix,ia}=await orienter(dossier,question,profil);
+          const {choix,ia}=await orienter(dossier,question,profil,prioriteDialogue(question,[...noms,...codes],!!fil.at(-1)?.sujet));
           if(choix==="profil"){modifier([]);location.reload();return;}
           const tour=repondre(question,choix,fil.at(-1)?.sujet,index,noms,codes);
           modifier([...fil,{...tour,ia}]);

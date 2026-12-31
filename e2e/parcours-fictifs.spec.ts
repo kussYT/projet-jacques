@@ -65,7 +65,12 @@ test("B et C · relecture et crédits distincts sur ordinateur", async ({page, r
   const beta=await poser("Beta");
   await expect(beta).toContainText("P-BETA-8842");
   await expect(beta).not.toContainText("ALPHA");
-  await expect(await poser("D’où vient cette mensualité ?")).toContainText("P-BETA-8842");
+  for(const question of ["Quelle source ?", "D’où vient cette mensualité ?"]){
+    const suivi=await poser(question);
+    await expect(suivi).toContainText("P-BETA-8842");
+    await expect(suivi).not.toContainText("ALPHA");
+    await expect(suivi).toContainText("Recherche locale");
+  }
   await aideC.locator("input").blur();
   await page.setViewportSize({width:390,height:844});
   await page.locator(".ouvrir-chat").click();

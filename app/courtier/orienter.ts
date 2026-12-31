@@ -6,13 +6,13 @@ import { exigerAccesDemo } from "@/lib/acces-demo";
 import { exigerDroitDossier } from "@/lib/acces-pieces";
 import { lireConfigOllama } from "@/lib/ollama-config";
 
-export async function orienter(dossier: string, question: string, profil:string) {
+export async function orienter(dossier: string, question: string, profil:string, contexte=false) {
   await exigerAccesDemo();
   if((await lireActeurDemo()).code!==profil)return {choix:"profil",ia:false};
   if (!await exigerDroitDossier(dossier, "lire_piece")) throw new Error("Accès refusé");
   if (typeof question !== "string" || question.length > 300 || !question.trim()) return {choix:"aide", ia:false};
   const local = classerQuestion(question);
-  if (local === "decision") return {choix:local, ia:false};
+  if (contexte || local === "decision") return {choix:local, ia:false};
   const config = lireConfigOllama();
   if (config.active && /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?\/?$/.test(config.url)) {
     try {

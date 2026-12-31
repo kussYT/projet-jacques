@@ -29,3 +29,13 @@ export function classerQuestion(question: string) {
   if (/piece|justificatif|document/.test(q)) return "pieces";
   return "aide";
 }
+
+/** Les noms et codes restent dans la vue. Aucun historique n'est envoyé au modèle. */
+export function prioriteDialogue(question:string, entites:string[], precedent:boolean) {
+  const mots=(s:string)=>s.normalize("NFD").replace(/\p{Diacritic}/gu,"").toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+  const tokens=mots(question);
+  if(entites.some(e=>mots(e).some(t=>t.length>=3&&tokens.includes(t))))return true;
+  const texte=tokens.join(" ");
+  return /\b(source|sources|preuve|preuves|origine|provient|vient|cette|celle|celui|ce|ses|foyer|emprunteur|coemprunteur)\b|\bd ou\b/.test(texte)
+    || (precedent && (classerQuestion(question)==="aide" || /^(et|pour)\b/.test(texte)));
+}

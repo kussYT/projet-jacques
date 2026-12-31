@@ -1,3 +1,4 @@
+import {preuveMontant} from "./preuve-montant.mjs";
 const champs = {
   type: "Type de pièce",
   titulaire: "Titulaire",
@@ -90,30 +91,36 @@ export async function interpreterPage(texte: string, modele: string, signal: Abo
     const contenu: unknown = resultat.message?.content;
     if (typeof contenu !== "string" || contenu.length > 12_000) return { etat: "a_verifier" };
     const donnees = JSON.parse(contenu);
-    if (!Array.isArray(donnees?.extraits) || donnees.extraits.length > 12) return { etat: "a_verifier" };
+    if (!Array.isArray(donnees?.extraits) || Object.keys(donnees).length!==1 || donnees.extraits.length > 12) return { etat: "a_verifier" };
     const source = normaliser(page);
     const lignes = page.split(/\r?\n/).map(normaliser);
     const extraits: Extrait[] = [];
+    let reserve=false;
+    const monetaire:Record<string,string>={net_imposable:"netImposable",net_avant_impot:"netAvantImpot",cumul_annuel:"cumulAnnuel",revenus_globaux:"revenusGlobaux"};
     for (const extrait of donnees.extraits) {
       if (!extrait || typeof extrait.champ !== "string" || !Object.hasOwn(champs, extrait.champ)
-        || typeof extrait.valeur !== "string" || typeof extrait.citation !== "string") continue;
+        || typeof extrait.valeur !== "string" || typeof extrait.citation !== "string" || Object.keys(extrait).length!==3) return {etat:"a_verifier"};
       const valeur = normaliser(extrait.valeur);
-      if (!valeur || valeur.length > 120) continue;
+      if (!valeur || valeur.length > 120) {reserve=true;continue;}
       const citationModele = normaliser(extrait.citation);
       const lignesCorrespondantes = citationModele ? [] : lignes.filter((ligne) => ligne.includes(valeur));
       const citation = citationModele || (lignesCorrespondantes.length === 1 ? lignesCorrespondantes[0] : "");
-      if (!citation || citation.length > 300 || !source.includes(citation) || !citation.includes(valeur)) continue;
-      if (extrait.champ === "net_avant_impot") {
-        const ligneNet = lignes.find((ligne) => citation.includes(ligne)
-          && /\bnet(?: à payer)? avant (?:imp[ôo]t|prélèvement à la source|pas)\b/iu.test(ligne));
-        const montant = (texte: string) => texte.match(/(?<!\d)\d+(?: \d{3})*[,.]\d{2}(?!\d)/u)?.[0];
-        const montantPropose = montant(valeur);
-        if (!ligneNet || !montantPropose || montant(ligneNet) !== montantPropose) continue;
+      if (!citation || citation.length > 300 || !source.includes(citation) || !citation.includes(valeur)) {reserve=true;continue;}
+      const cle=monetaire[extrait.champ];
+      if(cle){
+        const preuve=preuveMontant(page,cle);
+        if(!preuve || !citationModele || normaliser(preuve.citation)!==citation ||
+          valeur.replace(/\s*(?:€|EUR)$/i,"")!==preuve.valeur ||
+          donnees.extraits.filter((x:{champ?:string})=>x?.champ===extrait.champ).length!==1){
+          reserve=true;continue;
+        }
+      }else if(extrait.champ==="prime"&&/\d/.test(valeur)){
+        reserve=true;continue;
       }
       extraits.push({ champ: extrait.champ, valeur, citation });
     }
     const uniques = dedupeExtraits(extraits);
-    return uniques.length ? { etat: "lu", extraits: uniques } : { etat: "a_verifier" };
+    return uniques.length ? { etat: "lu", extraits: uniques, ...(reserve?{etatModele:"a_verifier" as const}:{}) } : { etat: "a_verifier" };
   } catch {
     return { etat: "indisponible" };
   }
@@ -137,13 +144,13 @@ export function lireNetAvantImpot(texte: string): Extrait | null {
 
 export async function interpreterPageDocumentaire(texte: string, modele: string, signal: AbortSignal): Promise<Interpretation> {
   const resultat = await interpreterPage(texte, modele, signal);
-  const net = lireNetAvantImpot(texte);
+  const net = preuveMontant(texte,"netAvantImpot") ? lireNetAvantImpot(texte) : null;
   const autres = resultat.etat === "lu" ? resultat.extraits.filter(({ champ }) => champ !== "net_avant_impot") : [];
   if (net) return {
     etat: "lu", extraits: dedupeExtraits([net, ...autres]),
-    ...(resultat.etat !== "lu" ? { etatModele: resultat.etat } : {}),
+    ...(resultat.etat !== "lu" ? { etatModele: resultat.etat } : {etatModele:resultat.etatModele}),
   };
   const uniques = dedupeExtraits(autres);
-  return uniques.length ? { etat: "lu", extraits: uniques }
+  return uniques.length ? { etat: "lu", extraits: uniques,etatModele:resultat.etat==="lu"?resultat.etatModele:undefined }
     : resultat.etat === "lu" ? { etat: "a_verifier" } : resultat;
 }

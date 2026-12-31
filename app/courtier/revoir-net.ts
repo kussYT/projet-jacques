@@ -78,7 +78,7 @@ export async function rejouerRevueNet(id: string) {
     await lecteur.fermer().catch(() => undefined);
   }
   const resultat = await interpreterPageDocumentaire(texte, modele, signalInterpretation());
-  const verdict = resultat.etat === "indisponible" ? "a_verifier"
+  const verdict = resultat.etat !== "lu" || resultat.etatModele==="a_verifier" ? "a_verifier"
     : comparerNet(revue.montant_centimes, lireNet(resultat)?.montant ?? null);
   await db.query(
     "UPDATE revues_net SET verdict_relecture = $2, modele_relecture = $3, moment_relecture = now() WHERE id = $1",
