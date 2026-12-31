@@ -284,10 +284,11 @@ test("Assistant fixe sur ordinateur sans zoom mobile", async({browser,baseURL})=
     const champ=page.locator("#assistant input");
     for(const width of [1366,1586]){
       await page.setViewportSize({width,height:768});
+      console.log("Assistant bureau",width,await champ.boundingBox());
       await expect(champ).toBeInViewport({ratio:1});
-      await page.evaluate(()=>window.scrollTo(0,document.body.scrollHeight));
+      await page.evaluate(()=>window.scrollTo({top:document.body.scrollHeight,behavior:"instant"}));
       await expect(champ).toBeInViewport({ratio:1});
-      await page.evaluate(()=>window.scrollTo(0,0));
+      await page.evaluate(()=>window.scrollTo({top:0,behavior:"instant"}));
     }
     await champ.fill("Quelles commissions ?");
     await champ.press("Enter");

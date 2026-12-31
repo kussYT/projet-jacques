@@ -4,6 +4,8 @@ Base dcf70ff. [Premier passage sur 5cbfaec](https://github.com/kussYT/projet-jac
 
 [Passage 242793b](https://github.com/kussYT/projet-jacques/actions/runs/52962358419) · les 42 parcours précédents passent avec le chat, y compris preuve de janvier, contexte, clavier et invitation déjà utilisée. Quatre échecs des nouveaux tests dus au sélecteur commun au menu et à la page de profils. Sélecteur restreint au contenu principal pour le passage suivant.
 
+[Passage 2c260aa](https://github.com/kussYT/projet-jacques/actions/runs/52963130404) · 44/46. Les quatre refus 403 passent. Le test dédié au bureau a reproduit la saisie hors écran. Animation de main neutralisée uniquement en présence du panneau et vérification après défilement instantané.
+
 Historique en mémoire de la vue, lié au profil et au dossier. Actualisation complète efface le fil. Les calculs restent ceux de la synthèse. Une moyenne vérifiée renvoie aux bulletins concordants retenus. Les déclarations et saisies sans preuve ne sont pas certifiées. Les commissions sont des lignes et ne sont pas déduites à nouveau. Aucun avis de financement.
 
 Recette sur base jetable avec scripts/run-recette-phase7.sh. Consulter le dernier run de la PR pour le verdict. Chrome émulé et viewport bureau. Ollama facultatif sur boucle locale uniquement, non mesuré. Aucune donnée réelle, aucun envoi, aucune mise en production.

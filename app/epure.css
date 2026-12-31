@@ -528,7 +528,9 @@
 }
 
 @media screen {
-  .aide-revue .assistant {position:fixed;inset:1rem 1rem 1rem auto;width:clamp(20rem,25vw,26rem);z-index:42;display:flex;flex-direction:column;gap:1rem;padding:1rem;box-shadow:0 6px 26px #10223910;overflow:hidden}
+  /* Une animation transform conservée sur main change le repère du panneau fixe. */
+  main:has(#assistant) {animation:none;transform:none}
+  .aide-revue .assistant {position:fixed;margin:0;inset:1rem 1rem 1rem auto;width:clamp(20rem,25vw,26rem);z-index:42;display:flex;flex-direction:column;gap:1rem;padding:1rem;box-shadow:0 6px 26px #10223910;overflow:hidden}
   .assistant header {display:flex;align-items:center;gap:.55rem;font-size:1.16rem;font-weight:750}
   .assistant header svg {color:#493bfa;width:1.5rem}
   .assistant .conversation {min-height:0;flex:1;overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere;line-height:1.5;font-size:.925rem;padding-right:.3rem}
