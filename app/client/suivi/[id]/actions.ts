@@ -58,7 +58,7 @@ export async function envoyerPiece(id: string, categorie: string, form: FormData
       );
       if (deja.length) {
         await client.query("ROLLBACK");
-        return { ok: true }; // JACQ-23 : même fichier ≠ nouvelle demande
+        return deja.some(p=>p.categorie===cle) ? {ok:true} : {erreur:"Ce fichier a déjà été déposé dans une autre rubrique."};
       }
     }
     const role = roleDepuisCle(cle);

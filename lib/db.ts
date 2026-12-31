@@ -9,6 +9,10 @@ let schemaReady: Promise<unknown> | undefined;
 
 export async function database() {
   schemaReady ??= pool.query(`
+    CREATE TABLE IF NOT EXISTS invitations_projet (
+      empreinte text PRIMARY KEY, cabinet text NOT NULL, auteur text NOT NULL,
+      expiration timestamptz NOT NULL, utilisee timestamptz
+    );
     CREATE TABLE IF NOT EXISTS dossiers (
       id uuid PRIMARY KEY,
       created_at timestamptz NOT NULL DEFAULT now(),

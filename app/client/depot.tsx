@@ -15,7 +15,7 @@ export default function Depot({
 }: {
   categorie: string;
   libelle: string;
-  onChangeFilled?: (cle: string, rempli: boolean) => void;
+  onChangeFilled?: (cle: string, rempli: boolean, fichier?: File) => void;
 }) {
   const fichier = useRef<HTMLInputElement>(null);
   const [nom, setNom] = useState("");
@@ -57,7 +57,7 @@ export default function Depot({
           }
           setErreurLocale("");
           setNom(choisi.name);
-          onChangeFilled?.(categorie, true);
+          onChangeFilled?.(categorie, true, choisi);
         }}
       />
       <label htmlFor={`piece-${categorie}`} className="depot-zone">

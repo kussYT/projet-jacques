@@ -111,6 +111,8 @@ export async function examiner(id: string, form: FormData) {
       await client.query("UPDATE dossiers SET statut = 'Complément demandé', complement = $2 WHERE id = $1", [id, message]);
       await client.query("INSERT INTO dossier_evenements(dossier_id, type, detail) VALUES ($1, 'demande', $2)", [id, message]);
     } else if (action === "valider") {
+      const reserves=await client.query("SELECT 1 FROM justificatifs WHERE dossier_id=$1 AND motif_lisibilite IS NOT NULL LIMIT 1",[id]);
+      if(reserves.rowCount && form.get("revuePieces")!=="on") throw new Error("Contrôler les pièces signalées avant validation.");
       const { rowCount } = await client.query(
         `SELECT 1 FROM unnest($2::text[]) AS requis(categorie) WHERE NOT EXISTS (
            SELECT 1 FROM justificatifs j WHERE j.dossier_id = $1 AND j.categorie = requis.categorie

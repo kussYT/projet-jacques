@@ -1,6 +1,6 @@
 "use client";
 import {useRouter} from "next/navigation";
-import {useState,useRef} from "react";
+import {useEffect,useState,useRef} from "react";
 import Icone from "../../../icones";
 import {useFragment} from "../../../fragment";
 import {envoyerPiece} from "./actions";
@@ -10,7 +10,12 @@ type Piece={cle:string;nom:string;recu:boolean};
 type Props={id:string;nom:string;prix:number;statut:string;cabinet:string;date:string;personnes:string[];pieces:Piece[];evenements:{label:string;date:string;message:string|null}[]};
 export default function SuiviMobile({id,nom,prix,statut,cabinet,date,personnes,pieces,evenements}:Props){
   const router=useRouter();
-  const hash=useFragment();
+  const fragment=useFragment();
+  const [dernier,memoriser]=useState("");
+  const hash=fragment||dernier;
+  useEffect(()=>{
+    if(!fragment && dernier) location.hash=dernier;
+  },[fragment,dernier]);
   const vue=hash==="#pieces"?1:hash==="#messages"?2:0;
   const [filtre,choisir]=useState(0);
   const [cle,cibler]=useState("");
@@ -43,7 +48,7 @@ export default function SuiviMobile({id,nom,prix,statut,cabinet,date,personnes,p
           <li className="actuel"><Icone nom="suivi"/>{statut}</li></ol>
         <a className="piece-action" href="#pieces"><Icone nom="depot"/>{manque?manque+" justificatif(s) à ajouter":"Voir mes justificatifs"} ›</a>
       </section>
-      <section><h2>Mon courtier</h2><p>{cabinet}</p><a className="button" href="#messages"><Icone nom="message"/>Envoyer un message</a></section>
+      <section><h2>Mon courtier</h2><p>{cabinet}</p><a className="button" href="#messages" onClick={()=>memoriser("#messages")}><Icone nom="message"/>Envoyer un message</a></section>
     </>:vue===1?<><p>{nom}</p>
       <section><div className="compteur"><progress max={pieces.length||1} value={pieces.length-manque}/><b>{pieces.length-manque} sur {pieces.length}</b></div>Encore {manque} pièce(s) à déposer</section>
       <div className="filtres">{["Tous",...personnes].map((n,i)=><button key={i} aria-pressed={i===filtre} onClick={()=>choisir(i)}>{n.split(" ")[0]}</button>)}</div>
@@ -63,6 +68,6 @@ export default function SuiviMobile({id,nom,prix,statut,cabinet,date,personnes,p
         <label>Message fictif au courtier<textarea required name="texte" maxLength={1000}/></label>
         <button disabled={busy}>Envoyer</button><p role="status">{info}</p>
       </form></section>}
-    <a className="details-mobile" href="#detail-suivi">Détail des pièces et analyse →</a><div className="pied-mobile">{["Projet","Documents","Messages"].map((n,i)=><a key={n} aria-current={i===vue?"page":undefined} href={["#projet","#pieces","#messages"][i]} onClick={()=>{notifier("");window.scrollTo(0,0);}}><Icone nom={i===0?"accueil":i===1?"pieces":"message"}/>{n}</a>)}</div>
+    <a className="details-mobile" href="#detail-suivi" onClick={()=>memoriser("")}>Détail des pièces et analyse →</a><div className="pied-mobile">{["Projet","Documents","Messages"].map((n,i)=><a key={n} aria-current={i===vue?"page":undefined} href={["#projet","#pieces","#messages"][i]} onClick={()=>{memoriser(["#projet","#pieces","#messages"][i]);notifier("");window.scrollTo(0,0);}}><Icone nom={i===0?"accueil":i===1?"pieces":"message"}/>{n}</a>)}</div>
   </div>;
 }

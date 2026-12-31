@@ -20,7 +20,9 @@ test("A · CDI, mensualité sans taux, reprise du bulletin et suivi privé", asy
   await page.locator(".pied-mobile").getByText("Messages").click();
   await page.locator('.mobile-client textarea').fill("Test fictif de suivi");
   await page.locator(".mobile-client form button").click();
+  await expect(page.locator(".mobile-client h1")).toHaveText("Messages");
   await expect(page.locator(".mobile-client section")).toContainText("Test fictif de suivi");
+  await expect(page).toHaveURL(/#messages$/);
   await page.locator(".details-mobile").click();
   await expect(page.getByTestId("suivi-justificatifs")).toBeVisible();
   expect((await request.get(page.url())).status()).toBe(404);
@@ -44,6 +46,12 @@ test("B et C · relecture et crédits distincts sur ordinateur", async ({page, r
   await expect(demandes).toHaveCount(1);
   await expect(demandes).toContainText(["P-BETA-8842"]);
   await expect(demandes).toContainText(["ouverte"]);
+  const aideC=page.locator(".assistant");
+  for(const [question,attendu] of [["Quels crédits ?","P-ALPHA-8841"],["Quelles pièces manquent ?","P-BETA-8842"],["Quelles anomalies ?","parcelle illisible"]]){
+    await aideC.locator("input").fill(question);
+    await aideC.locator("button").click();
+    await expect(aideC).toContainText(attendu);
+  }
   await page.goto("/courtier?dossier=" + ab);
   await page.locator('a[href*="preuve=' + fichier + '"][href*="focus="]').first().click();
   const preuve = page.locator(".preuve-panneau");
@@ -130,4 +138,13 @@ test("Reprise du neuf et largeur de l’accueil",async({page})=>{
   await page.reload();
   await page.locator(".reprendre").click();
   await expect(bien).toHaveValue("neuf");
+});
+
+test("Doublon initial et conservation lors du retour des calculatrices",async({page})=>{
+  await page.goto("/client");
+  await page.locator('.etapes a[href="#pieces"]').click();
+  const champs=page.locator('input[name^="bulletin_"]');
+  for(const i of [0,1]) await champs.nth(i).setInputFiles("fixtures/preuve-clic/camille-2025-12.pdf");
+  await expect(page.getByText(/Doublon détecté/)).toBeVisible();
+  await expect(page.locator(".client-grid progress")).toHaveAttribute("value","1");
 });

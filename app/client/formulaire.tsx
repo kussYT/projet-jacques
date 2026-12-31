@@ -2,8 +2,8 @@
 import {useFragment} from "../fragment";
 import Icone from "../icones";
 
-import { useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { bulletinDemo, estimation, euros } from "@/lib/estimation";
 import { biens, dateParis, situations, tailleDossier, taillePiece } from "@/lib/dossier";
 import {
@@ -108,13 +108,22 @@ export default function Formulaire() {
     window.addEventListener("beforeunload", avertir);
     return () => window.removeEventListener("beforeunload", avertir);
   }, []);
-  const [cabinet, setCabinet] = useState(defauts.cabinet);
+  const params=useSearchParams();
+  const [invitation]=useState(()=>params.get("invitation"));
+  const [cabinet, setCabinet] = useState(()=>invitation!==null ? params.get("cabinet")??"" : defauts.cabinet);
   const [nom, setNom] = useState(defauts.nom);
   const [nomEmprunteur, setNomEmprunteur] = useState(defauts.nomEmprunteur);
   const [nomCoemprunteur, setNomCoemprunteur] = useState(defauts.nomCoemprunteur);
   const [nbCredits, setNbCredits] = useState(defauts.nbCredits);
   const [compteJoint, setCompteJoint] = useState(defauts.compteJoint);
-  const [recues, setRecues] = useState<Set<string>>(() => new Set());
+  const [empreintes, changerEmpreintes] = useState<Record<string,string>>({});
+  const versions = useRef(new Map<string,number>());
+  const recues = useMemo(()=>{
+    const uniques=new Map<string,string>();
+    for(const [cle,hash] of Object.entries(empreintes)) uniques.set(hash,cle);
+    return new Set(uniques.values());
+  },[empreintes]);
+  const doublon=recues.size<Object.keys(empreintes).length;
   const [erreur, setErreur] = useState("");
   const fragment=useFragment();
   useEffect(()=>{
@@ -226,7 +235,7 @@ export default function Formulaire() {
     setRevenuCoemprunteur(data.revenuCoemprunteur);
     setSituationFamiliale(data.situationFamiliale);
     setTypeBien(data.typeBien);
-    setCabinet(data.cabinet);
+    if(invitation===null) setCabinet(data.cabinet);
     setNbCredits(data.nbCredits ?? 0);
     setNbEmp(data.nbEmp ?? 1);
     setNbCo(data.nbCo ?? 1);
@@ -235,11 +244,23 @@ export default function Formulaire() {
     setBrouillonMsg("Brouillon local repris (reprise après coupure).");
   };
 
-  const marquerRempli = (cle: string, rempli: boolean) => {
-    setRecues((prev) => {
-      const next = new Set(prev);
-      if (rempli) next.add(cle);
-      else next.delete(cle);
+  const marquerRempli = async (cle:string, rempli:boolean, fichier?:File) => {
+    const version=(versions.current.get(cle)??0)+1;
+    versions.current.set(cle,version);
+    let hash="";
+    if(rempli && fichier){
+      try {
+        hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",await fichier.arrayBuffer()))).join(".");
+      } catch {
+        // Le serveur vérifie systématiquement le contenu, même sans Web Crypto.
+        hash=cle;
+      }
+    }
+    if(versions.current.get(cle)!==version) return;
+    changerEmpreintes(prev=>{
+      const next={...prev};
+      if(hash) next[cle]=hash;
+      else delete next[cle];
       return next;
     });
   };
@@ -321,7 +342,8 @@ export default function Formulaire() {
             </select>
           </label>
           <label>Cabinet destinataire (démo)
-            <select name="cabinetDestinataire" value={cabinet} onChange={(e) => { setCabinet(e.target.value); persister({ cabinet: e.target.value }); }} required>
+            {invitation!==null && <><input type="hidden" name="invitation" value={invitation}/><input type="hidden" name="cabinetDestinataire" value={cabinet}/></>}
+            <select disabled={invitation!==null} name="cabinetDestinataire" value={cabinet} onChange={(e) => { setCabinet(e.target.value); persister({ cabinet: e.target.value }); }} required>
               {Object.entries(cabinetsDemo).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
             </select>
           </label>
@@ -419,6 +441,8 @@ export default function Formulaire() {
       </section>
       <section id="pieces" className="justificatifs" data-testid="justificatifs-client">
         <h2><Icone nom="pieces"/> Justificatifs</h2>
+        <p>Fichiers sélectionnés, sous réserve de vérification par le courtier. Un rechargement efface les fichiers non envoyés.</p>
+        {doublon && <p role="alert">Doublon détecté. Un même fichier ne compte qu’une fois. Retire la copie avant l’envoi.</p>}
         <progress aria-label="Pièces reçues" value={groupes.reduce((n,g) => n + g.recu, 0)}
           max={groupes.reduce((n,g) => n + g.attendu, 0)} />
         <p>{groupes.reduce((n,g) => n + g.recu, 0)} sur {groupes.reduce((n,g) => n + g.attendu, 0)} pièces sélectionnées</p>

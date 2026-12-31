@@ -32,7 +32,7 @@ export default function Assistant({dossier, index}: {dossier:string; index:Recor
       {choix === "erreur" && <p>Recherche indisponible. Rechargez le dossier.</p>}
       {Object.hasOwn(rubriques,choix) && <><strong>{rubriques[choix as Rubrique]}</strong>
         <p>{ia ? "Classement par IA locale" : "Recherche par mots-clés"} · Résultats du dossier uniquement.</p>
-        {!index[choix as Rubrique].length && <p>Aucun élément repéré dans cette rubrique. Vérifier les pièces.</p>}
+        {!index[choix as Rubrique].length && <p>Aucune donnée indexée pour cette rubrique. Une vérification manuelle reste nécessaire.</p>}
         <ul>{index[choix as Rubrique].map((e,i) => <li key={i}>{e.lien ? <a href={e.lien}>{e.texte}</a> : e.texte}</li>)}</ul></>}
     </div>
   </div>;

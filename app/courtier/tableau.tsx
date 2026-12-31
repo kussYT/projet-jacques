@@ -1,6 +1,7 @@
 "use client";
 import Icone from "../icones";
 
+import {inviter} from "../client/actions";
 import {useState} from "react";
 import Link from "next/link";
 import {ouvrirDossier} from "./actions";
@@ -12,6 +13,8 @@ const euros = new Intl.NumberFormat("fr-FR",{style:"currency",currency:"EUR",max
 const cle = (s:string)=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
 
 export default function Tableau({dossiers,clients=false,moisActuel,nomProfil}:{nomProfil:string;moisActuel:string;dossiers:Ligne[];clients?:boolean}) {
+  const [lien,afficherLien]=useState("");
+  const [creation,enCours]=useState(false);
   const [periode,duree]=useState(6);
   const [filtre,choisir] = useState(0);
   const [recherche,saisir] = useState("");
@@ -32,8 +35,19 @@ export default function Tableau({dossiers,clients=false,moisActuel,nomProfil}:{n
     <div className="tete"><h1>{clients?"Clients":"Bonjour "+nomProfil}</h1>
       <button aria-label="Rechercher" onClick={()=>document.getElementById("recherche")?.focus()}><Icone nom="loupe"/></button>
       {!clients&&<a href="#priorites" aria-label="Priorités"><Icone nom="cloche"/></a>}
-      <Link className="button" href="/client">＋ Nouveau dossier</Link>
+      <button disabled={creation} onClick={async()=>{
+        enCours(true);
+        try {
+          const url=await inviter();
+          afficherLien(url ? location.origin+url : "Profil courtier ou responsable requis.");
+        } catch {afficherLien("Invitation indisponible. Réessaye.");}
+        finally {enCours(false);}
+      }}>＋ Nouveau dossier</button>
     </div>
+    {lien && <section aria-live="polite"><h2>Inviter un client</h2>
+      {lien.startsWith("http")?<><p>Ouvrir dans une session client séparée. Lien à usage unique, valable 24 h. Aucun envoi automatique.</p>
+      <label>Lien d’invitation<input readOnly value={lien} onFocus={e=>e.target.select()}/></label></>:<p>{lien}</p>}
+      <button className="secondary" onClick={()=>afficherLien("")}>Fermer</button></section>}
     {!clients&&<>
     <div className="chiffres">{(["Dossiers actifs","À vérifier","Pré-études validées"]).map((label,i)=>
       <button key={label} onClick={()=>filtrer([4,1,3][i])}><i><Icone nom={i===0?"dossier":i===1?"loupe":"ok"}/></i><span>{label}<b>{i===0?total-compte(3):compte(i===1?1:3)}</b></span></button>)}</div>

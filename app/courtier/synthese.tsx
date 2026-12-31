@@ -18,9 +18,14 @@ function intitule(cle: string) {
   return personne + contexte + " · " + piece;
 }
 
-type Props = { prix:number; apport:number; total:number; verrouille: boolean; revues: RevueNet[]; prets: PretEncours[]; baseMensuelle: number; partiel: boolean; nom: string; dossier: string; lot: LotLu | null; revenu: number; charges: number; manquantes: string[] };
+type Props = {
+  dates: (string|null|undefined)[];
+  disponible: number;
+  echeances: Awaited<ReturnType<typeof import("@/lib/credits-dossier").echeancesDuDossier>>;
+  compromis: Awaited<ReturnType<typeof import("@/lib/credits-dossier").compromisDuDossier>>;
+ prix:number; apport:number; total:number; verrouille: boolean; revues: RevueNet[]; prets: PretEncours[]; baseMensuelle: number; partiel: boolean; nom: string; dossier: string; lot: LotLu | null; revenu: number; charges: number; manquantes: string[] };
 
-export default function Synthese({prix,apport,total,verrouille, revues, prets, baseMensuelle, partiel, nom, dossier, lot, revenu, charges, manquantes}: Props) {
+export default function Synthese({dates,disponible,echeances,compromis,prix,apport,total,verrouille, revues, prets, baseMensuelle, partiel, nom, dossier, lot, revenu, charges, manquantes}: Props) {
   const pages = (lot?.fichiers ?? []).flatMap(f => f.pages.map(p => ({
     f, p, lien: `/courtier?dossier=${dossier}&preuve=${f.id}&page=${p.page}`,
   })));
@@ -42,6 +47,18 @@ export default function Synthese({prix,apport,total,verrouille, revues, prets, b
   const sansPret = actifs.filter(({op}) => op.nature === "Échéance possible" && op.centimes != null &&
     !proposerRattachement({libelle:op.extrait,montantCentimes:op.centimes},prets).candidats.length);
   const aDemander = prets.filter(pret => !pret.tableauRecu);
+  const pretsSaisis = prets.map(p=>({texte:
+    "Prêt enregistré · "+p.code+" · "+p.libelle+" · "+euroCentimes(p.mensualiteCentimes)+"/mois · "+(p.tableauRecu?"tableau reçu":"échéancier manquant")}));
+  const manques = aDemander.map(p=>({texte:"Prêt "+p.code+" · tableau d’amortissement manquant"}));
+  const detections = echeances.map(e=>({texte:
+    "Relevé p. "+e.page+" · "+e.libelle+" · "+euroCentimes(e.montantCentimes)+" · "+e.statut+" · "+(prets.find(p=>p.id===e.pretId)?.code??"sans rattachement")+(e.alerteAmbiguite?" · "+e.alerteAmbiguite:"")}));
+  const points = [
+    ...manques,
+    ...compromis.filter(c=>c.illisible).map(c=>({texte:"Compromis"+(c.page?" p. "+c.page:"")+" · "+c.champ+" illisible"})),
+    ...detections.filter((_,i)=>echeances[i].alerteAmbiguite || echeances[i].fauxPositifPossible),
+    ...enAttente.map(({op,f,p,lien})=>({texte:op.nature+" · "+f.nom+" p. "+p.page,lien})),
+  ];
+  const budget = {texte:"Mensualité disponible indicative · "+euroCentimes(Math.round(disponible*100))+" · hypothèse de 35 % sur la base de la synthèse, charges déclarées déduites"};
   return <section id="synthese" className="synthese">
     <div className="resume-finance">
       <div className="montants">{(["Prix du bien","Apport","Revenus déclarés","Charges déclarées"]).map((label,i)=>
@@ -53,10 +70,11 @@ export default function Synthese({prix,apport,total,verrouille, revues, prets, b
         {manquantes.length>0?<a className="button" href="#suivi">Préparer une demande →</a>:<a className="button" href="#documents">Vérifier les pièces →</a>}
       </div>
       <div className="aide-revue"><h2><Icone nom="etoile"/> Assistant dossier</h2>
-        <strong>{alertes.length+enAttente.length} point(s) à vérifier</strong>
+        <strong>{alertes.length+points.length} point(s) à vérifier</strong>
         {enAttente.length>0&&<div className="attention"><Icone nom="alerte"/><strong>Échéances à identifier</strong><p>{enAttente.length} opération(s) à rapprocher</p><a href="#banque">Voir les opérations</a></div>}
-        {alertes.slice(0,2).map((alerte,i)=><div className="attention" key={i}><Icone nom="alerte"/><strong>{alerte.motif}</strong><p>{alerte.nom} · page {alerte.page}</p><a href={`/courtier?dossier=${dossier}&preuve=${alerte.fichier}&page=${alerte.page}`}>Consulter la pièce</a></div>)}
-        {alertes.length>2 && <a href="#controles">Tous les points de contrôle</a>}
+        {points.slice(0,2).map((p,i)=><div className="attention" key={i}><Icone nom="alerte"/>{p.texte}</div>)}
+        {alertes.slice(0,Math.max(0,2-points.length)).map((alerte,i)=><div className="attention" key={i}><Icone nom="alerte"/><strong>{alerte.motif}</strong><p>{alerte.nom} · page {alerte.page}</p><a href={`/courtier?dossier=${dossier}&preuve=${alerte.fichier}&page=${alerte.page}`}>Consulter la pièce</a></div>)}
+        {alertes.length+points.length>2 && <a href="#controles">Tous les points de contrôle</a>}
     <Assistant dossier={dossier} index={{
       revenus: pages.filter(({f}) => f.type === "bulletin").map(({f,p,lien}) => {
         const revue = revues.find(v => v.fichier_id === f.id && v.page === p.page);
@@ -70,14 +88,17 @@ export default function Synthese({prix,apport,total,verrouille, revues, prets, b
         ].filter(Boolean);
         return {texte:[personne, p.titulaire || "Titulaire à vérifier", p.mois || "Mois à préciser", ...valeurs, f.nom + " p. " + p.page].join(" · "), lien};
       }),
-      credits: actifs
+      anciennete: dates.map((date,i)=>({texte:(i?"Co-emprunteur":"Emprunteur")+" · début de CDI déclaré : "+(date||"date non renseignée, à vérifier")})),
+      resume: [{texte:nom+" · projet déclaré "+euroCentimes(prix*100)+" · apport "+euroCentimes(apport*100)+" · revenus déclarés "+euroCentimes(revenu*100)+" · charges déclarées "+euroCentimes(charges*100)},budget,...points],
+      mensualite: [budget,{texte:"Charges déclarées · "+euroCentimes(charges*100)},...pretsSaisis,...detections],
+      credits: [...pretsSaisis,...detections,...actifs
         .map(({f,p,lien,op})=>({texte:[op.revue === "confirmer" ? "Échéance confirmée" : op.nature,op.date ?? "Date à vérifier",
           op.centimes == null ? "Montant à vérifier" : euroCentimes(op.centimes),
           op.nature === "Échéance possible" ? rapprochement(op.extrait,op.centimes) : "Nature à vérifier",
-          f.nom + " p. " + p.page].join(" · "),lien})),
-      pieces: manquantes.map(cle => ({texte:intitule(cle)})),
-      controles: alertes.map(a => ({texte:a.motif + " · " + a.nom + " p. " + a.page, lien:`/courtier?dossier=${dossier}&preuve=${a.fichier}&page=${a.page}`})),
-      comptes: operations.map(({f,p,lien,op}) => ({texte:op.nature + " · " + op.extrait + " · " + f.nom + " p. " + p.page, lien})),
+          f.nom + " p. " + p.page].join(" · "),lien}))],
+      pieces: [...manques,...manquantes.map(cle => ({texte:intitule(cle)}))],
+      controles: [...points,...alertes.map(a => ({texte:a.motif + " · " + a.nom + " p. " + a.page, lien:`/courtier?dossier=${dossier}&preuve=${a.fichier}&page=${a.page}`}))],
+      comptes: [...detections,...operations.map(({f,p,lien,op}) => ({texte:op.nature + " · " + op.extrait + " · " + f.nom + " p. " + p.page, lien}))],
     }} />
 
       </div>
@@ -97,7 +118,7 @@ export default function Synthese({prix,apport,total,verrouille, revues, prets, b
     <h2>Revue du dossier</h2>
     <div className="revue-rapide" data-testid="bilan-revue">
       <a href="#documents"><strong>{pages.length}</strong>Pages analysées</a>
-      <a href="#controles"><strong>{alertes.length}</strong>Points de contrôle</a>
+      <a href="#controles"><strong>{alertes.length+points.length}</strong>Points de contrôle</a>
       <a href="#banque"><strong>{enAttente.length}</strong>Lignes à examiner</a>
       <a href="#banque"><strong>{actifs.length - enAttente.length}</strong>Confirmées · {indices.length - actifs.length} écartées</a>
     </div>
@@ -111,7 +132,8 @@ export default function Synthese({prix,apport,total,verrouille, revues, prets, b
       <p>Estimation sur la base indiquée ci-dessus. Relecture du courtier requise avant toute utilisation.</p>
     </div>
     <h2 id="controles">Points à contrôler</h2>
-    {!alertes.length && <p className="muted">Contrôle manuel des pièces requis.</p>}
+    {points.map((p,i)=><p key={i}>{p.texte}</p>)}
+    {!points.length && !alertes.length && <p className="muted">Contrôle manuel des pièces requis.</p>}
     {alertes.map((a,i) => <p key={i}>{a.motif} · <a href={`/courtier?dossier=${dossier}&preuve=${a.fichier}&page=${a.page}`}>{a.nom} · page {a.page}</a></p>)}
     <h2 id="banque">Relevés bancaires</h2>
     <p>Indices à confirmer sur la pièce originale. Aucun montant ajouté aux charges.</p>
