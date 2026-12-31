@@ -275,3 +275,81 @@
   .client-grid:has(#envoi:target,#pieces:target) .estimation {order:2}
   .client-grid .estimation progress {display:block}
 }
+
+.hors-ecran {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media screen {
+  .top:has(.profil) {background:#0b1525}
+  .top:has(.profil) .nav-links small {display:none}
+  .top .profil b {display:grid;place-items:center;flex:none;width:2.55em;height:2.55em;border-radius:50%;background:#d6f7f1;color:#091327}
+  body:has(.entete-paies) {background:#f4f7fa;color:#0b1222}
+  .entete-paies {padding:.25rem 1.25rem 1.75rem}
+  .entete-paies a {display:flex;align-items:center;gap:.85rem;color:#23324b;text-decoration:none;font-weight:500;flex-wrap:wrap}
+  .entete-paies a span:first-child {font-size:2rem;line-height:1}
+  .entete-paies h1 {font:760 clamp(1.7rem,2.65vw,2.75rem)/1.16 var(--font-body);letter-spacing:-.03em;margin: .8rem 0 0}
+  main:has(.entete-paies) .parcours-pro {display:none}
+  .courtier .preuve-panneau .lecteur {padding:0;background:white;overflow:hidden;border-radius:.9rem;position:static}
+  .courtier .preuve-panneau .preuve-cadre {border:0;border-radius:0;padding:1.55rem 4.2%;background:#e3e8ef}
+  .preuve-cadre img.preuve-media {border:0;border-radius:0;box-shadow:0 6px 16px #13203a20,0 1px 3px #162b4626;max-width:none}
+  .outils-pdf,.outils-pdf>div {display:flex;align-items:center;justify-content:space-between;gap:.5rem}
+  .outils-pdf {flex-wrap:wrap;min-height:4.15rem;padding:.7rem 1.25rem;background:#f9fbfd;border-bottom:1px solid #d5dce6}
+  .outils-pdf .choix-pdf {flex:1;min-width:min(100%,13rem);justify-content:flex-start}
+  .choix-pdf svg {flex:none}
+  .outils-pdf button,.outils-pdf a,main .outils-pdf select {width:auto;min-width:0;min-height:2.15rem;height:2.15rem;background:#fff;color:#0b1424;border:1px solid #bdc9d6;border-radius:.45rem;margin:0;padding:0 .55rem;display:inline-flex;align-items:center;text-decoration:none;font-size:1rem;font-weight:550;box-shadow:none}
+  .outils-pdf button {font-size:1.35rem}
+  .outils-pdf button:hover:not(:disabled) {background:#dff4ef}
+  .outils-pdf button:disabled {opacity:.5}
+  main .outils-pdf select {appearance:auto}
+  main .choix-pdf select {border:none;background:transparent;max-width:100%;text-overflow:ellipsis;font-size:1.08rem}
+  .courtier .paie .preuve-correction {padding:clamp(1rem,1.65vw,1.7rem);border-radius:.9rem;border:1px solid #d4dce6;display:flex;flex-direction:column;background:#fff}
+  .paie .preuve-correction h2 {font:730 clamp(1.4rem,1.87vw,2rem)/1.15 var(--font-body);letter-spacing:-.025em;margin:0 0 clamp(1rem,3.8vh,2.5rem);overflow-wrap:anywhere}
+  .paie .form-revue-net {display:flex;flex-direction:column;flex:1;gap:clamp(.85rem,2.65vh,1.85rem);margin:0}
+  .paie .form-revue-net label {display:block;font-weight:620;font-size:clamp(.92rem,1.15vw,1.15rem);line-height:1.4}
+  .paie .form-revue-net output,.paie .form-revue-net input[name=montant] {display:flex;align-items:center;gap:.75rem;min-height:clamp(2.65rem,5.25vh,3.35rem);padding:.5rem 1rem;margin-top:.5rem;line-height:1.25;border:1px solid #b9c6d6;border-radius:.55rem;font-weight:450;font-size:clamp(1rem,1.32vw,1.31rem);background:white;overflow-wrap:anywhere}
+  .paie .form-revue-net output svg {color:#465a76}
+  .paie .form-revue-net input[name=montant] {border:2px solid #008969;font-size:clamp(1.2rem,1.6vw,1.6rem);font-weight:720}
+  .paie .form-revue-net label:nth-child(5) output {background:#f0f3f7}
+  .paie details {font-size:.85rem;color:var(--muted)}
+  .paie summary {cursor:pointer}
+  .paie details small {display:block;margin:.6rem 0}
+  .paie details button {margin-top:.7rem}
+  .paie [aria-live]:empty {display:none}
+  .actions-paie {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;margin-top:auto}
+  .actions-paie button {min-height:3.4rem;background:#007d6c;font-size:1.08rem}
+  .actions-paie .secondary {background:white;border:1px solid #006858;color:#006858}
+  .actions-paie button:hover {background:#005e51;color:white}
+  .courtier .autre-piece .preuve-correction {padding:1.5rem}
+}
+@media screen and (min-width:60rem) {
+  .courtier .preuve-panneau.paie {grid-template-columns:minmax(0,33.99fr) minmax(0,66.01fr);gap:1rem;align-items:stretch}
+  .paie .lecteur {display:flex;flex-direction:column}
+  .courtier .preuve-panneau.paie .preuve-cadre {flex:1 1 0;min-height:26rem;max-height:none;contain:size}
+  .courtier .preuve-panneau.paie {min-height:calc(100dvh - 9.75rem)}
+  body:has(.entete-paies) main {margin:0 auto;width:calc(100% - 2rem)}
+}
+@media screen and (min-width:75rem) {
+  body:has(.top .profil) {--rail:clamp(14.25rem,16.75vw,17.5rem);padding-left:var(--rail)}
+  .top:has(.profil) {width:var(--rail)}
+  .top:has(.profil) nav {padding:1.9rem .75rem 1.5rem;gap:3.35rem}
+  .top:has(.profil) .brand {font:800 clamp(1.8rem,2.25vw,2.3rem) var(--font-body);gap:1rem;padding-left:1.2rem}
+  .top:has(.profil) .nav-links a {font-size:clamp(.98rem,1.2vw,1.24rem);font-weight:450;min-height:3.55rem;padding-left:1.25rem;gap:1.35rem;color:white}
+  .top:has(.profil) .nav-links a[aria-current] {background:#073b3e;font-weight:600}
+  .top:has(.profil) .nav-links a[aria-current] svg {color:#48f3d9}
+  .top:has(.profil) .nav-links svg {width:1.6rem;height:1.6rem}
+  .top .profil {font-size:1rem}
+  .entete-paies {height:8.45rem;padding-top:.7rem;font-size:1.05rem}
+  .courtier .preuve-panneau.paie {grid-template-columns:minmax(0,34fr) minmax(0,calc(66% - 1rem))}
+  body:has(.entete-paies) .bascule {right:.7rem;bottom:.4rem;padding:2px}
+  body:has(.entete-paies) .bascule button {min-height:2rem;padding:.25rem .6rem}
+}
+@media screen and (max-width:59.99rem) {
+  .entete-paies {padding:0 0 1.1rem}
+  .outils-pdf {padding:.55rem}
+  .outils-pdf .choix-pdf {flex-basis:100%}
+  .courtier .preuve-panneau.paie .preuve-cadre {max-height:48vh}
+}
+
+.specimen-lien {display:inline-flex;align-items:center;gap:.55rem;margin:0 0 1.25rem;font-weight:600}
+@media screen and (min-width:75rem){
+  .courtier .preuve-panneau.paie {grid-template-columns:34% minmax(0,1fr)}
+  .courtier .preuve-panneau.paie .preuve-cadre {padding:1.55rem 4.2%}
+}

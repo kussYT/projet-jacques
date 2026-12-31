@@ -50,6 +50,32 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
         canvasContext: toile.getContext("2d") as unknown as CanvasRenderingContext2D,
         viewport,
       }).promise;
+      const cible = new URL(request.url).searchParams.get("ligne");
+      if (cible==="imposable" || cible==="avant") {
+        // Une seule ligne horizontale identifiable, sans jamais surligner le cumul.
+        const lignes = new Map<number,string[]>();
+        for (const item of (await page.getTextContent()).items) {
+          if (!("str" in item) || !item.str.trim()) continue;
+          const [,y]=viewport.convertToViewportPoint(item.transform[4],item.transform[5]);
+          const cle=Array.from(lignes.keys()).find(k=>Math.abs(k-y)<4)??y;
+          lignes.set(cle,[...(lignes.get(cle)??[]),item.str]);
+        }
+        const motif=cible==="imposable"?/^net imposable\b/i:/^net (?:à payer )?avant imp[oô]t/i;
+        const trouvees=Array.from(lignes).filter(([,mots])=>{
+          const ligne=mots.join(" ").trim().replace(/\s+/g," ");
+          return motif.test(ligne) && !/cumul|annuel/i.test(ligne);
+        });
+        if(trouvees.length===1 && viewport.rotation===0){
+          const ctx=toile.getContext("2d");
+          const y=trouvees[0][0];
+          const h=Math.min(viewport.height*.033,viewport.scale*16);
+          ctx.fillStyle="rgba(255,215,35,0.26)";
+          ctx.strokeStyle="#f1bb00";
+          ctx.lineWidth=2;
+          ctx.fillRect(viewport.width*.04,y-h*.78,viewport.width*.92,h);
+          ctx.strokeRect(viewport.width*.04,y-h*.78,viewport.width*.92,h);
+        }
+      }
       return new Response(new Uint8Array(toile.toBuffer("image/png")), {
         headers: { "Content-Type": "image/png", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" },
       });

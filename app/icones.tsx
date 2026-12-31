@@ -2,6 +2,7 @@ const traits = {
   accueil:"M3 11 12 3l9 8v10h-6v-7H9v7H3z",
   tableau:"M3 3h7v10H3zM14 3h7v6h-7zM3 17h7v4H3zM14 13h7v8h-7z",
   dossier:"M2 5h8l2 3h10v12H2zM2 11h20",
+  clients:"M14 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M3 21v-2a7 5 0 0 1 14 0v2M17 4q6 3 0 7m2 4q3 1 3 5",
   client:"M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21a8 7 0 0 1 16 0",
   courtier:"M3 7h18v13H3zM8 7V4h8v3M3 11l9 3 9-3M12 12v4",
   pieces:"M5 2h10l4 4v16H5zM14 2v5h5M9 12h6M9 16h4",

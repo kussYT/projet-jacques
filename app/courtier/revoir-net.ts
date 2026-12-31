@@ -14,7 +14,7 @@ export async function revoirNet(id: string, page: number, version: string, formu
   await exigerAccesDemo();
   const decision = formulaire.get("decision");
   if (decision !== "confirmer" && decision !== "corriger" && decision !== "illisible") return;
-  if (!(await exigerDroitFichier(id, "corriger"))) return;
+  if (!(await exigerDroitFichier(id, "corriger"))) throw new Error("Accès refusé");
 
   const db = await database();
   const client = await db.connect();
@@ -25,8 +25,7 @@ export async function revoirNet(id: string, page: number, version: string, formu
     );
     const source = fichier?.pages.find((element: { page: number }) => element.page === page);
     if (!source || JSON.stringify(source.interpretation ?? null) !== version) {
-      await client.query("ROLLBACK");
-      return;
+      throw new Error("Version de la pièce modifiée");
     }
     const { montant, citation } = resoudreDecisionRevue({
       decision,

@@ -11,7 +11,7 @@ const etape = (d:Ligne) => d.statut==="Pré-étude validée" ? 3 : d.statut==="C
 const euros = new Intl.NumberFormat("fr-FR",{style:"currency",currency:"EUR",maximumFractionDigits:0});
 const cle = (s:string)=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
 
-export default function Tableau({dossiers}:{dossiers:Ligne[]}) {
+export default function Tableau({dossiers,clients=false}:{dossiers:Ligne[];clients?:boolean}) {
   const [filtre,choisir] = useState(0);
   const [recherche,saisir] = useState("");
   const [anciens,trier] = useState(false);
@@ -28,9 +28,10 @@ export default function Tableau({dossiers}:{dossiers:Ligne[]}) {
         </button>;
       })}
     </div>
+    {!clients && <Link className="specimen-lien" href="/courtier/exemple"><Icone nom="pieces"/> Essayer le contrôle des revenus · Thomas Martin →</Link>}
     <section id="dossiers">
       <div className="barre">
-        <h2><Icone nom="dossier"/> Dossiers reçus <span className="compte">{liste.length}</span></h2>
+        <h2><Icone nom="dossier"/> {clients?"Clients par dossier":"Dossiers reçus"} <span className="compte">{liste.length}</span></h2>
         <input type="search" aria-label="Rechercher un dossier" placeholder="Rechercher un nom…" value={recherche} onChange={e=>saisir(e.target.value)}/>
         <select aria-label="Ordre de réception" value={anciens?"asc":"desc"} onChange={e=>trier(e.target.value==="asc")}>
           <option value="desc">Plus récents</option><option value="asc">Plus anciens</option>

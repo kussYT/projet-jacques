@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="766" height="716" viewBox="0 0 766 716">
+<title>Spécimen fictif — Thomas Martin — Décembre 2025</title>
+<rect width="766" height="716" fill="white"/>
+<g font-family="Arial, sans-serif" fill="#0c1525" font-size="21">
+<path fill="#009b80" d="M43 78l27-36h32L74 78H59l27-36h-1L58 78zm21 12 27-35h14L79 90z"/>
+<text x="125" y="71" font-size="36" font-weight="700">Atelier Exemple</text>
+<rect x="578" y="45" width="150" height="43" rx="8" fill="#f3faf9" stroke="#61a997" stroke-width="2"/>
+<text x="653" y="74" text-anchor="middle" fill="#466f6e" font-weight="700">SPÉCIMEN</text>
+<path d="M36 118H730M36 240H730M406 262V362" stroke="#a9b5c8" stroke-width="1.5"/>
+<text x="36" y="173" font-size="40" font-weight="700">BULLETIN DE SALAIRE</text>
+<text x="36" y="209" font-size="24">Mois : Décembre 2025</text>
+<text x="36" y="282">Salarié : <tspan font-weight="700">Thomas Martin</tspan></text>
+<text x="36" y="318">Contrat : <tspan font-weight="700">CDI</tspan></text>
+<text x="36" y="354">Date d’entrée : 04/01/2019</text>
+<text x="432" y="282">Employeur : Atelier Exemple</text>
+<rect x="36" y="389" width="694" height="43" fill="#e1e6ec" rx="5"/>
+<rect x="36" y="389" width="694" height="256" rx="5" fill="none" stroke="#b6c1d0"/>
+<path d="M36 432H730M36 474H730M36 516H730" stroke="#b6c1d0"/>
+<rect x="34" y="556" width="698" height="44" rx="5" fill="#fff4c2" stroke="#ffc400" stroke-width="2"/>
+<g font-weight="700"><text x="52" y="417">Libellé</text><text x="714" y="417" text-anchor="end">Montant</text></g>
+<g font-weight="400"><text x="52" y="459">Salaire brut</text><text x="714" y="459" text-anchor="end">3 200,00 €</text></g>
+<g font-weight="400"><text x="52" y="501">Cotisations salariales</text><text x="714" y="501" text-anchor="end">− 715,00 €</text></g>
+<g font-weight="400"><text x="52" y="543">Salaire net</text><text x="714" y="543" text-anchor="end">2 485,00 €</text></g>
+<g font-weight="700"><text x="52" y="585">Net imposable</text><text x="714" y="585" text-anchor="end">2 485,00 €</text></g>
+<g font-weight="400"><text x="52" y="627">Cumul annuel net imposable</text><text x="714" y="627" text-anchor="end">29 820,00 €</text></g>
+</g></svg>

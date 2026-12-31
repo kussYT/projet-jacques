@@ -39,7 +39,7 @@ export const dynamic = "force-dynamic";
 export default async function Courtier({
   searchParams,
 }: {
-  searchParams: Promise<{ dossier?: string; preuve?: string; page?: string; citation?: string; focus?: string }>;
+  searchParams: Promise<{ vue?: string; dossier?: string; preuve?: string; page?: string; citation?: string; focus?: string }>;
 }) {
   await exigerAccesDemo();
   const acteur = await lireActeurDemo();
@@ -60,7 +60,7 @@ export default async function Courtier({
       </section>
     );
   }
-  const { dossier, preuve, page: pageParam, citation, focus } = await searchParams;
+  const { vue, dossier, preuve, page: pageParam, focus } = await searchParams;
   const db = await database();
   const rows = (acteur.role === "courtier" || acteur.role === "responsable" || acteur.role === "collaborateur")
     && acteur.cabinetId
@@ -187,7 +187,21 @@ export default async function Courtier({
     if (fichier && page) {
       const revue = revues.find((r) => r.fichier_id === fichier.id && r.page === page.page);
       const net = lireNet((page as { interpretation?: Parameters<typeof lireNet>[0] }).interpretation);
+      const ia = (page as { interpretation?: Parameters<typeof lireNet>[0] }).interpretation;
+      const employeurs = ia?.etat==="lu" ? ia.extraits.filter(e=>e.champ==="employeur") : [];
+      const co = fichier.personneRole==="coemprunteur";
+      const personne = fichier.personneRole==="commun" ? null : co ? nomCo : nomEmprunteur;
+      const concorde = personne && page.titulaire && personne.trim().toLowerCase()===page.titulaire.trim().toLowerCase();
+      const cdi = concorde && (co ? selection.situation_coemprunteur : selection.situation)==="cdi";
+      const date = cdi ? (co ? selection.debut_cdi_co : selection.debut_cdi) : null;
       preuveSelection = {
+        bulletin:fichier.type==="bulletin",
+        employeur:employeurs.length===1 ? employeurs[0].valeur : null,
+        contrat:cdi ? "CDI" : null,
+        entree:date ? String(date).split("-").reverse().join("/") : null,
+        cumul:page.cumulAnnuel ?? null,
+        nature:net ? "avant" : page.netImposable!=null ? "imposable" : page.netAvantImpot!=null ? "avant" : null,
+        documents:lot.fichiers.filter(f=>f.type===fichier.type&&f.pages.length).map(f=>({id:f.id,nom:f.nom,pages:f.pages.map(p=>p.page)})),
         fichierId: fichier.id,
         page: page.page,
         totalPages: fichier.pages.length,
@@ -195,7 +209,7 @@ export default async function Courtier({
         libelle: `${fichier.type} · ${fichier.nom}`,
         titulaire: page.titulaire,
         mois: page.mois,
-        citation: citation ?? revue?.citation ?? net?.citation
+        citation: revue?.citation ?? net?.citation
           ?? (page.netImposable != null ? "Net imposable" : page.netAvantImpot != null ? "Net avant impôt" : null),
         proposition: net ? (net.montant / 100).toFixed(2) : page.netImposable != null
           ? (page.netImposable / 100).toFixed(2)
@@ -225,13 +239,16 @@ export default async function Courtier({
 
   return (
     <>
-      <div className="page-title">
+      {preuveSelection?.bulletin ? <div className="entete-paies">
+        <Link href={"/courtier?dossier="+selection?.id} aria-label="Retour au dossier"><span aria-hidden="true">‹</span>{preuveSelection.titulaire ?? "Titulaire à vérifier"} <span>/</span> {preuveSelection.mois && /^\d{4}-(0[1-9]|1[0-2])$/.test(preuveSelection.mois) ? new Date(preuveSelection.mois+"-01T12:00:00Z").toLocaleDateString("fr-FR",{month:"long",year:"numeric",timeZone:"UTC"}).replace(/^./,s=>s.toUpperCase()) : "Période à vérifier"}</Link>
+        <h1>Contrôle des revenus</h1>
+      </div> : <div className="page-title">
         <p className="repere">Espace courtier{selection ? "  /  "+selection.nom : ""}</p>
-        <h1>{preuveSelection ? "Contrôle des revenus" : selection ? "Revue du dossier" : "Dossiers clients"}</h1>
+        <h1>{preuveSelection ? "Contrôle des revenus" : selection ? "Revue du dossier" : vue==="clients"?"Clients":"Dossiers clients"}</h1>
         {!selection && <p className="muted">Sélectionnez un dossier pour vérifier les pièces et préparer le suivi.</p>}
-      </div>
-      {!selection ? <Tableau dossiers={rows.map(row=>({
-        id:row.id, nom:row.nom, statut:row.statut, prix:Number(row.prix),
+      </div>}
+      {!selection ? <Tableau clients={vue==="clients"} dossiers={rows.map(row=>({
+        id:row.id, nom:vue==="clients" ? [row.nom_emprunteur,row.nom_coemprunteur].filter(Boolean).join(" & ")||row.nom : row.nom, statut:row.statut, prix:Number(row.prix),
         date:new Intl.DateTimeFormat("fr-FR",{timeZone:"Europe/Paris"}).format(row.created_at),
       }))}/> : <>
       <div className="onglets parcours-pro">

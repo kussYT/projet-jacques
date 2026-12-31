@@ -14,17 +14,18 @@ export default function Navigation({role,profil}:{role:string;profil:string}) {
   const hash=useFragment();
   const [retour,retenir]=useState("");
   const calcul=path.startsWith("/calculatrices");
-  const pro=path==="/courtier" || path==="/cabinet" || ((calcul || path==="/") && ["courtier","responsable","collaborateur"].includes(role));
+  const pro=path.startsWith("/courtier") || path==="/cabinet" || ((calcul || path==="/") && ["courtier","responsable","collaborateur"].includes(role));
   const suivi=path.startsWith("/client/suivi/");
   const espace=suivi?path:"/client";
   const dossier=!!params.get("dossier");
   const contexteRetour = pro ? retour.startsWith("/courtier")||retour.startsWith("/cabinet") : retour.startsWith("/client");
   const menu:[Symbole,string,string,boolean][] = pro ? [
-    ["tableau","Vue d’ensemble","/courtier",path==="/courtier"&&!dossier&&!hash],
-    ["dossier","Dossiers","/courtier#dossiers",path==="/courtier"&&(dossier||!!hash)],
+    ["accueil","Vue d’ensemble","/courtier",path==="/courtier"&&!dossier&&!hash&&!params.has("vue")],
+    ["dossier","Dossiers","/courtier#dossiers",path==="/courtier/exemple"||path==="/courtier"&&(dossier||!!hash)],
+    ["clients","Clients","/courtier?vue=clients",path==="/courtier"&&params.get("vue")==="clients"],
     ["calcul","Calculatrices","/calculatrices",calcul],
     ["agenda","Agenda","/cabinet#agenda",path==="/cabinet"&&hash==="#agenda"],
-    ["reglages","Mon cabinet","/cabinet",path==="/cabinet"&&hash!=="#agenda"],
+    ["reglages","Paramètres","/cabinet",path==="/cabinet"&&hash!=="#agenda"],
   ] : [
     suivi?["suivi","Mon suivi",espace+"#historique",hash!=="#pieces"]:["accueil","Mon projet","/client",!calcul&&!["#pieces","#envoi"].includes(hash)],
     ["pieces","Mes justificatifs",espace+"#pieces",hash==="#pieces"],
@@ -36,20 +37,22 @@ export default function Navigation({role,profil}:{role:string;profil:string}) {
     <header className="top">
       <nav aria-label="Navigation principale">
         <Link className="brand" href={pro?"/courtier":"/"}>
-          <svg aria-hidden="true" width="32" height="32" viewBox="0 0 32 32" fill="#40dfb0"><path d="M4 3h26l-6 7H4zm0 10h19l-6 7H4zm0 10h26l-6 7H4z"/></svg>Épure
+          <svg aria-hidden="true" width="32" height="44" viewBox="0 0 32 44">
+            <path fill="#008672" d="M1 15l30 8v7L1 23z"/><path fill="#09cca2" d="M1 16Q1 13 4 12L29 1Q31 0 31 3V10L1 23ZM1 34Q1 31 4 30L31 19V28Q31 30 28 31L3 43Q1 44 1 41Z"/>
+          </svg>Épure
         </Link>
         <div className="nav-links">
           <small>{special?"Profils de test":pro?"Espace courtier":"Espace client"}</small>
           {special?<Link href="/demo-acteur">Choisir un profil</Link>:menu.map(([icone,texte,url,actif])=>{
             const contenu=<><Icone nom={icone}/>{texte}</>;
-            return url.startsWith(path+"#") && !dossier ? <a key={texte} href={url.slice(path.length)} aria-current={actif?"location":undefined}>{contenu}</a> :
+            return url.startsWith(path+"#") && !dossier && !params.has("vue") ? <a key={texte} href={url.slice(path.length)} aria-current={actif?"location":undefined}>{contenu}</a> :
               <Link key={texte} href={url} aria-current={actif?"page":undefined} onClick={()=>{
                 if(icone==="calcul"&&!calcul) retenir(path==="/"?"":location.pathname+location.search+location.hash);
               }}>{contenu}</Link>;
           })}
           {calcul && contexteRetour && <Link className="retour-projet" href={retour}>← Retour au dossier</Link>}
         </div>
-        {pro && <Link href="/demo-acteur" className="profil"><Icone nom="courtier"/><span>{profil}</span></Link>}
+        {pro && <Link href="/demo-acteur" className="profil"><b aria-hidden="true">{profil.slice(0,1)}</b><span>{profil}</span></Link>}
       </nav>
     </header>
     <div className="bascule" role="group" aria-label="Changer de vue de démonstration">

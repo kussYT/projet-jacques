@@ -42,6 +42,7 @@ test("B et C · relecture et crédits distincts sur ordinateur", async ({page, r
   await expect(preuve).toContainText("2026-01");
   await expect(preuve).toContainText("page 1");
   await expect.poll(() => preuve.locator("img.preuve-media").evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  await preuve.getByRole("button",{name:"Corriger",exact:true}).click();
   await preuve.locator('[name="montant"]').fill(test.info().project.name === "mobile-iphone" ? "2201" : "2202");
   await preuve.locator('[value="corriger"]').click();
   await expect(preuve).toContainText(test.info().project.name === "mobile-iphone" ? /2.?201/ : /2.?202/);
@@ -83,4 +84,29 @@ test("B · suivi séparé, agent public sans date, plusieurs comptes et photo fl
   await expect(page.locator('[data-groupe^="compte_"]')).toHaveCount(4);
   await expect(page.locator(".alerte-lisibilite").first()).toContainText("floue");
   await expect(page.getByText("À renvoyer", { exact: true })).toHaveCount(0);
+});
+
+test("Spécimen de contrôle · deux colonnes et validation locale",async({page})=>{
+  await page.setViewportSize({width:1586,height:992});
+  await page.goto("/demo-acteur");
+  await page.locator("form").filter({hasText:"Courtier · Cabinet fictif Nord"}).locator("button").click();
+  await page.waitForURL("**/courtier*");
+  await page.getByRole("link",{name:/Essayer le contrôle/}).click();
+  await expect(page.getByRole("heading",{name:"Contrôle des revenus"})).toBeVisible();
+  const champ=page.locator('.paie input[name="montant"]');
+  await expect(champ).toHaveValue(/2.?485,00/);
+  const position=await page.locator(".paie").evaluate(el=>{
+    const gauche=el.querySelector(".preuve-correction")!.getBoundingClientRect();
+    const droite=el.querySelector(".lecteur")!.getBoundingClientRect();
+    return [gauche.right<droite.left, droite.width>gauche.width*1.7];
+  });
+  expect(position).toEqual([true,true]);
+  await page.getByRole("button",{name:"Corriger",exact:true}).click();
+  await champ.fill("2500");
+  await page.getByRole("button",{name:"Valider",exact:true}).click();
+  await expect(page.getByText(/Exemple validé/)).toBeVisible();
+  await page.reload();
+  await expect(champ).toHaveValue(/2.?485,00/);
+  await page.setViewportSize({width:390,height:844});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
