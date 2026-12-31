@@ -1,0 +1,131 @@
+import {chromium} from "@playwright/test";
+import {spawn} from "node:child_process";
+import {once} from "node:events";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {setTimeout as pause} from "node:timers/promises";
+import {serveurPublic} from "../demo-publique/serveur.mjs";
+import {specimens} from "../demo-publique/specimens.mjs";
+import {createHash} from "node:crypto";
+
+delete process.env.EPURE_PUBLIC_DEMO;
+assert.throws(()=>serveurPublic());
+process.env.EPURE_PUBLIC_DEMO="true";
+process.env.DATABASE_URL="disabled";
+assert.throws(()=>serveurPublic());
+delete process.env.DATABASE_URL;
+
+const baseURL="http://127.0.0.1:3198";
+const proc=spawn(process.execPath,["scripts/demarrer.mjs","--port","3198"],{stdio:"inherit",env:{EPURE_PUBLIC_DEMO:"true",PATH:process.env.PATH}});
+let browser;
+const id="camille-2025-12";
+const file=readFileSync("fixtures/preuve-clic/"+id+".pdf");
+const modifie=Buffer.from(file);
+modifie[300]^=1;
+
+try{
+  let pret=false;
+  for(let n=0;n<70;n++){
+    if(proc.exitCode!==null)throw Error("Serveur public interrompu");
+    try{if((await fetch(baseURL+"/")).ok){pret=true;break;}}catch{}
+    await pause(100);
+  }
+  assert.ok(pret);
+  browser=await chromium.launch({channel:"chrome"});
+  const courtier=await browser.newPage({baseURL,viewport:{width:1366,height:768}});
+  const client=await browser.newPage({baseURL,viewport:{width:390,height:844}});
+  const tiers=await browser.newPage({baseURL});
+  for(const page of [client,courtier,tiers]){
+    page.setDefaultTimeout(6500);
+    page.on("pageerror",err=>{throw err;});
+  }
+  const clic=(page,name)=>page.getByRole("button",{name,exact:true}).click();
+  const statut=(page,nom)=>page.locator(".pastille").filter({hasText:nom}).waitFor();
+  await courtier.goto("/courtier");
+  await clic(courtier,"Créer le dossier fictif");
+  await clic(courtier,"Créer une invitation");
+  const lien=await courtier.getByLabel(/Invitation à usage unique/).inputValue();
+  assert.match(lien,/#invitation=[0-9a-f]{64}$/);
+  await client.goto(lien);
+  await clic(client,"Ouvrir le dossier fictif");
+  await statut(client,"Brouillon");
+  assert.equal(await client.locator("textarea,input:not([type=file])").count(),0);
+  await tiers.goto(lien);
+  await clic(tiers,"Ouvrir le dossier fictif");
+  await tiers.getByText("Invitation utilisée ou expirée.").waitFor();
+  const api=client.request;
+  const post=(url,data,ct="application/pdf")=>api.post(url,{headers:{"x-epure-demo":"1","content-type":ct},data});
+  const lire=async()=> (await (await api.get("/api/demo/etat")).json()).dossier;
+  const url="/api/demo/depot/"+id;
+  const initial=await lire();
+  assert.equal(initial.pieces.length,0);
+  for(const [data,ct] of [[modifie,"application/pdf"],[Buffer.alloc(file.length),"application/pdf"],[file,"image/jpeg"],[file,"multipart/form-data"],[Buffer.alloc(65537),"application/pdf"]]){
+    const rep=await post(url,data,ct);
+    assert.ok([400,413].includes(rep.status()));
+  }
+  assert.equal((await post("/api/demo/depot/jordan-2026-01",file)).status(),400);
+  for(const path of ["/api/demo/message","/api/demo/nouveau","/api/demo/inviter","/api/demo/transmettre","/api/demo/valider","/api/demo/note","/courtier","/client","/api/ocr","/api/export","/api/chat"]){
+    const rep=await post(path,Buffer.from('{"nom":"test-interdit"}'),"application/json");
+    assert.ok([400,404].includes(rep.status()));
+  }
+  for(const path of ["/","/client","/courtier","/api/demo/nouveau"]){
+    assert.equal((await api.post(path,{headers:{"next-action":"test"}})).status(),400);
+  }
+  for(const path of ["/api/health","/document-analyse/test","/api/demo/etat?nom=test","/kit/inconnu.pdf","/demo-acteur","/cabinet","/agence","/client/suivi/test","/_next/static/test.js"]){
+    assert.equal((await api.get(path)).status(),404);
+  }
+  assert.deepEqual(await lire(),initial);
+  assert.equal((await (await tiers.request.get("/api/demo/etat")).json()).dossier,null);
+  console.log("Refus fichiers, contenu libre, actions privées, invitation consommée et isolation OK");
+  const saisir=client.locator('[data-piece="'+id+'"]');
+  await saisir.setInputFiles({name:"copie.pdf",mimeType:"application/pdf",buffer:modifie});
+  await client.locator("#erreur").filter({hasText:/spécimen/}).waitFor();
+  assert.deepEqual(await lire(),initial);
+  await saisir.setInputFiles({name:"sans-identite.pdf",mimeType:"application/pdf",buffer:file});
+  await client.getByText(/1 sur 4/).waitFor();
+  await clic(client,"Transmettre au courtier");
+  await statut(client,"Transmis");
+  await clic(courtier,"Actualiser");
+  await clic(courtier,"Commencer la vérification");
+  await clic(courtier,"Demander les pièces manquantes");
+  await statut(courtier,"Complément demandé");
+  await clic(client,"Actualiser");
+  await statut(client,"Complément demandé");
+  for(let n=2;n<=4;n++){
+    await client.getByRole("button",{name:"Utiliser le spécimen"}).first().click();
+    await client.getByText(new RegExp(n+" sur 4")).waitFor();
+  }
+  await clic(client,"Transmettre au courtier");
+  await statut(client,"Transmis");
+  await clic(courtier,"Actualiser");
+  await clic(courtier,"Commencer la vérification");
+  await statut(courtier,"En analyse");
+  await clic(courtier,"Quels revenus en janvier ?");
+  await courtier.locator("#fil").getByText(/2 430,00/).waitFor();
+  assert.match(await courtier.locator("#fil").textContent(),/2 200,00/);
+  for(const [cle,sha] of Object.entries(specimens)){
+    const pdf=await api.get("/kit/"+cle+".pdf");
+    assert.equal(createHash("sha256").update(await pdf.body()).digest("hex"),sha);
+  }
+  await clic(courtier,"Valider la pré-étude");
+  await statut(courtier,"Pré-étude validée");
+  await clic(client,"Actualiser");
+  await statut(client,"Pré-étude validée");
+  assert.equal((await post(url,file)).status(),409);
+  for(const p of [client,courtier]){
+    assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+    assert.equal(await p.evaluate(()=>localStorage.length+sessionStorage.length),0);
+  }
+  let termine=false;
+  for(let i=0;i<35;i++){
+    const rep=await tiers.request.post("/api/demo/nouveau",{headers:{"x-epure-demo":"1"}});
+    if(rep.status()===429){termine=true;break;}
+    assert.equal(rep.status(),200);
+  }
+  assert.ok(termine);
+  console.log("Parcours public client et courtier, preuves, complément, validation, largeurs et limite de création OK");
+}finally{
+  proc.kill();
+  if(proc.exitCode===null&&proc.signalCode===null)await once(proc,"exit");
+  await browser?.close();
+}

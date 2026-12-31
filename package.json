@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "next dev --hostname 127.0.0.1",
     "build": "next build",
-    "start": "next start",
+    "start": "node scripts/demarrer.mjs",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "test:recette-unit": "node --test --experimental-strip-types lib/recette-points-arret.test.mjs",

@@ -57,6 +57,8 @@ jobs:
 
       - name: Tests métier complets
         run: node --experimental-strip-types --test lib/*.test.mjs
+      - name: Démonstration publique isolée et parcours Chrome
+        run: node scripts/recette-publique.mjs
       - name: Corpus IA V2 sans modèle
         run: node --experimental-strip-types scripts/benchmark-ia-v2.mjs
       - name: Recette locale sur données fictives

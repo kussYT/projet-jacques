@@ -1,0 +1,127 @@
+import {createServer} from "node:http";
+import {createHash,randomBytes} from "node:crypto";
+import {readFileSync} from "node:fs";
+import {specimens} from "./specimens.mjs";
+
+const lire=chemin=>readFileSync(new URL(chemin,import.meta.url));
+const empreinte=octets=>createHash("sha256").update(octets).digest("hex");
+const jeton=()=>randomBytes(32).toString("hex");
+const minute=60000;
+function quota(n){
+  let debut=Date.now(),compteur=0;
+  return ()=>{
+    if(Date.now()-debut>=minute){debut=Date.now();compteur=0;}
+    return ++compteur<=n;
+  };
+}
+
+export function serveurPublic(){
+  if(process.env.EPURE_PUBLIC_DEMO!=="true"||process.env.DATABASE_URL)throw Error("Processus public isolé sans DATABASE_URL requis");
+  const routes=new Map();
+  const html=lire("index.html");
+  for(const chemin of ["/","/client","/courtier"])routes.set(chemin,["text/html; charset=utf-8",html]);
+  routes.set("/demo.css",["text/css",lire("demo.css")]);
+  routes.set("/demo.js",["text/javascript",lire("demo.js")]);
+  routes.set("/kit/empreintes.json",["application/json",JSON.stringify(specimens)]);
+  const kit=new Map();
+  for(const [id,sha] of Object.entries(specimens)){
+    const pdf=lire("../fixtures/preuve-clic/"+id+".pdf");
+    if(pdf.length>65536||empreinte(pdf)!==sha)throw Error("Spécimen absent ou modifié : "+id);
+    kit.set("/api/demo/depot/"+id,{sha,taille:pdf.length,id});
+    routes.set("/kit/"+id+".pdf",["application/pdf",pdf]);
+  }
+  const sessions=new Map(),invitations=new Map();
+  function expirer(){
+    for(const [id,d] of sessions)if(d.fin<=Date.now())sessions.delete(id);
+    for(const [id,d] of invitations)if(d.expiration<=Date.now()||d.fin<=Date.now())invitations.delete(id);
+  }
+  const minuterie=setInterval(expirer,minute).unref();
+  const requetes=quota(1800),creer=quota(30),inviter=quota(30),depot=quota(120),muter=quota(240);
+  const actions=new Set(["nouveau","inviter","rejoindre","transmettre","examiner","valider","demander","message"]);
+  const serveur=createServer({requestTimeout:10000,headersTimeout:5000,maxHeaderSize:8192},async(req,res)=>{
+    res.setHeader("Cache-Control","private, no-store");
+    res.setHeader("X-Content-Type-Options","nosniff");
+    res.setHeader("Referrer-Policy","no-referrer");
+    res.setHeader("X-Robots-Tag","noindex, nofollow");
+    res.setHeader("Content-Security-Policy","default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
+    function envoyer(code,donnees){
+      if(code>=400)res.setHeader("Connection","close");
+      res.writeHead(code,{"Content-Type":"application/json; charset=utf-8"});
+      res.end(JSON.stringify(typeof donnees==="string"?{erreur:donnees}:donnees));
+    }
+    const refus=()=>envoyer(400,"Utilisez uniquement le spécimen PDF fourni pour cet emplacement.");
+    const limite=()=>envoyer(429,"Limite de démonstration atteinte. Réessayez dans une minute.");
+    try{
+      if(!requetes())return limite();
+      expirer();
+      const chemin=req.url;
+      const h=req.headers;
+      if(h["transfer-encoding"]||h["content-encoding"]||h["next-action"])return refus();
+      const taille=Number(h["content-length"]||0);
+      if(!Number.isSafeInteger(taille)||taille<0||taille>65536)return envoyer(413,"Taille non autorisée.");
+      const id=h.cookie?.match(/(?:^|; *)epure_demo=([a-f0-9]{64})(?:;|$)/)?.[1];
+      let d=sessions.get(id);
+      const etat=()=>d?{statut:d.statut,pieces:[...d.pieces],message:d.message}:null;
+      if(req.method==="GET"&&!taille){
+        if(chemin==="/api/demo/etat")return envoyer(200,{dossier:etat()});
+        const fichier=routes.get(chemin);
+        if(!fichier)return envoyer(404,"Hors démonstration.");
+        res.writeHead(200,{"Content-Type":fichier[0]});
+        return res.end(fichier[1]);
+      }
+      if(req.method!=="POST"||h["x-epure-demo"]!=="1"||(h["sec-fetch-site"]&&h["sec-fetch-site"]!=="same-origin"))return envoyer(403,"Action indisponible.");
+      if(!muter())return limite();
+      const attendu=kit.get(chemin);
+      if(attendu){
+        if(!depot())return limite();
+        if(!d||!d.uploads()||h["content-type"]!=="application/pdf"||taille!==attendu.taille)return refus();
+        const hash=createHash("sha256");
+        let total=0;
+        for await(const bloc of req){
+          total+=bloc.length;
+          if(total>attendu.taille)return refus();
+          hash.update(bloc);
+        }
+        if(total!==attendu.taille||hash.digest("hex")!==attendu.sha)return refus();
+        if(d.fin<=Date.now()||!["Brouillon","Complément demandé"].includes(d.statut))return envoyer(409,"Dossier fermé au dépôt.");
+        // Seul l'identifiant de catalogue est retenu, jamais les octets entrants.
+        d.pieces.add(attendu.id);
+        return envoyer(200,{dossier:etat()});
+      }
+      const action=chemin.split("/").at(-1);
+      if(!actions.has(action)||chemin!=="/api/demo/"+action)return envoyer(404,"Hors démonstration.");
+      if(taille||h["content-type"])return refus();
+      if(action==="nouveau"||action==="rejoindre"){
+        if(sessions.size>=400||!creer())return limite();
+        if(action==="nouveau"){
+          d={fin:Date.now()+30*minute,statut:"Brouillon",pieces:new Set(),message:false,uploads:quota(16),invite:false};
+        }else{
+          const code=h["x-invitation"];
+          d=invitations.get(code);
+          if(!d||d.statut!=="Brouillon")return envoyer(410,"Invitation utilisée ou expirée.");
+          invitations.delete(code);
+        }
+        const cle=jeton();
+        sessions.set(cle,d);
+        res.setHeader("Set-Cookie","epure_demo="+cle+"; Path=/; HttpOnly; SameSite=Strict; Max-Age=1800"+(process.env.EPURE_COOKIE_SECURE==="true"?"; Secure":""));
+      }else if(!d)return envoyer(409,"Créez un dossier fictif.");
+      else if(action==="inviter"&&!d.invite&&d.statut==="Brouillon"){
+        if(!inviter())return limite();
+        const code=jeton();
+        d.invite=true;
+        d.expiration=Date.now()+10*minute;
+        invitations.set(code,d);
+        return envoyer(200,{invitation:code});
+      }else if(action==="message")d.message=true;
+      else if(action==="transmettre"&&["Brouillon","Complément demandé"].includes(d.statut)&&d.pieces.size)d.statut="Transmis";
+      else if(action==="examiner"&&d.statut==="Transmis")d.statut="En analyse";
+      else if(action==="demander"&&d.statut==="En analyse"&&d.pieces.size<kit.size)d.statut="Complément demandé";
+      else if(action==="valider"&&d.statut==="En analyse"&&d.pieces.size===kit.size)d.statut="Pré-étude validée";
+      else return envoyer(409,"Action indisponible à cette étape.");
+      envoyer(200,{dossier:etat()});
+    }catch{if(!res.headersSent)envoyer(400,"Requête refusée.");else res.destroy();}
+  });
+  serveur.maxConnections=80;
+  serveur.on("close",()=>clearInterval(minuterie));
+  return serveur;
+}
