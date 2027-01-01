@@ -50,7 +50,7 @@ export function serveurPublic(maintenant=Date.now){
         images.push(canvas.toBuffer("image/png"));
       }
       return images;
-    }finally{await job.destroy()}
+    }finally{await job.destroy?.()}
   }
   const sessions=new Map(),invitations=new Map();
   function expirer(){
@@ -92,7 +92,7 @@ export function serveurPublic(maintenant=Date.now){
         if(source){
           const [,ref,page]=source;
           if(!d||!d.pieces.has(ref))return envoyer(403,"Pièce indisponible");
-          if(!apercus.has(ref))apercus.set(ref,rendre(routes.get("/kit/"+ref+".pdf")[1]).catch(e=>{apercus.delete(ref);throw e}));
+          if(!apercus.has(ref))apercus.set(ref,rendre(routes.get("/kit/"+ref+".pdf")[1]).catch(e=>{console.error("Rendu kit",e.message);apercus.delete(ref);throw e}));
           const images=await apercus.get(ref);
           if(!images[page-1])return envoyer(404,"Page absente");
           res.writeHead(200,{"Content-Type":"image/png","X-Pages":images.length});

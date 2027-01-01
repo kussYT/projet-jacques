@@ -23,6 +23,8 @@ for(const moteur of (process.argv.includes("--chrome")?[chromium]:[webkit])){
   const options={baseURL,viewport:{width,height:width===390?844:768},hasTouch:width===390};
   const b=await browser.newPage(options),c=await browser.newPage(options);
   for(const p of [b,c])p.setDefaultTimeout(6000);
+  b.on("response",r=>{if(r.url().includes("/apercu/"))console.log("APERCU",r.status())});
+  b.on("pageerror",e=>console.log("Erreur UI",e.message));
   const suffix=moteur.name()+width;
   await b.goto("/");
   await clic(b,"Créer le dossier fictif");
@@ -39,7 +41,7 @@ for(const moteur of (process.argv.includes("--chrome")?[chromium]:[webkit])){
    await carte.locator(":scope > summary").click();
    const input=carte.locator("input[type=file]");
    const id=await input.getAttribute("data-piece");
-   await vue(c,"avant"+suffix);
+   await input.scrollIntoViewIfNeeded();await c.waitForTimeout(360);await vue(c,"avant"+suffix);
    const choix=c.waitForEvent("filechooser");
    await input.click();
    await (await choix).setFiles("fixtures/preuve-clic/"+id+".pdf");
@@ -54,7 +56,7 @@ for(const moteur of (process.argv.includes("--chrome")?[chromium]:[webkit])){
   console.log("J1 "+suffix+" OK");
   await b.locator(".parcours-pro").getByText("Pièces",{exact:true}).click();
   await b.getByText("Voir la page 1").first().click();
-  await b.locator('canvas[data-page="1"]').waitFor({timeout:15000});
+  await b.locator('canvas[data-page="1"]').waitFor({timeout:10000}).catch(async e=>{await vue(b,"echec"+suffix);throw e});
   await clic(b,"Agrandir");
   await b.getByText("125 %").waitFor();
   await vue(b,"preuve"+suffix);
