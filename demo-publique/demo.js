@@ -136,3 +136,8 @@ espace.addEventListener("change",e=>{
   if(id&&fichier){e.target.value="";agir("depot/"+id,fichier);}
 });
 agir("actualiser");
+
+// Un second lien ouvert sur /client dans le même onglet ne recharge pas le document.
+window.addEventListener("hashchange",()=>{
+  if(/^#invitation=[a-f0-9]{64}$/.test(location.hash))location.reload();
+});
