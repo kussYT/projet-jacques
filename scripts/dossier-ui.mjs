@@ -52,6 +52,15 @@ for(const moteur of (process.argv.includes("--chrome")?[chromium]:[webkit])){
   await b.locator(".pastille").filter({hasText:"Transmis"}).waitFor({timeout:12000});
   await b.getByText(/1 sur 4/).first().waitFor();
   console.log("J1 "+suffix+" OK");
+  await b.locator(".parcours-pro").getByText("Pièces",{exact:true}).click();
+  await b.getByText("Voir la page 1").first().click();
+  await b.locator('canvas[data-page="1"]').waitFor({timeout:15000});
+  await clic(b,"Agrandir");
+  await b.getByText("125 %").waitFor();
+  await vue(b,"preuve"+suffix);
+  await clic(b,"Fermer la pièce");
+  assert.equal(b.context().pages().length,1);
+  console.log("J2 "+suffix+" OK");
   await c.close();await b.close();
  }
  }finally{await browser.close()}

@@ -193,3 +193,17 @@ setInterval(async()=>{
     if(JSON.stringify(avant)!==JSON.stringify(dossier))afficher(dossier);
   }catch{/* Le bouton Actualiser reste disponible. */}
 },4500);
+
+window.lireSpecimen=async(id,page,canvas,actif)=>{
+  const rep=await fetch("/apercu/"+id+"/"+page);
+  if(!rep.ok)throw Error();
+  const image=await createImageBitmap(await rep.blob());
+  try{
+    if(actif()){
+      canvas.width=image.width;canvas.height=image.height;
+      canvas.getContext("2d").drawImage(image,0,0);
+      canvas.dataset.page=String(page);
+    }
+    return Number(rep.headers.get("X-Pages"));
+  }finally{image.close()}
+};

@@ -34,6 +34,24 @@ export function serveurPublic(maintenant=Date.now){
     kit.set("/api/demo/depot/"+id,{sha,taille:pdf.length,id});
     routes.set("/kit/"+id+".pdf",["application/pdf",pdf]);
   }
+  // Only immutable catalogue bytes, already checked above. At most four renders.
+  const apercus=new Map();
+  async function rendre(pdf){
+    const {createCanvas}=await import("@napi-rs/canvas");
+    const {getDocument}=await import("pdfjs-dist/legacy/build/pdf.mjs");
+    const job=getDocument({data:new Uint8Array(pdf),useSystemFonts:true,isEvalSupported:false});
+    try{
+      const doc=await job.promise;
+      const images=[];
+      for(let i=1;i<=doc.numPages;i++){
+        const page=await doc.getPage(i),viewport=page.getViewport({scale:2});
+        const canvas=createCanvas(Math.ceil(viewport.width),Math.ceil(viewport.height));
+        await page.render({canvasContext:canvas.getContext("2d"),viewport}).promise;
+        images.push(canvas.toBuffer("image/png"));
+      }
+      return images;
+    }finally{await job.destroy()}
+  }
   const sessions=new Map(),invitations=new Map();
   function expirer(){
     for(const [id,{d}] of sessions)if(d.fin<=maintenant())sessions.delete(id);
@@ -70,6 +88,16 @@ export function serveurPublic(maintenant=Date.now){
       if(req.method==="GET"&&!taille){
         if(chemin==="/api/demo/agence")return envoyer(200,{dossier:d?{statut:d.statut,clientSeul}:null});
         if(chemin==="/api/demo/etat")return envoyer(200,{dossier:etat()});
+        const source=/^\/apercu\/([a-z0-9-]+)\/([1-9][0-9]?)$/.exec(chemin);
+        if(source){
+          const [,ref,page]=source;
+          if(!d||!d.pieces.has(ref))return envoyer(403,"Pièce indisponible");
+          if(!apercus.has(ref))apercus.set(ref,rendre(routes.get("/kit/"+ref+".pdf")[1]).catch(e=>{apercus.delete(ref);throw e}));
+          const images=await apercus.get(ref);
+          if(!images[page-1])return envoyer(404,"Page absente");
+          res.writeHead(200,{"Content-Type":"image/png","X-Pages":images.length});
+          return res.end(images[page-1]);
+        }
         const fichier=routes.get(chemin);
         if(!fichier)return envoyer(404,"Hors démonstration.");
         res.writeHead(200,{"Content-Type":fichier[0]});

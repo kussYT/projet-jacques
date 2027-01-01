@@ -44,6 +44,29 @@ function ActionKit({a,t,c,agir}){
     {etat!=="repos"&&<span key={etat} className="etat-kit">{actif?<><i aria-hidden="true"/> {a.startsWith("kit/")?"Dépôt…":a==="transmettre"?"Transmission…":a==="valider"?"Validation…":"En cours…"}</>:"↻ Réessayer"}</span>}
   </button>;
 }
+function Lecteur({piece,fermer}){
+  const canvas=useRef(null),sortie=useRef(null);
+  const [zoom,agrandir]=useState(100),[page,tourner]=useState(1),[total,pages]=useState(0),[erreur,signaler]=useState("");
+  useLayoutEffect(()=>{
+    sortie.current.focus({preventScroll:true});
+    const el=canvas.current;
+    let actif=true;
+    window.lireSpecimen(piece[0],page,el,()=>actif).then(n=>{if(actif)pages(n)}).catch(()=>{if(actif)signaler("Impossible de lire cette page. Fermez puis rouvrez la pièce.")});
+    return ()=>{actif=false};
+  },[piece,page]);
+  return <aside className="lecteur-kit" aria-label="Lecture du justificatif" onKeyDown={e=>{if(e.key==="Escape")fermer()}}>
+   <header><strong>{piece[1]}</strong><button ref={sortie} onClick={fermer} aria-label="Fermer la pièce">×</button></header>
+   <div className="outils-pdf">
+    <button disabled={page<=1} aria-label="Page précédente" onClick={()=>tourner(page-1)}>‹</button>
+    <span>Page {page} / {total||"…"}</span>
+    <button disabled={page>=total} aria-label="Page suivante" onClick={()=>tourner(page+1)}>›</button>
+    <button disabled={zoom<=75} aria-label="Réduire" onClick={()=>agrandir(zoom-25)}>−</button>
+    <span>{zoom} %</span><button disabled={zoom>=225} aria-label="Agrandir" onClick={()=>agrandir(zoom+25)}>+</button>
+   </div>
+   <div className="papier-kit">{erreur?<p role="alert">{erreur}</p>:<canvas className={"zoom"+zoom} aria-label={"Spécimen PDF · "+piece[1]}/>}</div>
+   <small>Source · {piece[2]}</small>
+  </aside>
+}
 function Dossier({d,kit,lien,agir,invitation}){
   const {path,params,pro}=contexte();
   const hash=useFragment();
@@ -52,6 +75,18 @@ function Dossier({d,kit,lien,agir,invitation}){
     window.apresRoute=null;
     fin?.();
   });
+  const [piece,voir]=useState(null),origine=useRef(null);
+  const onglets=[["synthese","Synthèse"],["documents","Pièces"],["revenus","Finances"],["projet","Projet"],["journal","Échanges"],["avis","Avis"]];
+  const vue=onglets.find(([id])=>hash==="#"+id)?.[0]||"synthese";
+  const fermer=()=>{voir(null);requestAnimationFrame(()=>origine.current?.focus({preventScroll:true}))};
+  function ouvrir(e){
+    const a=e.target.closest("a");
+    const selection=kit.find(([id])=>a?.getAttribute("href")==="/kit/"+id+".pdf#page=1");
+    if(!selection||!d?.pieces.includes(selection[0]))return;
+    e.preventDefault();
+    origine.current=a;
+    voir(selection);
+  }
   const [choix,choisir]=useState("nouveau");
   const [action,ville,bien,prix,apport]=projets.find(p=>p[0]===(d?.projet||choix))||projets[0];
   const bouton=(a,t,c="secondary")=><ActionKit key={a} {...{a,t,c,agir}}/>;
@@ -79,15 +114,16 @@ function Dossier({d,kit,lien,agir,invitation}){
     if(recu(id))index[i===3?"resume":"revenus"].push({texte:lib+" · "+info,personne:i===2?1:0,mois:i?"2026-01":"2025-12",lien:"/kit/"+id+".pdf#page=1"});
   });
   index.bases=[{texte:"Revenus retenus non établis. Consultez les bulletins par mois."}];
-  const contenuPiece=cle=>{const [id,,info]=kit[pieces.findIndex(p=>p.cle===cle)];return <div className="contenu-piece">{recu(id)?<><div className="preuve-recue" tabIndex={-1} role="status"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="currentColor"/><path d="m7 12 3 3 7-7" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>Document reçu</div><p>{info}</p><a target="_blank" rel="noopener noreferrer" href={"/kit/"+id+".pdf#page=1"}>Voir la page 1</a></>:!pro&&editable?<>{bouton("kit/"+id,"Utiliser le spécimen","button")} <div className="import-kit"><a download href={"/kit/"+id+".pdf"}>1. Télécharger le spécimen PDF</a><p>2. Sélectionnez ce même fichier. Aucune pièce personnelle ne sera acceptée.</p><label className="fichier-kit"><Icone nom="depot"/>Choisir ce PDF<input type="file" accept="application/pdf" data-piece={id} onChange={e=>{const fichier=e.target.files[0];e.target.value="";if(fichier){const etat=e.target.closest("label").nextElementSibling;etat.textContent="Vérification du PDF…";agir("depot/"+id,fichier).then(ok=>{if(!ok)etat.textContent=document.querySelector("#erreur").textContent||"Action en cours, réessayez.";});}}}/></label><span role="status" className="etat-import"/></div></>:<p>À déposer</p>}</div>;};
-  const detail=pro||hash==="#detail-suivi";
-  return <div className={pro?"revue-kit":"client-kit"}>
+  const contenuPiece=cle=>{const [id,,info]=kit[pieces.findIndex(p=>p.cle===cle)];return <div className="contenu-piece">{recu(id)?<><div className="preuve-recue" tabIndex={-1} role="status"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="currentColor"/><path d="m7 12 3 3 7-7" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>Document reçu</div><p>{info}</p><a  href={"/kit/"+id+".pdf#page=1"}>Voir la page 1</a></>:!pro&&editable?<>{bouton("kit/"+id,"Utiliser le spécimen","button")} <div className="import-kit"><a download href={"/kit/"+id+".pdf"}>1. Télécharger le spécimen PDF</a><p>2. Sélectionnez ce même fichier. Aucune pièce personnelle ne sera acceptée.</p><label className="fichier-kit"><Icone nom="depot"/>Choisir ce PDF<input type="file" accept="application/pdf" data-piece={id} onChange={e=>{const fichier=e.target.files[0];e.target.value="";if(fichier){const etat=e.target.closest("label").nextElementSibling;etat.textContent="Vérification du PDF…";agir("depot/"+id,fichier).then(ok=>{if(!ok)etat.textContent=document.querySelector("#erreur").textContent||"Action en cours, réessayez.";});}}}/></label><span role="status" className="etat-import"/></div></>:<p>À déposer</p>}</div>;};
+  const detail=pro?vue==="documents":hash==="#detail-suivi";
+  return <div className={pro?"revue-kit":"client-kit"} onClickCapture={ouvrir} data-lecture={!!piece}>
+    {piece&&<Lecteur key={piece[0]} piece={piece} fermer={fermer}/>} 
     <div className="commandes outils-kit"><span className="pastille">{d.statut}</span>{bouton("actualiser","Actualiser")}<details><summary>Options</summary>{bouton("recommencer","Nouveau test client")}
     {!d.clientSeul&&<a href={pro?"/client":"/courtier"}>Passer côté {pro?"client":"courtier"} →</a>}</details></div>
     {pro?<><div className="page-title"><a href="/courtier">‹ Dossiers</a><h1>{nom}</h1><p>{ville} · {bien}</p></div>
-    <div className="onglets parcours-pro">{[["synthese","Synthèse"],["revenus","Revenus"],["banque","Comptes"],["documents","Documents"],["journal","Historique"],["suivi","Suivi"]].map(([id,t])=><a key={id} href={"#"+id}>{t}</a>)}</div>
-    <div className="resume-finance" id="synthese"><div className="montants">{[["accueil","Prix du bien",euros(prix)],["euros","Apport",euros(apport)],["carte","À financer hors frais",euros(prix-apport)],["pieces","Justificatifs",n+" sur 4"]].map(([icone,t,v])=><div key={t}><i><Icone nom={icone}/></i><span>{t}<strong>{v}</strong></span></div>)}</div>
-    <div className="reste-pieces"><h2>Justificatifs</h2><progress value={n} max={4}/>{pieces.map((p,i)=>!p.recu&&<a key={i} href={"#kit-"+p.cle}><Icone nom="pieces"/>{p.nom}<span>Manquant</span></a>)}<a href="#documents" className="button">Vérifier les pièces →</a></div></div>
+    <div className="onglets parcours-pro">{onglets.map(([id,t])=><a key={id} href={"#"+id} aria-current={vue===id?"page":undefined} onClick={fermer}>{t}</a>)}</div>
+    {vue==="synthese"&&    <div className="resume-finance" id="synthese"><div className="montants">{[["accueil","Prix du bien",euros(prix)],["euros","Apport",euros(apport)],["carte","À financer hors frais",euros(prix-apport)],["pieces","Justificatifs",n+" sur 4"]].map(([icone,t,v])=><div key={t}><i><Icone nom={icone}/></i><span>{t}<strong>{v}</strong></span></div>)}</div>
+    <div className="reste-pieces"><h2>Justificatifs</h2><progress value={n} max={4}/>{pieces.map((p,i)=>!p.recu&&<a key={i} href="#documents"><Icone nom="pieces"/>{p.nom}<span>Manquant</span></a>)}<a href="#documents" className="button">Vérifier les pièces →</a></div></div>}
     <div className="aide-revue"><Assistant kitPublic key={d.statut+n} profil="courtier" dossier="demo" index={index} noms={noms} codes={[]}/></div></>:
     <Suivi actionKit={contenuPiece} ville={ville} kitPublic id="demo" nom={nom} prix={prix} statut={d.statut} cabinet="Jacques Mullem · Cabinet 3JS" date={date(d.journal[0].date)} personnes={noms} pieces={pieces} evenements={historique}/>}
     <div className="commandes actions-kit" id={pro?"suivi":"detail-suivi"}>
@@ -99,12 +135,15 @@ function Dossier({d,kit,lien,agir,invitation}){
     {pro&&d.statut==="Brouillon"&&(lien?<label>Invitation à usage unique · autre session · 10 min maximum<input id="lien" readOnly value={lien}/></label>:d.invitable&&bouton("inviter","Créer une invitation"))}
     {d.message?<p>Message reçu · Merci de vérifier les pièces déposées.</p>:!pro&&d.statut!=="Pré-étude validée"&&bouton("message","Demander une vérification")}
     </div>
-    {pro&&<><section id="revenus"><h2>Contrôle des revenus</h2>
-    {index.revenus.map(e=><p key={e.lien}><a href={e.lien} target="_blank" rel="noopener noreferrer">{e.texte} →</a></p>)}
+    {pro&&vue==="avis"&&<section className="bloc-kit"><h2>Pré-étude · {d.statut}</h2><p>{n} pièce(s) reçue(s) sur 4. La réception ne vaut pas vérification.</p></section>}
+    {pro&&vue==="revenus"&&<><section id="revenus"><h2>Contrôle des revenus</h2>
+    {index.revenus.map(e=><p key={e.lien}><a href={e.lien} >{e.texte} →</a></p>)}
     {!index.revenus.length&&<p>En attente des bulletins.</p>}
     <a href="/courtier/exemple">Essayer le contrôle sur le bulletin de Thomas Martin →</a></section>
     <section id="banque"><h2>Comptes</h2><p>Aucun relevé dans ce kit. Les charges restent à vérifier.</p><a href="/calculatrices/regroupement?vue=courtier">Simuler un regroupement →</a></section>
-    <section id="journal"><h2>Historique</h2><ol>{d.journal.map((e,i)=><li key={i}>{e.label} · {date(e.date)}</li>)}</ol></section></>}
+    </>}
+    {pro&&vue==="projet"&&<section className="bloc-kit"><h2>{bien} · {ville}</h2><p>Prix {euros(prix)} · apport {euros(apport)}</p><h3>À financer hors frais · {euros(prix-apport)}</h3><a className="button" href="/calculatrices?vue=courtier">Simuler le financement</a></section>}
+    {pro&&vue==="journal"&&<><section id="journal"><h2>Historique</h2><ol>{d.journal.map((e,i)=><li key={i}>{e.label} · {date(e.date)}</li>)}</ol></section></>}
     {detail&&<section id="documents" className="depot-kit"><h2>Spécimens du dossier</h2>
     {kit.map(([id,lib,info],i)=><article key={id} id={"kit-"+pieces[i].cle}><h3><Icone nom={recu(id)?"ok":"pieces"}/> {lib}</h3>
       {contenuPiece(pieces[i].cle)}</article>)}</section>}

@@ -293,3 +293,24 @@ body{font-family:var(--font-body)}
 .etat-import:not(:empty){display:block;color:#913120;margin-top:.6rem}
 .envoi-kit{display:grid;gap:.55rem;width:100%;padding:1rem;background:#e7f8f2;color:#084e40;border-radius:1rem}
 #espace .actions-kit{margin-bottom:6rem}
+
+.revue-kit .onglets.parcours-pro a:not([aria-current]){border-color:transparent;color:#475672;font-weight:500}
+.revue-kit .onglets.parcours-pro a[aria-current]{background:#ddf8ee;color:#005844;border-color:#008568;font-weight:700}
+#espace .revue-kit :is(#journal,#revenus,#banque,.bloc-kit,.depot-kit),.lecteur-kit{background:#fff;padding:1.15rem;border:1px solid #d8e1ed;border-radius:1.1rem;line-height:1.5}
+#espace .revue-kit[data-lecture=true] .aide-revue{display:none}
+#espace .lecteur-kit{position:fixed;right:1rem;top:1rem;bottom:1rem;width:44vw;display:flex;flex-direction:column;gap:.75rem;z-index:150;box-shadow:0 12px 48px #081b3020}
+.lecteur-kit header,.outils-pdf{display:flex;align-items:center;justify-content:space-between;gap:.35rem}
+#espace .lecteur-kit button{min-width:40px;min-height:44px;padding:.3rem;background:#e3f5ef;color:#005744;font-size:1.2rem}
+#espace .lecteur-kit button:disabled{opacity:.45}
+.papier-kit{flex:1;overflow:auto;background:#e8eef5;padding:.5rem;min-height:0}
+.papier-kit canvas{display:block;width:100%;max-width:none;background:white}
+.papier-kit .zoom75{width:75%}
+.papier-kit .zoom125{width:125%}
+.papier-kit .zoom150{width:150%}
+.papier-kit .zoom175{width:175%}
+.papier-kit .zoom200{width:200%}
+.papier-kit .zoom225{width:225%}
+@media(min-width:1100px){body main:has(.revue-kit[data-lecture=true]){padding-right:47vw!important}
+#espace .revue-kit[data-lecture=true] .montants{grid-template-columns:1fr}}
+@media(max-width:1099px){#espace .lecteur-kit{inset:auto 0 0;width:100%;height:72dvh;padding:.8rem;border-radius:1rem 1rem 0 0}
+#espace [data-lecture=true]{padding-bottom:74dvh}}
