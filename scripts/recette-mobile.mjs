@@ -25,7 +25,7 @@ for(const phase of ["avant","apres"]){
     if(exces>1){console.log("largeur",phase,width,nom,exces);if(phase==="apres")erreurs.push(nom+width);}
     const path="comparatif/"+phase+"/"+width+"-"+nom+".png";
     await page.screenshot({path,fullPage:true,animations:"disabled"});
-    if(width===390&&phase==="apres"&&["accueil","projet","pieces","dashboard","dossier","calcul"].includes(nom)){
+    if(width===390&&phase==="apres"&&["pieces","depot","menu","chat","agence","cabinet","regroupement","preuve"].includes(nom)){
       const thumb=await sharp(await page.screenshot()).resize(246).jpeg({quality:55}).toBuffer();
       console.log("VUE_"+nom+"_"+thumb.toString("base64"));
     }
@@ -35,11 +35,23 @@ for(const phase of ["avant","apres"]){
   await page.getByRole("button",{name:"Créer le dossier fictif"}).click();
   await voir("projet",".bien");
   await page.locator(".pied-mobile").getByText("Documents").click();
-  await voir("pieces",".depot-kit");
+  await voir("pieces",phase==="avant"?".depot-kit":".depot-direct");
+  if(phase==="apres"){
+    await page.locator(".depot-direct > summary").first().click();
+    await voir("depot",".import-kit");
+  }
   await page.locator("[data-action^='kit/']").first().click();
   await page.getByText(/1 sur 4/).waitFor();
   await page.goto("/courtier");
   await voir("dashboard",".bureau");
+  if(phase==="apres"&&width<500){
+    await page.locator("#menu-epure").press("Enter");
+    await voir("menu","#liens-epure");
+    await page.keyboard.press("Escape");
+    assert.equal(await page.locator("#menu-epure").getAttribute("aria-expanded"),"false");
+    await page.getByRole("button",{name:"À vérifier (1)"}).click();
+    assert.equal(await page.locator(".lignes-epure li").count(),1);
+  }
   await page.locator(".lignes-epure button").first().click();
   await voir("dossier",".montants");
   if(width<500){

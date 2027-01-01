@@ -118,6 +118,7 @@ try{
   await client.screenshot({path:"captures/suivi.png",fullPage:true});
   await client.locator(".pied-mobile").getByText("Documents").click();
   const saisir=client.locator('[data-piece="'+id+'"]');
+  await client.locator(".depot-direct > summary").first().click();
   await client.locator(".import-kit summary").first().click();
   await saisir.setInputFiles({name:"copie.pdf",mimeType:"application/pdf",buffer:modifie});
   await client.locator("#erreur").filter({hasText:/spécimen/}).waitFor();
@@ -134,6 +135,7 @@ try{
   await statut(client,"Complément demandé");
   assert.equal((await agir("transmettre")).status(),409);
   for(let n=2;n<=4;n++){
+    await client.locator(".depot-direct > summary").first().click();
     await client.getByRole("button",{name:"Utiliser le spécimen"}).first().click();
     await client.getByText(new RegExp(n+" sur 4")).waitFor();
   }
@@ -219,6 +221,7 @@ try{
   await statut(client,"Brouillon");
   assert.equal((await lire()).clientSeul,true);
   await client.locator(".pied-mobile").getByText("Documents").click();
+  await client.locator(".depot-direct > summary").first().click();
   await client.locator("[data-action^='kit/']").first().click();
   await client.getByText(/1 sur 4/).waitFor();
   await tiers.goto(autre);

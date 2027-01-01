@@ -148,3 +148,27 @@ body{font-family:var(--font-body)}
  .outils label,.regroup label{display:grid;gap:.4rem;margin-bottom:1rem}
  .courtier .inbox,.courtier .details{width:100%;max-height:none;overflow:visible}
 }
+
+.client-kit .mobile-client .depot-direct{margin:.75rem 0;padding:.85rem 1rem;border-radius:1rem}
+.client-kit .depot-direct[open]{border-color:var(--accent);box-shadow:0 3px 15px #00705a0c}
+.client-kit .depot-direct>summary{display:flex;align-items:center;gap:.6rem;font-size:.94rem;line-height:1.45;cursor:pointer}
+.client-kit .depot-direct>summary span{flex:1}
+.client-kit .depot-direct>summary b{background:#fff0cd;color:#84420b;font-size:.76rem;white-space:nowrap;padding:.27rem .45rem;border-radius:.55rem}
+.client-kit .depot-direct[open]>summary::after{transform:rotate(180deg)}
+.client-kit .contenu-piece{font-weight:400;margin-top:1rem;display:grid;gap:.6rem}
+.client-kit .contenu-piece a{display:flex;min-height:44px;align-items:center}
+.client-kit .contenu-piece input{width:100%;max-width:100%;min-width:0}
+.client-kit .contenu-piece .button{margin:0}
+.client-kit .contenu-piece .import-kit{padding:.35rem .6rem}
+.client-kit .contenu-piece .import-kit summary{line-height:1.4}
+@media(min-width:641px){.client-kit .depot-direct{border:1px solid var(--line);background:white}.client-kit .depot-direct small{display:block}}
+@media(max-width:48rem){
+ .client-kit .mobile-client .depot-direct summary::after{margin-left:0}
+ .client-kit .depot-direct summary svg{flex:none}
+ .client-kit .mobile-client .depot-direct small{font-size:.85rem}
+ .revue-kit .assistant :is(.fermer-chat,button[type=submit]){min-width:44px;min-height:44px}
+ .revue-kit .assistant header{align-items:center}
+ .revue-kit .assistant .fermer-chat{font-size:1.35rem}
+ .client-kit details>summary{cursor:pointer}
+ #barre .nav-links a{min-width:0}
+}

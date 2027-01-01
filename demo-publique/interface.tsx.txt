@@ -41,7 +41,7 @@ function Dossier({d,kit,lien,agir,invitation}){
   if(!d)return accueil;
   const recu=id=>d.pieces.includes(id),n=d.pieces.length;
   const editable=["Brouillon","Complément demandé"].includes(d.statut);
-  const pieces=kit.map(([id,lib],i)=>({cle:["emp_dec","emp_jan","co_jan","commun_avis"][i],nom:lib,recu:recu(id),verifiee:d.statut==="Pré-étude validée"}));
+  const pieces=kit.map(([id,lib],i)=>({cle:["emp_dec","emp_jan","co_jan","commun_avis"][i],nom:pro?lib:i===3?"Avis commun 2024":"Bulletin · "+lib.split(" · ")[1],recu:recu(id),verifiee:d.statut==="Pré-étude validée"}));
   const evenements=d.journal.slice(1);
   const historique=evenements.filter((e,i)=>i<evenements.length-1||e.label!==d.statut).map(e=>({label:e.label,date:date(e.date)}));
   if(d.message)historique.push({label:"Demande envoyée",date:"",message:"Merci de vérifier les pièces déposées."});
@@ -52,7 +52,8 @@ function Dossier({d,kit,lien,agir,invitation}){
     if(recu(id))index[i===3?"resume":"revenus"].push({texte:lib+" · "+info,personne:i===2?1:0,mois:i?"2026-01":"2025-12",lien:"/kit/"+id+".pdf#page=1"});
   });
   index.bases=[{texte:"Revenus retenus non établis. Consultez les bulletins par mois."}];
-  const detail=pro||["#pieces","#detail-suivi"].includes(hash);
+  const contenuPiece=cle=>{const [id,,info]=kit[pieces.findIndex(p=>p.cle===cle)];return <div className="contenu-piece">{recu(id)?<><p>{info}</p><a target="_blank" rel="noopener noreferrer" href={"/kit/"+id+".pdf#page=1"}>Voir la page 1</a></>:!pro&&editable?<>{bouton("kit/"+id,"Utiliser le spécimen","button")} <details className="import-kit"><summary>Autres options PDF</summary><a download href={"/kit/"+id+".pdf"}>Télécharger le PDF</a><label>Réimporter ce PDF du kit<input type="file" accept="application/pdf" data-piece={id} onChange={e=>{const fichier=e.target.files[0];e.target.value="";if(fichier)agir("depot/"+id,fichier);}}/></label></details></>:<p>À déposer</p>}</div>;};
+  const detail=pro||hash==="#detail-suivi";
   return <div className={pro?"revue-kit":"client-kit"}>
     <div className="commandes outils-kit"><span className="pastille">{d.statut}</span>{bouton("actualiser","Actualiser")}<details><summary>Options</summary>{bouton("recommencer","Nouveau test client")}
     {!d.clientSeul&&<a href={pro?"/client":"/courtier"}>Passer côté {pro?"client":"courtier"} →</a>}</details></div>
@@ -61,7 +62,7 @@ function Dossier({d,kit,lien,agir,invitation}){
     <div className="resume-finance" id="synthese"><div className="montants">{[["accueil","Prix du bien",euros(prix)],["euros","Apport",euros(apport)],["carte","À financer hors frais",euros(prix-apport)],["pieces","Justificatifs",n+" sur 4"]].map(([icone,t,v])=><div key={t}><i><Icone nom={icone}/></i><span>{t}<strong>{v}</strong></span></div>)}</div>
     <div className="reste-pieces"><h2>Justificatifs</h2><progress value={n} max={4}/>{pieces.map((p,i)=>!p.recu&&<a key={i} href={"#kit-"+p.cle}><Icone nom="pieces"/>{p.nom}<span>Manquant</span></a>)}<a href="#documents" className="button">Vérifier les pièces →</a></div></div>
     <div className="aide-revue"><Assistant kitPublic key={d.statut+n} profil="courtier" dossier="demo" index={index} noms={noms} codes={[]}/></div></>:
-    <Suivi ville={ville} kitPublic id="demo" nom={nom} prix={prix} statut={d.statut} cabinet="Jacques Mullem · Cabinet 3JS" date={date(d.journal[0].date)} personnes={noms} pieces={pieces} evenements={historique}/>}
+    <Suivi actionKit={contenuPiece} ville={ville} kitPublic id="demo" nom={nom} prix={prix} statut={d.statut} cabinet="Jacques Mullem · Cabinet 3JS" date={date(d.journal[0].date)} personnes={noms} pieces={pieces} evenements={historique}/>}
     <div className="commandes actions-kit" id={pro?"suivi":"detail-suivi"}>
     {!pro&&<a href="/calculatrices">Calculatrices</a>}
     {!pro&&editable&&d.transmissible&&bouton("transmettre","Transmettre au courtier","button")}
@@ -78,7 +79,7 @@ function Dossier({d,kit,lien,agir,invitation}){
     <section id="journal"><h2>Historique</h2><ol>{d.journal.map((e,i)=><li key={i}>{e.label} · {date(e.date)}</li>)}</ol></section></>}
     {detail&&<section id="documents" className="depot-kit"><h2>Spécimens du dossier</h2>
     {kit.map(([id,lib,info],i)=><article key={id} id={"kit-"+pieces[i].cle}><h3><Icone nom={recu(id)?"ok":"pieces"}/> {lib}</h3>
-      {recu(id)?<><p>{info}</p><a target="_blank" rel="noopener noreferrer" href={"/kit/"+id+".pdf#page=1"}>Voir la page 1</a></>:!pro&&editable?<>{bouton("kit/"+id,"Utiliser le spécimen","button")} <details className="import-kit"><summary>Autres options PDF</summary><a download href={"/kit/"+id+".pdf"}>Télécharger le PDF</a><label>Réimporter ce PDF du kit<input type="file" accept="application/pdf" data-piece={id} onChange={e=>{const fichier=e.target.files[0];e.target.value="";if(fichier)agir("depot/"+id,fichier);}}/></label></details></>:<p>À déposer</p>}</article>)}</section>}
+      {contenuPiece(pieces[i].cle)}</article>)}</section>}
   </div>;
 }
 window.rendre=async props=>{

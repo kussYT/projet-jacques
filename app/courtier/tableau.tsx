@@ -42,7 +42,7 @@ export default function Tableau({dossiers,clients=false,moisActuel,nomProfil,val
           afficherLien(url ? location.origin+url : "Profil courtier ou responsable requis.");
         } catch {afficherLien("Invitation indisponible. Réessaye.");}
         finally {enCours(false);}
-      }}>＋ Nouveau dossier</button>
+      }}>+ Nouveau dossier</button>
     </div>
     {lien && <section aria-live="polite"><h2>Inviter un client</h2>
       {lien.startsWith("http")?<><p>Ouvrir dans une session client séparée. Lien à usage unique, valable {validite}. Aucun envoi automatique.</p>
