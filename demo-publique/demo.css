@@ -31,3 +31,6 @@ body{font-family:var(--font-body)}
 }
 @media(max-width:640px){.commandes{gap:.4rem}.commandes button{font-size:.82rem;padding:.5rem}.client-kit{padding-bottom:7rem}.client-kit .pastille-client{display:none}}
 @media(prefers-reduced-motion:no-preference){@view-transition{navigation:auto}::view-transition-group(root){animation-duration:.16s}}
+.revue-kit .resume-finance{grid-template-columns:minmax(0,1fr)}
+.revue-kit section,.revue-kit .onglets{margin-block:1rem}
+.revue-kit .onglets{display:flex;gap:1rem;flex-wrap:wrap}

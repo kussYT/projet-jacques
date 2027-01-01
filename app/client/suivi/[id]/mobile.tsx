@@ -52,7 +52,7 @@ export default function SuiviMobile({kitPublic,id,nom,prix,statut,cabinet,date,p
     </>:vue===1?<><p>{nom}</p>
       <section><div className="compteur"><progress max={pieces.length||1} value={pieces.length-manque}/><b>{pieces.length-manque} sur {pieces.length}</b></div>{manque?"Encore "+manque+" pièce(s) à déposer":"Tous les emplacements sont remplis."} Les dépôts sont comptés avant contrôle.</section>
       <div className="filtres">{["Tous",...personnes].map((n,i)=><button key={i} aria-pressed={i===filtre} onClick={()=>choisir(i)}>{n.split(" ")[0]}</button>)}</div>
-      {attente.map(p=><button type="button" className="piece-mobile" key={p.cle} onClick={()=>cibler(p.cle)} aria-pressed={p===cible}><Icone nom="depot"/><span>{p.nom}<small>{personnes[personne(p)-1]||"Foyer"}</small></span><b>À déposer</b>›</button>)}
+      {attente.map(p=><button type="button" className="piece-mobile" key={p.cle} onClick={()=>{cibler(p.cle);if(kitPublic)document.getElementById("kit-"+p.cle)?.scrollIntoView({block:"center"});}} aria-pressed={p===cible}><Icone nom="depot"/><span>{p.nom}<small>{personnes[personne(p)-1]||"Foyer"}</small></span><b>À déposer</b>›</button>)}
       <h2>Déjà déposés</h2>
       {visibles.filter(p=>p.recu).map(p=><details key={p.cle}><summary><Icone nom={p.reserve&&!p.verifiee?"alerte":"ok"}/>{p.nom} · {p.verifiee?"Vérifié":p.reserve?"À vérifier":"Reçu"}</summary>{personnes[personne(p)-1]||"Foyer"} · {p.verifiee?"Contrôle effectué":p.reserve||"Réception enregistrée, contrôle par le courtier à suivre."}</details>)}
       {!kitPublic&&cible&&statut!=="Pré-étude validée"&&<><p>Pour « {cible.nom} » · données fictives uniquement</p>

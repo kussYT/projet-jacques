@@ -5,6 +5,7 @@ import {dirname,join} from "node:path";
 import ts from "typescript";
 const resolve=createRequire(import.meta.url).resolve;
 const sources={
+  agence:"app/agence/page.tsx",cabinet:"app/cabinet/page.tsx",
   icons:"app/icones.tsx", fragment:"app/fragment.ts", nav:"app/navigation.tsx",
   tableau:"app/courtier/tableau.tsx", suivi:"app/client/suivi/[id]/mobile.tsx",
   assistant:"app/courtier/assistant.tsx", questions:"lib/questions-dossier.ts",

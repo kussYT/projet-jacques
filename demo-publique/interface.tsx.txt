@@ -1,3 +1,5 @@
+import Agence from "agence";
+import Cabinet from "cabinet";
 import {createRoot} from "client";
 import Navigation from "nav";
 import Tableau from "tableau";
@@ -20,8 +22,6 @@ function Dossier({d,kit,lien,agir,invitation}){
   if(path==="/calculatrices")return <Achat/>;
   if(path==="/calculatrices/regroupement")return <Regroupement/>;
   if(path==="/demo-acteur")return <section><h1>Profils de démonstration</h1><a href="/client">Client</a> · <a href="/courtier">Courtier</a> · <a href="/agence">Agence</a></section>;
-  if(path==="/agence")return <section><h1>Agence · Valenciennes</h1><p>Suivi uniquement · aucun accès aux justificatifs</p><strong>{d?d.statut:"Aucun dossier dans cette session"}</strong>{bouton("actualiser","Actualiser")}</section>;
-  if(path==="/cabinet")return <section><h1>{hash==="#agenda"?"Agenda":"Paramètres"}</h1><h2>Cabinet 3JS · Jacques Mullem</h2><p>Profil de démonstration. Calendrier et messagerie externe non connectés.</p><a href="/demo-acteur">Changer de profil</a></section>;
   const mois=new Date().toISOString().slice(0,7);
   const accueil=<section className="accueil-kit"><Icone nom="accueil"/><h1>Mon projet immobilier</h1><h2>Valenciennes · Résidence principale</h2><p>{nom} · 285 000 € · Apport de 45 000 €</p>{bouton("nouveau","Créer le dossier fictif","button")} <a href="/calculatrices">Simuler mon achat →</a></section>;
   if(path==="/courtier"&&!params.has("dossier"))return <>
@@ -47,10 +47,12 @@ function Dossier({d,kit,lien,agir,invitation}){
     <div className="commandes"><span className="pastille">{d.statut}</span>{bouton("recommencer","Nouveau test client")}{bouton("actualiser","Actualiser")}
     {!d.clientSeul&&<a href={pro?"/client":"/courtier"}>Passer côté {pro?"client":"courtier"} →</a>}</div>
     {pro?<><div className="page-title"><a href="/courtier">‹ Dossiers</a><h1>{nom}</h1><p>Valenciennes · Résidence principale</p></div>
-    <div className="resume-finance"><div className="montants">{[["accueil","Prix du bien","285 000 €"],["euros","Apport","45 000 €"],["carte","À financer hors frais","240 000 €"],["pieces","Justificatifs",n+" sur 4"]].map(([icone,t,v])=><div key={t}><i><Icone nom={icone}/></i><span>{t}<strong>{v}</strong></span></div>)}</div></div>
+    <div className="onglets parcours-pro">{[["synthese","Synthèse"],["revenus","Revenus"],["banque","Comptes"],["documents","Documents"],["journal","Historique"],["suivi","Suivi"]].map(([id,t])=><a key={id} href={"#"+id}>{t}</a>)}</div>
+    <div className="resume-finance" id="synthese"><div className="montants">{[["accueil","Prix du bien","285 000 €"],["euros","Apport","45 000 €"],["carte","À financer hors frais","240 000 €"],["pieces","Justificatifs",n+" sur 4"]].map(([icone,t,v])=><div key={t}><i><Icone nom={icone}/></i><span>{t}<strong>{v}</strong></span></div>)}</div>
+    <div className="reste-pieces"><h2>Justificatifs</h2><progress value={n} max={4}/>{pieces.map((p,i)=>!p.recu&&<a key={i} href={"#kit-"+p.cle}><Icone nom="pieces"/>{p.nom}<span>Manquant</span></a>)}<a href="#documents" className="button">Vérifier les pièces →</a></div></div>
     <div className="aide-revue"><Assistant kitPublic key={d.statut+n} profil="courtier" dossier="demo" index={index} noms={noms} codes={[]}/></div></>:
     <Suivi kitPublic id="demo" nom={nom} prix={285000} statut={d.statut} cabinet="Jacques Mullem · Cabinet 3JS" date="Session en cours" personnes={noms} pieces={pieces} evenements={historique}/>}
-    <div className="commandes" id="detail-suivi">
+    <div className="commandes" id={pro?"suivi":"detail-suivi"}>
     {!pro&&<a href="/calculatrices">Calculatrices</a>}
     {!pro&&editable&&d.transmissible&&bouton("transmettre","Transmettre au courtier","button")}
     {pro&&d.statut==="Transmis"&&bouton("examiner","Commencer la vérification","button")}
@@ -58,13 +60,24 @@ function Dossier({d,kit,lien,agir,invitation}){
     {pro&&d.statut==="Brouillon"&&(lien?<label>Invitation à usage unique · autre session · 10 min maximum<input id="lien" readOnly value={lien}/></label>:d.invitable&&bouton("inviter","Créer une invitation"))}
     {d.message?<p>Message reçu · Merci de vérifier les pièces déposées.</p>:!pro&&d.statut!=="Pré-étude validée"&&bouton("message","Demander une vérification")}
     </div>
-    {detail&&<section className="depot-kit"><h2>Spécimens du dossier</h2>
-    {kit.map(([id,lib,info])=><article key={id}><h3><Icone nom={recu(id)?"ok":"pieces"}/> {lib}</h3>
+    {pro&&<><section id="revenus"><h2>Contrôle des revenus</h2>
+    {index.revenus.map(e=><p key={e.lien}><a href={e.lien} target="_blank" rel="noopener noreferrer">{e.texte} →</a></p>)}
+    {!index.revenus.length&&<p>En attente des bulletins.</p>}
+    <a href="/courtier/exemple">Essayer le contrôle sur le bulletin de Thomas Martin →</a></section>
+    <section id="banque"><h2>Comptes</h2><p>Aucun relevé dans ce kit. Les charges restent à vérifier.</p><a href="/calculatrices/regroupement">Simuler un regroupement →</a></section>
+    <section id="journal"><h2>Historique</h2><ol>{historique.map(e=><li key={e.label}>{e.label}</li>)}<li>{d.statut}</li></ol></section></>}
+    {detail&&<section id="documents" className="depot-kit"><h2>Spécimens du dossier</h2>
+    {kit.map(([id,lib,info],i)=><article key={id} id={"kit-"+pieces[i].cle}><h3><Icone nom={recu(id)?"ok":"pieces"}/> {lib}</h3>
       {recu(id)?<><p>{info}</p><a target="_blank" rel="noopener noreferrer" href={"/kit/"+id+".pdf#page=1"}>Voir la page 1</a></>:!pro&&editable?<>{bouton("kit/"+id,"Utiliser le spécimen","button")} <a download href={"/kit/"+id+".pdf"}>Télécharger le PDF</a><label>Réimporter ce PDF du kit<input type="file" accept="application/pdf" data-piece={id} onChange={e=>{const fichier=e.target.files[0];e.target.value="";if(fichier)agir("depot/"+id,fichier);}}/></label></>:<p>À déposer</p>}</article>)}</section>}
   </div>;
 }
 window.rendre=async props=>{
   const restreint=props.d?.clientSeul||props.invitation;
   barre.render(restreint?<strong className="signature">Épure</strong>:<Navigation role={pro?"courtier":"client"} profil="Jacques Mullem"/>);
+  if(!restreint&&path==="/agence"){
+    window.statutAgence=props.d?.statut;
+    racine.render(await Agence({searchParams:{dossier:params.get("dossier")||"demo"}}));return;
+  }
+  if(!restreint&&path==="/cabinet"){racine.render(await Cabinet());return;}
   racine.render(path==="/courtier/exemple"&&!restreint?await Exemple():<Dossier {...props}/>);
 };

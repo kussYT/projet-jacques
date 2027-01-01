@@ -50,7 +50,7 @@ async function agir(action,fichier){
       headers["Content-Type"]="application/pdf";
     }
     const lecture=action==="actualiser";
-    const rep=await fetch("/api/demo/"+(lecture?"etat":action),lecture?{}:{method:"POST",headers,body:fichier});
+    const rep=await fetch("/api/demo/"+(lecture?(location.pathname==="/agence"?"agence":"etat"):action),lecture?{}:{method:"POST",headers,body:fichier});
     const resultat=await rep.json();
     if(action==="rejoindre"&&rep.status===410){
       invitation="";
@@ -62,10 +62,8 @@ async function agir(action,fichier){
     if(action==="rejoindre")invitation="";
     if(action==="nouveau"||resultat.dossier?.invitable||resultat.dossier?.statut!=="Brouillon")lien="";
     if(resultat.invitation)lien=location.origin+"/client#invitation="+resultat.invitation;
-    if(reprise&&pro){location.assign("/client");return;}
-    if(reprise)courant=null;
+    if(reprise){location.replace("/client");return;}
     afficher(resultat.dossier??(resultat.invitation?courant:null));
-    if(reprise)location.replace("/client#projet");
   }catch(e){erreur.textContent=e.message;erreur.scrollIntoView();}
   finally{occupe=false;espace.removeAttribute("aria-busy");}
 }

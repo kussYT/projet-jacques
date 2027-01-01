@@ -20,7 +20,7 @@ export function serveurPublic(maintenant=Date.now){
   if(process.env.EPURE_PUBLIC_DEMO!=="true"||process.env.DATABASE_URL)throw Error("Processus public isolé sans DATABASE_URL requis");
   const routes=new Map();
   const html=lire("index.html");
-  for(const chemin of ["/","/client","/client/suivi/demo","/courtier","/courtier?dossier=demo","/courtier?vue=clients","/courtier/exemple","/calculatrices","/calculatrices/regroupement","/agence","/cabinet","/demo-acteur"])routes.set(chemin,["text/html; charset=utf-8",html]);
+  for(const chemin of ["/","/client","/client/suivi/demo","/courtier","/courtier?dossier=demo","/courtier?vue=clients","/courtier/exemple","/calculatrices","/calculatrices/regroupement","/agence","/agence?dossier=demo","/cabinet","/demo-acteur"])routes.set(chemin,["text/html; charset=utf-8",html]);
   routes.set("/demo.css",["text/css",stylesPublics()]);
   routes.set("/demo.js",["text/javascript",lire("demo.js")]);
   routes.set("/kit/empreintes.json",["application/json",JSON.stringify(specimens)]);
@@ -68,6 +68,7 @@ export function serveurPublic(maintenant=Date.now){
       let clientSeul=sessions.get(id)?.clientSeul??false;
       const etat=()=>d?{clientSeul,invitable:!clientSeul&&!d.invite,transmissible:d.pieces.size>d.dernierDepot,statut:d.statut,pieces:[...d.pieces],message:d.message}:null;
       if(req.method==="GET"&&!taille){
+        if(chemin==="/api/demo/agence")return envoyer(200,{dossier:d?{statut:d.statut,clientSeul}:null});
         if(chemin==="/api/demo/etat")return envoyer(200,{dossier:etat()});
         const fichier=routes.get(chemin);
         if(!fichier)return envoyer(404,"Hors démonstration.");

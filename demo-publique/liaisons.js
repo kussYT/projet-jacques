@@ -2,6 +2,7 @@
 const aliases={
   "next/navigation":"adaptateur","next/link":"adaptateur",
   "@/lib/estimation":"estimation","@/lib/net-verifie":"net","@/lib/questions-dossier":"questions",
+  "@/lib/cabinets":"adaptateur","@/lib/journal":"adaptateur","@/lib/db":"adaptateur","@/lib/personnes":"adaptateur",
   "@/lib/acteur-demo":"adaptateur","@/lib/acces-demo":"adaptateur"
 };
 const chemins={icones:"icons",fragment:"fragment","preuve-panneau":"preuve",echeances:"echeances",memoire:"memoire",
@@ -17,7 +18,14 @@ const adaptateur={
   ouvrirDossier:()=>location.assign("/courtier?dossier=demo"),
   inviter:async()=>window.epure.inviter(),
   orienter:async(_,question)=>({choix:charger("questions").classerQuestion(question),ia:false}),
-  exigerAccesDemo:async()=>{},lireActeurDemo:async()=>({role:"courtier"})
+  exigerAccesDemo:async()=>{},lireActeurDemo:async()=>location.pathname==="/agence"
+    ?{role:"agence",agenceId:"agence",label:"Agence · Valenciennes"}
+    :{role:"courtier",cabinetId:"demo",label:"Jacques Mullem"},
+  dossiersVisiblesPour:async()=>window.statutAgence?[{nom:"Projet immobilier · Valenciennes",id:"demo",statut:window.statutAgence}]:[],
+  lireJournal:async()=>[],cabinetParId:async()=>({nom:"Cabinet 3JS · Démonstration",siege:"Valenciennes"}),
+  agencesDuCabinet:async()=>[{id:"agence",nom:"Valenciennes",invitationStatut:"simulée"}],
+  membresDuCabinet:async()=>[{id:"jm",nom:"Jacques Mullem",role:"courtier",invitationStatut:"simulée"}],
+  database:async()=>({query:async()=>({rows:[]})})
 };
 function charger(nom){
   if(nom.endsWith(".module.css"))return new Proxy({},{get:(_,k)=>k==="__esModule"?false:k});

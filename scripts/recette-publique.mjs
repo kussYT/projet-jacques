@@ -187,7 +187,7 @@ try{
   const recommencer=async page=>{
     page.once("dialog",d=>d.accept());
     await clic(page,"Nouveau test client");
-    await page.waitForURL("**/client");
+    await page.waitForURL(url=>url.pathname==="/client"&&!url.hash);
     await statut(page,"Brouillon");
     await page.locator(".pied-mobile").getByText("Documents").click();
     await page.getByText(/0 sur 4/).waitFor();
@@ -214,9 +214,12 @@ try{
   await tiers.getByText(/Invitation utilisée ou expirée/).waitFor();
   await tiers.locator(".pied-mobile").getByText("Documents").click();
   await tiers.getByText(/0 sur 4/).waitFor();
+  const agence=await (await tiers.request.get("/api/demo/agence")).json();
+  assert.deepEqual(Object.keys(agence.dossier).sort(),["clientSeul","statut"]);
   for(const [url,sel] of [["/calculatrices","input"],["/calculatrices/regroupement","input"],["/courtier/exemple","img"],["/agence","h1"],["/cabinet#agenda","h1"]]){
     await tiers.goto(url);
     await tiers.locator("main "+sel).first().waitFor();
+    if(url==="/agence")assert.equal(await tiers.locator('a[href^="/kit/"]').count(),0);
     await tiers.screenshot({path:"captures/"+url.slice(1).replaceAll("/","-")+".png",fullPage:true});
   }
   console.log("Reprise mobile, session isolée, nouvelle invitation unique et huit clics OK");
