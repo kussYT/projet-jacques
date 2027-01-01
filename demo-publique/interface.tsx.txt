@@ -33,8 +33,8 @@ function Dossier({d,kit,lien,agir,invitation}){
   if(path==="/calculatrices/regroupement")return <Regroupement/>;
   if(path==="/demo-acteur")return <section><h1>Profils de démonstration</h1><a href="/client">Client</a> · <a href="/courtier">Courtier</a> · <a href="/agence">Agence</a></section>;
   const mois=new Date().toISOString().slice(0,7);
-  const accueil=<section className="accueil-kit"><Icone nom="accueil"/><h1>Mon projet immobilier</h1><label>Choisir un projet fictif<select value={choix} onChange={e=>choisir(e.target.value)}>{projets.map(([code,v,b])=><option key={code} value={code}>{v} · {b}</option>)}</select></label>
-    <h2>{nom}</h2><p>Prix du bien · {euros(prix)} — Apport · {euros(apport)}</p>{bouton(action,"Créer le dossier fictif","button")} <a href="/calculatrices">Simuler mon achat →</a></section>;
+  const accueil=<section className="accueil-kit"><h1>Mon projet immobilier</h1><div className="visuel-bien"><span>{ville}</span><strong>{euros(prix)}</strong>Prix du bien</div><label>Choisir un projet fictif<select value={choix} onChange={e=>choisir(e.target.value)}>{projets.map(([code,v,b])=><option key={code} value={code}>{v} · {b}</option>)}</select></label>
+    <div className="fiche-choix"><p><Icone nom="clients"/>{nom}</p><p><Icone nom="euros"/>Apport <strong>{euros(apport)}</strong></p></div>{bouton(action,"Créer le dossier fictif","button")} <a href="/calculatrices">Simuler mon achat →</a></section>;
   if(path==="/courtier"&&!params.has("dossier"))return <>
     <Tableau validite="10 min maximum" dossiers={d?[{id:"demo",nom,statut:d.statut,date:"Session en cours",mois,bien,apport,prix}]:[]} moisActuel={mois} nomProfil="Jacques" clients={params.has("vue")}/>
     <div className="commandes">{d?<a className="button" href="/courtier?dossier=demo">Ouvrir la pré-étude</a>:bouton("nouveau","Créer le dossier fictif","button")}{d&&bouton("recommencer","Nouveau test client")}<a href="/agence">Vue agence</a></div></>;
@@ -54,15 +54,15 @@ function Dossier({d,kit,lien,agir,invitation}){
   index.bases=[{texte:"Revenus retenus non établis. Consultez les bulletins par mois."}];
   const detail=pro||["#pieces","#detail-suivi"].includes(hash);
   return <div className={pro?"revue-kit":"client-kit"}>
-    <div className="commandes"><span className="pastille">{d.statut}</span>{bouton("recommencer","Nouveau test client")}{bouton("actualiser","Actualiser")}
-    {!d.clientSeul&&<a href={pro?"/client":"/courtier"}>Passer côté {pro?"client":"courtier"} →</a>}</div>
+    <div className="commandes outils-kit"><span className="pastille">{d.statut}</span>{bouton("actualiser","Actualiser")}<details><summary>Options</summary>{bouton("recommencer","Nouveau test client")}
+    {!d.clientSeul&&<a href={pro?"/client":"/courtier"}>Passer côté {pro?"client":"courtier"} →</a>}</details></div>
     {pro?<><div className="page-title"><a href="/courtier">‹ Dossiers</a><h1>{nom}</h1><p>{ville} · {bien}</p></div>
     <div className="onglets parcours-pro">{[["synthese","Synthèse"],["revenus","Revenus"],["banque","Comptes"],["documents","Documents"],["journal","Historique"],["suivi","Suivi"]].map(([id,t])=><a key={id} href={"#"+id}>{t}</a>)}</div>
     <div className="resume-finance" id="synthese"><div className="montants">{[["accueil","Prix du bien",euros(prix)],["euros","Apport",euros(apport)],["carte","À financer hors frais",euros(prix-apport)],["pieces","Justificatifs",n+" sur 4"]].map(([icone,t,v])=><div key={t}><i><Icone nom={icone}/></i><span>{t}<strong>{v}</strong></span></div>)}</div>
     <div className="reste-pieces"><h2>Justificatifs</h2><progress value={n} max={4}/>{pieces.map((p,i)=>!p.recu&&<a key={i} href={"#kit-"+p.cle}><Icone nom="pieces"/>{p.nom}<span>Manquant</span></a>)}<a href="#documents" className="button">Vérifier les pièces →</a></div></div>
     <div className="aide-revue"><Assistant kitPublic key={d.statut+n} profil="courtier" dossier="demo" index={index} noms={noms} codes={[]}/></div></>:
-    <Suivi kitPublic id="demo" nom={nom} prix={prix} statut={d.statut} cabinet="Jacques Mullem · Cabinet 3JS" date={date(d.journal[0].date)} personnes={noms} pieces={pieces} evenements={historique}/>}
-    <div className="commandes" id={pro?"suivi":"detail-suivi"}>
+    <Suivi ville={ville} kitPublic id="demo" nom={nom} prix={prix} statut={d.statut} cabinet="Jacques Mullem · Cabinet 3JS" date={date(d.journal[0].date)} personnes={noms} pieces={pieces} evenements={historique}/>}
+    <div className="commandes actions-kit" id={pro?"suivi":"detail-suivi"}>
     {!pro&&<a href="/calculatrices">Calculatrices</a>}
     {!pro&&editable&&d.transmissible&&bouton("transmettre","Transmettre au courtier","button")}
     {pro&&d.statut==="Transmis"&&bouton("examiner","Commencer la vérification","button")}
@@ -78,12 +78,12 @@ function Dossier({d,kit,lien,agir,invitation}){
     <section id="journal"><h2>Historique</h2><ol>{d.journal.map((e,i)=><li key={i}>{e.label} · {date(e.date)}</li>)}</ol></section></>}
     {detail&&<section id="documents" className="depot-kit"><h2>Spécimens du dossier</h2>
     {kit.map(([id,lib,info],i)=><article key={id} id={"kit-"+pieces[i].cle}><h3><Icone nom={recu(id)?"ok":"pieces"}/> {lib}</h3>
-      {recu(id)?<><p>{info}</p><a target="_blank" rel="noopener noreferrer" href={"/kit/"+id+".pdf#page=1"}>Voir la page 1</a></>:!pro&&editable?<>{bouton("kit/"+id,"Utiliser le spécimen","button")} <a download href={"/kit/"+id+".pdf"}>Télécharger le PDF</a><label>Réimporter ce PDF du kit<input type="file" accept="application/pdf" data-piece={id} onChange={e=>{const fichier=e.target.files[0];e.target.value="";if(fichier)agir("depot/"+id,fichier);}}/></label></>:<p>À déposer</p>}</article>)}</section>}
+      {recu(id)?<><p>{info}</p><a target="_blank" rel="noopener noreferrer" href={"/kit/"+id+".pdf#page=1"}>Voir la page 1</a></>:!pro&&editable?<>{bouton("kit/"+id,"Utiliser le spécimen","button")} <details className="import-kit"><summary>Autres options PDF</summary><a download href={"/kit/"+id+".pdf"}>Télécharger le PDF</a><label>Réimporter ce PDF du kit<input type="file" accept="application/pdf" data-piece={id} onChange={e=>{const fichier=e.target.files[0];e.target.value="";if(fichier)agir("depot/"+id,fichier);}}/></label></details></>:<p>À déposer</p>}</article>)}</section>}
   </div>;
 }
 window.rendre=async props=>{
   const restreint=props.d?.clientSeul||props.invitation;
-  barre.render(restreint?<strong className="signature">Épure</strong>:<Navigation role={pro?"courtier":"client"} profil="Jacques Mullem"/>);
+  barre.render(restreint?<strong className="signature">Épure</strong>:<Navigation compact role={pro?"courtier":"client"} profil="Jacques Mullem"/>);
   if(!restreint&&path==="/agence"){
     window.statutAgence=props.d?.statut;
     racine.render(await Agence({searchParams:{dossier:params.get("dossier")||"demo"}}));return;

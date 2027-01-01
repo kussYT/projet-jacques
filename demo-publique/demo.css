@@ -34,3 +34,117 @@ body{font-family:var(--font-body)}
 .revue-kit .resume-finance{grid-template-columns:minmax(0,1fr)}
 .revue-kit section,.revue-kit .onglets{margin-block:1rem}
 .revue-kit .onglets{display:flex;gap:1rem;flex-wrap:wrap}
+
+#erreur:empty,#menu-epure{display:none}
+.visuel-bien,.client-kit .bien{display:grid;align-content:center;justify-items:start;min-height:10rem;padding:1.35rem;border-radius:1.15rem;color:white;background:#0c1c2c url(/maison-epure.svg) right bottom / auto 86% no-repeat}
+.visuel-bien strong,.client-kit .bien strong{font-size:2rem;letter-spacing:-.04em;line-height:1.3}
+.visuel-bien span,.client-kit .bien span{font-size:1rem;color:#ace9d7;margin-bottom:.4rem}
+.accueil-kit{max-width:37rem;margin:auto;padding:1.6rem}
+.accueil-kit label{display:grid;gap:.6rem;margin-top:1.6rem}
+.fiche-choix{margin-block:1.5rem}
+.fiche-choix p{display:flex;align-items:center;gap:.7rem}
+.fiche-choix strong{margin-left:auto}
+.accueil-kit :is(button,a){display:flex;align-items:center;justify-content:center;width:100%;min-height:3.1rem}
+.outils-kit .pastille{margin-right:auto}
+.outils-kit summary,.import-kit summary{cursor:pointer;color:#006451;line-height:44px;font-weight:650}
+.outils-kit details[open]{flex-basis:100%;padding:.8rem;background:#fff;border:1px solid var(--line);border-radius:1rem}
+.outils-kit details a{display:inline-flex;padding:.75rem}
+@media(max-width:48rem){
+ :root{--line:#d4dfe7;--canvas:#f3f7fa;--ink:#0e1a30}
+ body{background:var(--canvas);font-size:1rem;line-height:1.5}
+ body:has(#barre) main{width:calc(100% - 2rem);margin:0 auto;padding:0 0 calc(6rem + env(safe-area-inset-bottom))}
+ #espace :is(h1,h2,h3){text-wrap:balance;color:#0d192d;line-height:1.2;letter-spacing:-.035em}
+ #espace h1{font-size:clamp(1.68rem,7vw,2rem);margin:0 0 1.1rem}
+ #espace h2{font-size:1.28rem;margin:0 0 1rem}
+ #espace h3{font-size:1.08rem}
+ #espace :where(section,article,div,label,form,fieldset,input,select){min-width:0;max-width:100%}
+ #espace :where(button,select,input:not([type=hidden]),summary,.button){min-height:46px}
+ #espace :is(input,select,textarea){font-size:16px}
+ #espace :focus-visible,#barre :focus-visible{outline:3px solid #129b80;outline-offset:3px}
+ #espace section{padding:1.15rem;border-radius:1.15rem;box-shadow:0 4px 14px #152f4806;margin:0 0 1.2rem}
+ #barre .top:has(.bascule){display:grid;grid-template-columns:1fr auto;gap:0;background:#101c30;padding:.72rem 1rem;color:white}
+ #barre .top .brand{color:white;font-size:1.48rem}
+ #barre #menu-epure{display:flex;align-items:center;gap:.5rem;min-height:44px;background:#ffffff0d;color:white;border:1px solid #ffffff45;border-radius:.8rem;padding:.5rem .85rem;font-size:.95rem}
+ #barre .top[data-menu=false] :is(.nav-links,.bascule){display:none}
+ #barre .top[data-menu=true] .nav-links{display:grid;grid-template-columns:1fr 1fr;grid-column:1/-1;gap:.45rem;padding:.9rem 0;overflow:visible}
+ #barre .top .nav-links a{flex-direction:row;justify-content:start;gap:.45rem;font-size:.88rem;padding:.6rem;min-height:48px;white-space:normal}
+ #barre .top .nav-links svg{width:1.16rem;flex:none}
+ #barre .top .bascule{grid-column:1/-1;grid-row:auto;width:100%;justify-self:center}
+ #barre .top .bascule form{flex:1}
+ #barre .top .bascule button{width:100%;min-height:44px;font-size:.94rem}
+ .signature{margin:0;padding:.9rem 1rem;background:#101c30;color:white}
+ main .avis-demo{background:transparent;font-size:.78rem;line-height:1.45;padding:.78rem 0 1.2rem;color:#536379}
+ #erreur:not(:empty){padding:1rem;border:1px solid #e6b5ad}
+ #espace .accueil-kit{background:none;box-shadow:none;border:0;padding:0}
+ .visuel-bien,.client-kit .bien{background-size:54% auto;min-height:10.2rem}
+ .accueil-kit select{background:white}
+ .fiche-choix{background:white;border:1px solid var(--line);padding:.35rem 1rem;border-radius:1rem}
+ .fiche-choix p{font-size:.94rem;font-weight:600}
+ .accueil-kit a{margin-top:.5rem}
+ .commandes.outils-kit{margin:0 0 1rem;gap:1rem;align-items:center}
+ .outils-kit .pastille{font-size:.84rem;max-width:40%;white-space:normal}
+ .outils-kit button.secondary,.outils-kit summary{font-size:.89rem;box-shadow:none;background:transparent;border:0;padding:0}
+ .outils-kit details[open] button{display:block}
+ .client-kit{padding-bottom:2rem}
+ .client-kit .bien{margin-bottom:1.3rem}
+ .client-kit ol{margin:.2rem 0 1rem}
+ .client-kit ol li{gap:.8rem;padding:.85rem 0}
+ .client-kit ol .actuel{background:linear-gradient(to right,transparent 1.8rem,#def5ee 1.8rem);padding-left:0}
+ .client-kit ol small{margin-top:.2rem}
+ .client-kit .piece-action{font-size:.98rem;min-height:3.4rem;padding:.8rem;line-height:1.35;justify-content:start;gap:.65rem;color:#00634b}
+ .client-kit .pied-mobile{padding-top:.7rem;box-shadow:0 -4px 18px #0b203006}
+ .client-kit .pied-mobile a{font-size:.87rem;min-height:50px;gap:.25rem}
+ .client-kit .pied-mobile svg{width:1.55rem;height:1.55rem}
+ .client-kit .filtres button{margin:0;font-size:.92rem}
+ .client-kit .piece-mobile{padding:1rem .8rem;gap:.6rem;margin:.75rem 0;line-height:1.45}
+ .client-kit .piece-mobile span{flex:1}
+ .client-kit .compteur{margin-bottom:.85rem}
+ .client-kit progress,.reste-pieces progress{accent-color:#008067}
+ .client-kit .piece-mobile+h2{margin-top:1.65rem!important}
+ .actions-kit,.depot-kit article{display:grid;gap:.8rem}
+ .actions-kit>*{width:100%;text-align:center}
+ .depot-kit article h3{margin:0;display:flex;align-items:center;gap:.65rem}
+ .depot-kit article a,.actions-kit a{display:flex;align-items:center;justify-content:center;min-height:46px}
+ #espace .bureau{gap:1.25rem}
+ #espace .bureau section{margin:0}
+ .bureau>.tete{display:grid;grid-template-columns:1fr auto auto;gap:.6rem}
+ #espace .bureau>.tete h1{font-size:1.52rem;margin:0}
+ .bureau>.tete :is(button,a:not(.button)){min-width:44px;min-height:44px;padding:.5rem}
+ .bureau>.tete button:last-child{grid-column:1/-1;background:#006c55;color:white;border:0;min-height:50px;font-size:1rem}
+ .bureau .chiffres{gap:.6rem;grid-template-columns:1fr}
+ .bureau .chiffres button{align-items:center;padding:.85rem 1rem;gap:.9rem}
+ .bureau .chiffres i,#priorites button i{width:2.6rem;height:2.6rem;border-radius:.8rem}
+ .bureau .chiffres span{display:flex;flex:1;justify-content:space-between;align-items:center;font-weight:600}
+ .bureau .chiffres b{margin:0;font-size:1.55rem}
+ .bureau .activite{gap:1.25rem}
+ .bureau .activite section>svg text{font-size:23px}
+ .bureau .activite .tete{display:grid;gap:.3rem}
+ .bureau #priorites button{align-items:center;padding:1rem 0;gap:.7rem}
+ .bureau #priorites small{line-height:1.4;margin-top:.3rem}
+ .bureau #dossiers .tete{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}
+ .bureau #dossiers .tete :is(h2,select){grid-column:1/-1}
+ .bureau #dossiers .tete button{padding:.45rem;font-size:.86rem;min-height:44px;justify-content:center;border-radius:.8rem}
+ .bureau .lignes-epure button{grid-template-columns:1fr auto;gap:.85rem;padding:1.2rem 0;font-size:.92rem}
+ .bureau .lignes-epure button span:first-child{grid-column:1/-1;font-size:1.03rem}
+ .bureau .lignes-epure button span:nth-child(3){font-size:1.15rem}
+ .bureau .lignes-epure button span:last-child{grid-column:1/-1;color:#00644c;font-weight:700}
+ .revue-kit .page-title{margin:0}
+ #espace .revue-kit h1{margin:.75rem 0}
+ .revue-kit .onglets.parcours-pro{display:grid;grid-template-columns:repeat(3,1fr);gap:.4rem;border:0;overflow:visible}
+ .revue-kit .onglets.parcours-pro a{background:white;border:1px solid var(--line);padding:.75rem .1rem;min-height:44px;text-align:center;font-size:.86rem;border-radius:.75rem}
+ .revue-kit .onglets a:focus{background:#d5f6eb}
+ .revue-kit .montants>div{flex-direction:column;gap:.5rem;padding:.85rem}
+ .revue-kit .montants i{margin:0}
+ .revue-kit .montants span{font-size:.87rem;line-height:1.35}
+ .revue-kit .montants strong{font-size:1.22rem}
+ .revue-kit .ouvrir-chat{width:100%;margin:1rem 0;min-height:50px}
+ .aide-revue .assistant[data-ouvert=true]{height:min(88dvh,46rem);max-width:100%;padding-bottom:calc(1rem + env(safe-area-inset-bottom));box-shadow:0 0 0 100vmax #09182770}
+ body:has(.assistant[data-ouvert=true]){overflow:hidden}
+ .aide-revue .assistant form{margin:0}
+ .assistant label{min-width:0}
+ .outils .tete,.onglets-outils{display:grid;gap:.65rem}
+ .onglets-outils>*{min-height:46px;padding:.85rem}
+ .outils fieldset,.regroup fieldset{padding:1rem;border-radius:1rem}
+ .outils label,.regroup label{display:grid;gap:.4rem;margin-bottom:1rem}
+ .courtier .inbox,.courtier .details{width:100%;max-height:none;overflow:visible}
+}

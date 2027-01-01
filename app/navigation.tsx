@@ -13,7 +13,8 @@ function Attente() {
   return pending ? <span className="attente-lien" role="status" aria-label="Chargement"/> : null;
 }
 
-export default function Navigation({role,profil}:{role:string;profil:string}) {
+export default function Navigation({role,profil,compact=false}:{role:string;profil:string;compact?:boolean}) {
+  const [deplie,deplier]=useState(false);
   const path=usePathname();
   const params=useSearchParams();
   const hash=useFragment();
@@ -39,14 +40,18 @@ export default function Navigation({role,profil}:{role:string;profil:string}) {
   ];
   const special=path==="/agence"||path==="/demo-acteur";
   return <>
-    <header className="top">
+    <header className="top" data-menu={deplie} onKeyDown={e=>{
+      if(deplie&&e.key==="Escape"){deplier(false);document.getElementById("menu-epure")?.focus();}
+    }}>
       <nav aria-label="Navigation principale">
         <Link className="brand" href={pro?"/courtier":"/"}>
           <svg aria-hidden="true" width="32" height="44" viewBox="0 0 32 44">
             <path fill="#008672" d="M1 15l30 8v7L1 23z"/><path fill="#09cca2" d="M1 16Q1 13 4 12L29 1Q31 0 31 3V10L1 23ZM1 34Q1 31 4 30L31 19V28Q31 30 28 31L3 43Q1 44 1 41Z"/>
           </svg>Épure
         </Link>
-        <div className="nav-links">
+        {compact&&<button type="button" id="menu-epure" aria-expanded={deplie} aria-controls="liens-epure" onClick={()=>deplier(!deplie)}>
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d={deplie?"M6 6l12 12M6 18L18 6":"M3 6h18M3 12h18M3 18h18"}/></svg>{deplie?"Fermer":"Menu"}</button>}
+        <div id="liens-epure" className="nav-links" onClick={e=>{if((e.target as Element).closest("a"))deplier(false);}}>
           <small>{special?"Profils de test":pro?"Espace courtier":"Espace client"}</small>
           {special?<Link href="/demo-acteur">Choisir un profil</Link>:menu.map(([icone,texte,url,actif])=>{
             const contenu=<><Icone nom={icone}/>{texte}</>;

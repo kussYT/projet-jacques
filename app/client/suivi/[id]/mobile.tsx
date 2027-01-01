@@ -7,8 +7,8 @@ import {envoyerPiece} from "./actions";
 import {publier} from "./message";
 
 type Piece={cle:string;nom:string;recu:boolean;reserve?:string|null;verifiee:boolean};
-type Props={kitPublic?:boolean;id:string;nom:string;prix:number;statut:string;cabinet:string;date:string;personnes:string[];pieces:Piece[];evenements:{label:string;date:string;message:string|null}[]};
-export default function SuiviMobile({kitPublic,id,nom,prix,statut,cabinet,date,personnes,pieces,evenements}:Props){
+type Props={ville?:string;kitPublic?:boolean;id:string;nom:string;prix:number;statut:string;cabinet:string;date:string;personnes:string[];pieces:Piece[];evenements:{label:string;date:string;message:string|null}[]};
+export default function SuiviMobile({ville,kitPublic,id,nom,prix,statut,cabinet,date,personnes,pieces,evenements}:Props){
   const router=useRouter();
   const fragment=useFragment();
   const [dernier,memoriser]=useState("");
@@ -42,18 +42,18 @@ export default function SuiviMobile({kitPublic,id,nom,prix,statut,cabinet,date,p
   return <div className="mobile-client" data-vue={vue}>
     <span className="pastille-client">{personnes[0].split(/\s+/).slice(0,2).map(n=>n[0]).join("").toUpperCase()}</span>
     <h1>{["Mon projet immobilier","Mes justificatifs","Messages"][vue]}</h1>
-    {vue===0?<><div className="bien"><strong>{prix.toLocaleString("fr-FR")} €</strong>Prix du bien</div>
+    {vue===0?<><div className="bien">{ville&&<span>{ville}</span>}<strong>{prix.toLocaleString("fr-FR")} €</strong>Prix du bien</div>
       <section><h2>Suivi de mon dossier</h2>
         <ol>{[{label:"Dossier créé",date},...journal].map((e,i)=><li key={i}><Icone nom="ok"/><span>{e.label}<small>{e.date}</small></span></li>)}
           <li className="actuel"><Icone nom="suivi"/>{statut}</li></ol>
-        <a className="piece-action" href="#pieces" onClick={()=>memoriser("#pieces")}><Icone nom="depot"/>{manque?manque+" justificatif(s) à ajouter":"Voir mes justificatifs"} ›</a>
+        <a className="piece-action" href="#pieces" onClick={()=>memoriser("#pieces")}><Icone nom="depot"/>{manque?manque+(manque===1?" justificatif à ajouter":" justificatifs à ajouter"):"Voir mes justificatifs"} ›</a>
       </section>
       <section><h2>Mon courtier</h2><p>{cabinet}</p><a className="button" href="#messages" onClick={()=>memoriser("#messages")}><Icone nom="message"/>Envoyer un message</a></section>
     </>:vue===1?<><p>{nom}</p>
-      <section><div className="compteur"><progress max={pieces.length||1} value={pieces.length-manque}/><b>{pieces.length-manque} sur {pieces.length}</b></div>{manque?"Encore "+manque+" pièce(s) à déposer":"Tous les emplacements sont remplis."} Les dépôts sont comptés avant contrôle.</section>
+      <section><div className="compteur"><progress max={pieces.length||1} value={pieces.length-manque}/><b>{pieces.length-manque} sur {pieces.length}</b></div>{manque?"Encore "+manque+(manque===1?" pièce à déposer":" pièces à déposer"):"Tous les emplacements sont remplis."} <small>Les dépôts sont comptés avant contrôle.</small></section>
       <div className="filtres">{["Tous",...personnes].map((n,i)=><button key={i} aria-pressed={i===filtre} onClick={()=>choisir(i)}>{n.split(" ")[0]}</button>)}</div>
       {attente.map(p=><button type="button" className="piece-mobile" key={p.cle} onClick={()=>{cibler(p.cle);if(kitPublic)document.getElementById("kit-"+p.cle)?.scrollIntoView({block:"center"});}} aria-pressed={p===cible}><Icone nom="depot"/><span>{p.nom}<small>{personnes[personne(p)-1]||"Foyer"}</small></span><b>À déposer</b>›</button>)}
-      <h2>Déjà déposés</h2>
+      {(!kitPublic||visibles.some(p=>p.recu))&&<h2>Déjà déposés</h2>}
       {visibles.filter(p=>p.recu).map(p=><details key={p.cle}><summary><Icone nom={p.reserve&&!p.verifiee?"alerte":"ok"}/>{p.nom} · {p.verifiee?"Vérifié":p.reserve?"À vérifier":"Reçu"}</summary>{personnes[personne(p)-1]||"Foyer"} · {p.verifiee?"Contrôle effectué":p.reserve||"Réception enregistrée, contrôle par le courtier à suivre."}</details>)}
       {!kitPublic&&cible&&statut!=="Pré-étude validée"&&<><p>Pour « {cible.nom} » · données fictives uniquement</p>
         <input hidden ref={photo} type="file" accept="image/jpeg,image/png" capture="environment" onChange={e=>joindre(e.currentTarget)}/>

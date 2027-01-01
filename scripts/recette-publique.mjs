@@ -118,6 +118,7 @@ try{
   await client.screenshot({path:"captures/suivi.png",fullPage:true});
   await client.locator(".pied-mobile").getByText("Documents").click();
   const saisir=client.locator('[data-piece="'+id+'"]');
+  await client.locator(".import-kit summary").first().click();
   await saisir.setInputFiles({name:"copie.pdf",mimeType:"application/pdf",buffer:modifie});
   await client.locator("#erreur").filter({hasText:/spécimen/}).waitFor();
   assert.deepEqual(await lire(),initial);
@@ -186,6 +187,7 @@ try{
   await clic(tiers,"Créer le dossier fictif");
   await tiers.locator(".bien strong").filter({hasText:/170.000/}).waitFor();
   await statut(tiers,"Brouillon");
+  await tiers.locator(".outils-kit summary").click();
   await tiers.getByText("Passer côté courtier").click();
   await tiers.getByRole("link",{name:"Ouvrir la pré-étude"}).click();
   await tiers.locator("#assistant input").waitFor();
@@ -195,6 +197,7 @@ try{
   assert.equal(await tiers.locator("#espace").evaluate(el=>getComputedStyle(el).animationName),"none");
   const recommencer=async page=>{
     page.once("dialog",d=>d.accept());
+    await page.locator(".outils-kit summary").click();
     await clic(page,"Nouveau test client");
     await page.waitForURL(url=>url.pathname==="/client"&&!url.hash);
     await statut(page,"Brouillon");
