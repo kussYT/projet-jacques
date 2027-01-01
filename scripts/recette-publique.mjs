@@ -79,7 +79,7 @@ try{
   await tiers.emulateMedia({reducedMotion:"reduce"});
   await tiers.goto(lien);
   await clic(tiers,"Ouvrir le dossier fictif");
-  await tiers.getByText("Invitation utilisée ou expirée.").waitFor();
+  await tiers.getByText(/Invitation utilisée ou expirée/).waitFor();
   const api=client.request;
   const agir=action=>api.post("/api/demo/"+action,{headers:{"x-epure-demo":"1"}});
   for(const action of ["inviter","examiner","valider","demander"])assert.equal((await agir(action)).status(),403);
@@ -137,6 +137,14 @@ try{
     const pdf=await api.get("/kit/"+cle+".pdf");
     assert.equal(createHash("sha256").update(await pdf.body()).digest("hex"),sha);
   }
+  await courtier.setViewportSize({width:390,height:844});
+  for(let i=1;i<8;i++)await clic(courtier,"Quels revenus en janvier ?");
+  assert.equal(await courtier.locator("#fil p").count(),1);
+  await clic(courtier,"Quelles pièces manquent ?");
+  await clic(courtier,"Quels revenus en janvier ?");
+  assert.equal(await courtier.locator("#fil p").count(),2);
+  assert.equal(await courtier.evaluate(()=>document.activeElement.id),"reponse-0");
+  await courtier.setViewportSize({width:1366,height:768});
   await courtier.screenshot({path:"captures/courtier.png",animations:"disabled",fullPage:true});
   await client.screenshot({path:"captures/client.png",animations:"disabled",fullPage:true});
   await clic(courtier,"Valider la pré-étude");
@@ -165,6 +173,34 @@ try{
   await tiers.keyboard.press("Tab");
   assert.equal(await tiers.evaluate(()=>document.activeElement.matches(":focus-visible")),true);
   assert.equal(await tiers.locator("#espace").evaluate(el=>getComputedStyle(el).animationName),"none");
+  const recommencer=async page=>{
+    page.once("dialog",d=>d.accept());
+    await clic(page,"Nouveau test client");
+    await page.waitForURL("**/client");
+    await statut(page,"Brouillon");
+    await page.getByText(/0 sur 4/).waitFor();
+  };
+  await recommencer(client);
+  assert.equal((await lire()).clientSeul,false);
+  await clic(courtier,"Actualiser");
+  await statut(courtier,"Pré-étude validée");
+  assert.equal((await (await courtier.request.get("/api/demo/etat")).json()).dossier.statut,"Pré-étude validée");
+  await recommencer(courtier);
+  await courtier.goto("/courtier");
+  await clic(courtier,"Créer une invitation");
+  const autre=await courtier.locator("#lien").inputValue();
+  assert.notEqual(autre,lien);
+  await client.goto(autre);
+  await clic(client,"Ouvrir le dossier fictif");
+  await statut(client,"Brouillon");
+  assert.equal((await lire()).clientSeul,true);
+  await client.locator("[data-action^='kit/']").first().click();
+  await client.getByText(/1 sur 4/).waitFor();
+  await tiers.goto(autre);
+  await clic(tiers,"Ouvrir le dossier fictif");
+  await tiers.getByText(/Invitation utilisée ou expirée/).waitFor();
+  await tiers.getByText(/0 sur 4/).waitFor();
+  console.log("Reprise mobile, session isolée, nouvelle invitation unique et huit clics OK");
   let termine=false;
   for(let i=0;i<35;i++){
     const rep=await tiers.request.post("/api/demo/nouveau",{headers:{"x-epure-demo":"1"}});

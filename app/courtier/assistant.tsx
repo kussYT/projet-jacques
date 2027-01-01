@@ -113,7 +113,12 @@ export default function Assistant({profil,dossier,index,noms,codes}:{profil:stri
           const {choix,ia}=await orienter(dossier,question,profil,prioriteDialogue(question,[...noms,...codes],!!fil.at(-1)?.sujet));
           if(choix==="profil"){modifier([]);location.reload();return;}
           const tour=repondre(question,choix,fil.at(-1)?.sujet,index,noms,codes);
-          modifier([...fil,{...tour,ia}]);
+          // Comparer après résolution pour garder les relances dont le sens a changé.
+          const precedent=fil.at(-1);
+          if(precedent?.question===question && precedent.titre===tour.titre &&
+            JSON.stringify([precedent.sujet,precedent.lignes])===JSON.stringify([tour.sujet,tour.lignes])){
+            liste.current?.lastElementChild?.scrollIntoView({block:"nearest"});
+          }else modifier([...fil,{...tour,ia}]);
           if(champ.current)champ.current.value="";
         }catch{modifier([{question:"",titre:"Accès ou recherche indisponible. Rechargez le dossier.",lignes:[]}]);}
         finally{bloquer(false);requestAnimationFrame(()=>champ.current?.focus());}

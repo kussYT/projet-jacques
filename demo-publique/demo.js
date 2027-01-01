@@ -45,6 +45,10 @@ function afficher(d){
   else if(!pro&&d.statut!=="Pré-étude validée")actions+=bouton("message","Demander une vérification","secondaire");
   const chat=pro?'<hr><h2>Assistant dossier</h2><small>Réponses de démonstration à partir des spécimens reçus.</small><div id="fil" role="log"></div>'+questions.map((q,i)=>bouton("question/"+i,q,"secondaire")).join(""):"";
   espace.innerHTML='<div class="ligne"><h1>'+titre+'</h1><span class="pastille">'+d.statut+'</span></div><div class="colonnes"><div>'+projet+'<article><h2>Justificatifs · '+n+' sur 4</h2><progress max="4" value="'+n+'"></progress>'+pieces+'</article></div><aside><h2>Suivi du dossier</h2><p>Les données de ce scénario sont fictives. Les deux rôles sont simulés.</p><div class="ligne">'+actions+'</div>'+(d.clientSeul?"":'<p><a href="'+(pro?"/client":"/courtier")+'">Passer côté '+(pro?"client":"courtier")+' →</a></p>')+chat+'</aside></div>';
+  const reprise=document.createElement("div");
+  reprise.innerHTML=bouton("recommencer","Nouveau test client","secondaire");
+  if(d.clientSeul)reprise.insertAdjacentHTML("beforeend","<small>Pour refaire un test avec le courtier, demandez une nouvelle invitation.</small>");
+  espace.querySelector("h1").parentElement.after(reprise);
   if(precedent){
     const lignes=espace.querySelectorAll(".piece");
     lignes.forEach((ligne,i)=>{
@@ -61,15 +65,26 @@ function afficher(d){
 }
 function repondre(i){
   const fil=document.querySelector("#fil");
+  const existante=document.getElementById("reponse-"+i);
+  if(existante){
+    existante.focus({preventScroll:true});
+    existante.scrollIntoView({block:"nearest"});
+    return;
+  }
   const manquants=kit.filter(([id])=>!recu(id));
   const reponse=i===1?(manquants.map(p=>p[1]).join(" · ")||"Tous les spécimens sont reçus.") :
     (i===0?[kit[1],kit[2]]:[kit[0]]).map(([id,nom,info])=>nom+" · "+(recu(id)?info+" "+preuve(id):"Pièce manquante")).join("<br>");
-  if(fil.children.length>=8)fil.firstElementChild.remove();
-  fil.insertAdjacentHTML("beforeend","<p><b>"+questions[i]+"</b>"+reponse+"</p>");
+
+  fil.insertAdjacentHTML("beforeend",'<p tabindex="-1" id="reponse-'+i+'"><b>'+questions[i]+"</b>"+reponse+"</p>");
   fil.scrollTop=fil.scrollHeight;
 }
 async function agir(action,fichier){
   if(occupe)return;
+  const reprise=action==="recommencer";
+  if(reprise){
+    if(!window.confirm("Démarrer un test indépendant avec un dossier vide ? Ce navigateur quittera le dossier actuel. Les autres participants le conservent."))return;
+    action="nouveau";
+  }
   occupe=true;
   espace.setAttribute("aria-busy","true");
   erreur.textContent="";
@@ -93,11 +108,25 @@ async function agir(action,fichier){
     const lecture=action==="actualiser";
     const rep=await fetch("/api/demo/"+(lecture?"etat":action),lecture?{}:{method:"POST",headers,body:fichier});
     const resultat=await rep.json();
+    if(action==="rejoindre"&&rep.status===410){
+      invitation="";
+      afficher(courant);
+      erreur.textContent=resultat.erreur+" Demandez un nouveau lien ou lancez un test indépendant.";
+      return;
+    }
     if(!rep.ok)throw Error(resultat.erreur);
     if(action==="rejoindre")invitation="";
     if(action==="nouveau"||resultat.dossier?.invitable||resultat.dossier?.statut!=="Brouillon")lien="";
     if(resultat.invitation)lien=location.origin+"/client#invitation="+resultat.invitation;
+    if(reprise&&pro){location.assign("/client");return;}
+    if(reprise)courant=null;
     afficher(resultat.dossier??(resultat.invitation?courant:null));
+    if(reprise){
+      const titre=espace.querySelector("h1");
+      titre.tabIndex=-1;
+      titre.focus({preventScroll:true});
+      window.scrollTo(0,0);
+    }
   }catch(e){erreur.textContent=e.message;erreur.scrollIntoView();}
   finally{occupe=false;espace.removeAttribute("aria-busy");}
 }

@@ -60,6 +60,11 @@ test("B et C · relecture et crédits distincts sur ordinateur", async ({page, r
     return aideC.locator("article").last();
   };
   await expect(await poser("Quelles commissions ?")).toContainText(/8,50/);
+  const taille=await aideC.locator("article").count();
+  await aideC.locator("input").fill("Quelles commissions ?");
+  await aideC.locator("input").press("Enter");
+  await expect(aideC.locator("input")).toHaveValue("");
+  await expect(aideC.locator("article")).toHaveCount(taille);
   await poser("Quels crédits ?");
   await expect(await poser("D’où vient cette mensualité ?")).toContainText("Précisez");
   const beta=await poser("Beta");
