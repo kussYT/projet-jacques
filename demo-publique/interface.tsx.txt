@@ -1,4 +1,4 @@
-import {useState} from "react";
+import {useState,useRef} from "react";
 import Agence from "agence";
 import Cabinet from "cabinet";
 import {createRoot} from "client";
@@ -25,13 +25,17 @@ const noms=["Camille Martin","Jordan Leroy"],nom=noms.join(" et ");
 const barre=createRoot(document.querySelector("#barre")),racine=createRoot(document.querySelector("#espace"));
 function ActionKit({a,t,c,agir}){
   const [etat,setEtat]=useState("repos");
+  const verrou=useRef(false);
   const actif=etat==="actif";
   return <button type="button" className={c+" action-kit"} data-action={a} data-etat={etat}
     aria-busy={actif} aria-disabled={actif} onClick={async()=>{
-      if(actif)return;
+      if(verrou.current)return;
+      verrou.current=true;
       setEtat("actif");
-      const ok=await agir(a);
-      setEtat(ok===false?"erreur":"repos");
+      try{
+        const ok=await agir(a);
+        setEtat(ok===false?"erreur":"repos");
+      }finally{verrou.current=false;}
     }}>
     <span className="texte-kit" aria-hidden={etat!=="repos"}>{t}</span>
     {etat!=="repos"&&<span key={etat} className="etat-kit">{actif?<><i aria-hidden="true"/> {a.startsWith("kit/")?"Dépôt…":a==="transmettre"?"Transmission…":a==="valider"?"Validation…":"En cours…"}</>:"↻ Réessayer"}</span>}
