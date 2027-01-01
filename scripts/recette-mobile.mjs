@@ -1,7 +1,6 @@
 import {chromium} from "@playwright/test";
 import {once} from "node:events";
 import assert from "node:assert/strict";
-import sharp from "sharp";
 process.env.EPURE_PUBLIC_DEMO="true";
 process.env.EPURE_COOKIE_SECURE="false";
 delete process.env.DATABASE_URL;
@@ -25,10 +24,6 @@ for(const phase of ["avant","apres"]){
     if(exces>1){console.log("largeur",phase,width,nom,exces);if(phase==="apres")erreurs.push(nom+width);}
     const path="comparatif/"+phase+"/"+width+"-"+nom+".png";
     await page.screenshot({path,fullPage:true,animations:"disabled"});
-    if(width===390&&phase==="apres"&&["pieces","depot","menu","chat","agence","cabinet","regroupement","preuve"].includes(nom)){
-      const thumb=await sharp(await page.screenshot()).resize(246).jpeg({quality:55}).toBuffer();
-      console.log("VUE_"+nom+"_"+thumb.toString("base64"));
-    }
   }
   await page.goto("/client");
   await voir("accueil",".accueil-kit");
