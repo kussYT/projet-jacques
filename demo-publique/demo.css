@@ -30,7 +30,7 @@ body{font-family:var(--font-body)}
  .client-kit .pastille-client{float:right}
 }
 @media(max-width:640px){.commandes{gap:.4rem}.commandes button{font-size:.82rem;padding:.5rem}.client-kit{padding-bottom:7rem}.client-kit .pastille-client{display:none}}
-@media(prefers-reduced-motion:no-preference){@view-transition{navigation:auto}::view-transition-group(root){animation-duration:.14s}::view-transition-old(root),::view-transition-new(root){animation-duration:.14s;pointer-events:none}::view-transition{pointer-events:none}}
+
 .revue-kit .resume-finance{grid-template-columns:minmax(0,1fr)}
 .revue-kit section,.revue-kit .onglets{margin-block:1rem}
 .revue-kit .onglets{display:flex;gap:1rem;flex-wrap:wrap}
@@ -180,7 +180,7 @@ body{font-family:var(--font-body)}
 .squelette i:first-child{width:58%;height:2rem}
 .squelette i:last-child{height:18rem;background:#edf1f5}
 #espace[aria-busy=true]::before{content:"";position:fixed;inset:0 0 auto;height:3px;background:#00a77d;z-index:1100;pointer-events:none;transform-origin:left}
-#retour-action:not(:empty){position:fixed;inset:auto 50% calc(5.8rem + env(safe-area-inset-bottom)) auto;translate:50% 0;z-index:1200;background:#083e35;color:white;border-radius:2rem;padding:.75rem 1.15rem;font-weight:600;width:max-content;max-width:90vw;box-shadow:0 6px 22px #03182822;pointer-events:none}
+#retour-action{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;white-space:nowrap}
 @media(min-width:769px){
  .revue-kit .montants>div{container-type:inline-size;gap:.8rem}
  .revue-kit .montants i{width:2.6rem;height:2.6rem}
@@ -192,7 +192,7 @@ body{font-family:var(--font-body)}
 @media(prefers-reduced-motion:no-preference){
  .squelette{animation:respiration-kit .32s .12s backwards}
  #espace[aria-busy=true]::before{animation:attente-kit 1.6s var(--souple) .12s both}
- #retour-action:not(:empty),#espace :is(.accueil-kit,.bureau .activite,.reste-pieces,.depot-direct[open]>.contenu-piece,.import-kit[open]>label,.outils-kit[open]>a),#espace>section:not(.mobile-client),#espace>.commandes{animation:apparition-kit .24s cubic-bezier(.2,.75,.25,1)}
+ #espace :is(.accueil-kit,.bureau .activite,.reste-pieces,.depot-direct[open]>.contenu-piece,.import-kit[open]>label,.outils-kit[open]>a),#espace>section:not(.mobile-client),#espace>.commandes{animation:apparition-kit .24s cubic-bezier(.2,.75,.25,1)}
  #espace .depot-direct summary svg,#espace .button svg{transition:transform .18s var(--souple)}
  #espace .depot-direct[open] summary svg{transform:translateY(-2px)}
  #espace :is(button,.button,summary){transition:background-color .16s,box-shadow .16s,transform .16s var(--souple)}
@@ -212,7 +212,7 @@ body{font-family:var(--font-body)}
 #espace .action-kit[data-etat=erreur]{background:#fff1df;color:#853709}
 @media(max-width:48rem){
  #barre:empty{display:block;height:67px;background:#101c30}
- #barre .top[data-menu=true]{box-shadow:0 14px 30px #06142625,0 0 0 100vmax #06142630}
+
 }
 @keyframes rotation-kit{to{transform:rotate(1turn)}}
 @keyframes menu-kit{from{opacity:.4;transform:translateY(-7px)}}
@@ -225,11 +225,48 @@ body{font-family:var(--font-body)}
  .action-kit .etat-kit,.action-kit[data-etat=repos] .texte-kit{animation:respiration-kit .15s ease-out}
  @media(max-width:48rem){
   #barre .top{transition:box-shadow .2s}
-  #barre .top[data-menu=true] :is(.nav-links,.bascule){animation:menu-kit .23s cubic-bezier(.2,.75,.2,1)}
+
  }
 }
 
 @media(min-width:1200px){
  .revue-kit .onglets.parcours-pro{gap:.25rem;justify-content:space-between}
  .revue-kit .parcours-pro a{padding:.95rem .5rem;font-size:clamp(.92rem,1.14vw,1.15rem)}
+}
+
+/* Garder le cadre et le point de lecture stables. */
+#espace{overflow-x:clip}
+#espace h1[tabindex]:focus{outline:none}
+#espace .recu-kit{border-color:#86ceaf}
+#espace .recu-kit summary b,.preuve-recue{color:#00684c;background:#dcfaeb}
+.preuve-recue{min-height:3.15rem;display:flex;gap:.6rem;align-items:center;justify-content:center;border-radius:.75rem;font-weight:700}
+#espace .recu-kit .contenu-piece{min-height:7rem}
+#espace .pied-mobile{isolation:isolate}
+@media(max-width:48rem){
+ #barre:has(#menu-epure){display:block;position:relative;height:67px;z-index:110}
+ #barre .top:has(#menu-epure){position:absolute;inset:0 0 auto;max-height:95dvh;overflow:auto;border-radius:0 0 1.2rem 1.2rem}
+ #barre .top:has(#menu-epure)[data-menu=false]{border-radius:0}
+ #barre .top[data-menu=false] .nav-links{display:grid;grid-template-columns:1fr 1fr;grid-column:1/-1;gap:.45rem;padding:.9rem 0;overflow:visible}
+ #barre .top[data-menu=false] .bascule{display:flex}
+ #barre .top[data-menu=false]:has(#menu-epure){clip-path:inset(0 0 calc(100% - 67px) 0)}
+ #barre .top[data-menu=true]:has(#menu-epure){clip-path:inset(0 0 0 0 round 0 0 1.2rem 1.2rem)}
+ #barre .top[data-menu=false] :is(.nav-links,.bascule){visibility:hidden;pointer-events:none;opacity:0;transform:translateY(-14px)}
+ #barre:has(#menu-epure)::before{content:"";position:fixed;inset:0;background:#06182e52;opacity:0;pointer-events:none}
+ #barre:has(#menu-epure[aria-expanded=true])::before{opacity:1;pointer-events:auto}
+}
+@keyframes signe{from{stroke-dashoffset:18}to{stroke-dashoffset:0}}
+@keyframes rebond{0%{transform:scale(.6)}64%{transform:scale(1.12)}100%{transform:scale(1)}}
+@media(prefers-reduced-motion:no-preference){
+ #espace :is(.page-title,.bureau .tete,.chiffres>button,.fiche-titre,.resume-finance>.montants,.reste-pieces,.mobile-client>section,.bureau .activite,.commandes){animation:none}
+ .preuve-recue svg{animation:rebond .38s ease-out}
+ .preuve-recue path{stroke-dasharray:18;animation:signe .32s .08s both}
+ #espace .action-kit:active{transform:scale(.963);transition-duration:65ms}
+ #espace .action-kit[data-etat=actif]{border-radius:1.6rem}
+ #espace .action-kit{transition:transform .32s cubic-bezier(.15,1.55,.4,1),border-radius .24s,background .2s}
+ @media(max-width:48rem){
+  #barre .top:has(#menu-epure){transition:clip-path .32s cubic-bezier(.2,.82,.21,1)}
+  #barre:has(#menu-epure)::before{transition:opacity .24s}
+  #barre .top :is(.nav-links,.bascule){transition:opacity .22s,transform .34s cubic-bezier(.22,1,.3,1)}
+  #barre .top[data-menu=false] :is(.nav-links,.bascule){transition:opacity .18s,transform .2s,visibility 0s .2s}
+ }
 }

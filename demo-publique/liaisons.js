@@ -15,9 +15,9 @@ const adaptateur={
     return charger("react").createElement("a",{...props,href},children);},
   usePathname:()=>location.pathname==="/"||location.pathname==="/client"?"/client/suivi/demo":location.pathname,
   useLinkStatus:()=>({pending:false}),useSearchParams:()=>new URLSearchParams(location.search),
-  useRouter:()=>({refresh:()=>location.reload(),push:url=>location.assign(url)}),
-  choisirActeur:data=>location.assign(data.get("acteur")==="courtier-nord"?"/courtier":"/client"),
-  ouvrirDossier:()=>location.assign("/courtier?dossier=demo"),
+  useRouter:()=>({refresh:()=>location.reload(),push:url=>window.epure.aller(url)}),
+  choisirActeur:data=>window.epure.aller(data.get("acteur")==="courtier-nord"?"/courtier":"/client"),
+  ouvrirDossier:()=>window.epure.aller("/courtier?dossier=demo"),
   inviter:async()=>window.epure.inviter(),
   orienter:async(_,question)=>({choix:charger("questions").classerQuestion(question),ia:false}),
   exigerAccesDemo:async()=>{},lireActeurDemo:async()=>location.pathname==="/agence"

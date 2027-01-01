@@ -47,8 +47,8 @@ for(const phase of ["avant","apres"]){
   await page.getByRole("button",{name:"Créer le dossier fictif"}).click();
   await voir("projet",".bien");
   await page.locator(".pied-mobile").getByText("Documents").click();
-  await voir("pieces",phase==="avant"?".depot-kit":".depot-direct");
-  if(phase==="apres"){
+  await voir("pieces",".depot-direct");
+  {
     await page.locator(".depot-direct > summary").first().click();
     await voir("depot",".import-kit");
   }
@@ -74,7 +74,7 @@ for(const phase of ["avant","apres"]){
   }else await depot.click();
   await page.getByText(/1 sur 4/).waitFor();
   if(apres){
-    await page.getByText("✓  Spécimen ajouté",{exact:true}).waitFor();
+    await page.locator(".preuve-recue").first().waitFor();
     if(width===390)await instant("succes");
   }
   await page.goto("/courtier");

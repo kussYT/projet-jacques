@@ -1,6 +1,6 @@
 "use client";
 import {useRouter} from "next/navigation";
-import {useEffect,useState,useRef} from "react";
+import {useEffect,useState,useRef,useLayoutEffect} from "react";
 import Icone from "../../../icones";
 import {useFragment} from "../../../fragment";
 import {envoyerPiece} from "./actions";
@@ -17,6 +17,20 @@ export default function SuiviMobile({actionKit,ville,kitPublic,id,nom,prix,statu
     if(!fragment && dernier) location.hash=dernier;
   },[fragment,dernier]);
   const vue=hash==="#pieces"?1:hash==="#messages"?2:0;
+  const precedent=useRef(vue);
+  useLayoutEffect(()=>{
+    const avant=precedent.current;
+    precedent.current=vue;
+    if(!kitPublic||avant===vue||matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+    const pied=document.querySelector(".pied-mobile");
+    const onglet=pied?.querySelectorAll("a")[vue];
+    const largeur=onglet?.getBoundingClientRect().width||0;
+    onglet?.querySelector("svg")?.animate?.([{transform:"translateX("+((avant-vue)*largeur)+"px) scale(.82)"},{transform:"translateX(0) scale(1)"}],{duration:300,easing:"cubic-bezier(.2,.85,.26,1)"});
+    const depart=vue>avant?24:-24;
+    pied?.parentElement?.querySelectorAll(":scope > :not(.pied-mobile,.details-mobile)").forEach(el=>{
+      el.animate?.([{translate:depart+"px 0",opacity:.56},{translate:"0 0",opacity:1}],{duration:280,easing:"cubic-bezier(.18,.85,.25,1)"});
+    });
+  },[vue,kitPublic]);
   const [filtre,choisir]=useState(0);
   const [cle,cibler]=useState("");
   const [info,notifier]=useState("");
@@ -52,12 +66,12 @@ export default function SuiviMobile({actionKit,ville,kitPublic,id,nom,prix,statu
     </>:vue===1?<><p>{nom}</p>
       <section><div className="compteur"><progress max={pieces.length||1} value={pieces.length-manque}/><b>{pieces.length-manque} sur {pieces.length}</b></div>{manque?"Encore "+manque+(manque===1?" pièce à déposer":" pièces à déposer"):"Tous les emplacements sont remplis."} <small>Les dépôts sont comptés avant contrôle.</small></section>
       <div className="filtres">{["Tous",...personnes].map((n,i)=><button key={i} aria-pressed={i===filtre} onClick={()=>choisir(i)}>{n.split(" ")[0]}</button>)}</div>
-      {attente.map(p=>actionKit?<details className="depot-direct" key={p.cle} name="specimens">
-        <summary><Icone nom="depot"/><span>{p.nom}<small>{personnes[personne(p)-1]||"Foyer"}</small></span><b>À déposer</b></summary>
+      {(actionKit?visibles:attente).map(p=>actionKit?<details className={p.recu?"depot-direct recu-kit":"depot-direct"} data-recu={p.recu} key={p.cle} name="specimens">
+        <summary><Icone nom={p.recu?"ok":"depot"}/><span>{p.nom}<small>{personnes[personne(p)-1]||"Foyer"}</small></span><b>{p.verifiee&&p.recu?"Vérifié":p.recu?"Reçu":"À déposer"}</b></summary>
         {actionKit(p.cle)}
       </details>:<button type="button" className="piece-mobile" key={p.cle} onClick={()=>cibler(p.cle)} aria-pressed={p===cible}><Icone nom="depot"/><span>{p.nom}<small>{personnes[personne(p)-1]||"Foyer"}</small></span><b>À déposer</b>›</button>)}
-      {(!kitPublic||visibles.some(p=>p.recu))&&<h2>Déjà déposés</h2>}
-      {visibles.filter(p=>p.recu).map(p=><details key={"recu-"+p.cle}><summary><Icone nom={p.reserve&&!p.verifiee?"alerte":"ok"}/>{p.nom} · {p.verifiee?"Vérifié":p.reserve?"À vérifier":"Reçu"}</summary>{personnes[personne(p)-1]||"Foyer"} · {p.verifiee?"Contrôle effectué":p.reserve||"Réception enregistrée, contrôle par le courtier à suivre."}{actionKit?.(p.cle)}</details>)}
+      {(!actionKit&&(!kitPublic||visibles.some(p=>p.recu)))&&<h2>Déjà déposés</h2>}
+      {!actionKit&&visibles.filter(p=>p.recu).map(p=><details key={"recu-"+p.cle}><summary><Icone nom={p.reserve&&!p.verifiee?"alerte":"ok"}/>{p.nom} · {p.verifiee?"Vérifié":p.reserve?"À vérifier":"Reçu"}</summary>{personnes[personne(p)-1]||"Foyer"} · {p.verifiee?"Contrôle effectué":p.reserve||"Réception enregistrée, contrôle par le courtier à suivre."}{actionKit?.(p.cle)}</details>)}
       {!kitPublic&&cible&&statut!=="Pré-étude validée"&&<><p>Pour « {cible.nom} » · données fictives uniquement</p>
         <input hidden ref={photo} type="file" accept="image/jpeg,image/png" capture="environment" onChange={e=>joindre(e.currentTarget)}/>
         <input hidden ref={fichier} type="file" accept=".pdf,.jpeg,.jpg,.png" onChange={e=>joindre(e.currentTarget)}/>

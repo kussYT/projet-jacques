@@ -17,7 +17,7 @@ function afficher(d){
   }
   window.rendre({d,kit,lien,invitation:!!invitation,agir});
 }
-window.epure={inviter:async()=>{
+window.epure={aller,inviter:async()=>{
   if(!courant)await agir("nouveau");
   if(courant&&!lien)await agir("inviter");
   if(!lien)throw Error("Invitation indisponible");
@@ -42,6 +42,7 @@ async function agir(action,fichier){
     if(!window.confirm("Démarrer un test indépendant avec un dossier vide ? Ce navigateur quittera le dossier actuel. Les autres participants le conservent."))return;
     action="nouveau";
   }
+  if(typeof lecture!=="undefined"&&lecture){lecture.abort();lecture=null;revision++;}
   occupe=true;
   espace.setAttribute("aria-busy","true");
   erreur.textContent="";
@@ -78,6 +79,9 @@ async function agir(action,fichier){
     if(reprise){location.replace("/client");return;}
     afficher(resultat.dossier??(resultat.invitation?courant:null));
     confirmer(action);
+    if(action.startsWith("depot/"))requestAnimationFrame(()=>{
+      espace.querySelector(".recu-kit[open] .preuve-recue")?.focus({preventScroll:true});
+    });
     return true;
   }catch(e){
     if(espace.querySelector(".squelette")){
@@ -90,9 +94,76 @@ async function agir(action,fichier){
     return false;}
   finally{occupe=false;espace.removeAttribute("aria-busy");}
 }
-agir("actualiser");
 
 // Un second lien ouvert sur /client dans le même onglet ne recharge pas le document.
 window.addEventListener("hashchange",()=>{
   if(/^#invitation=[a-f0-9]{64}$/.test(location.hash))location.reload();
+});
+
+const pages=new Set(["/","/client","/client/suivi/demo","/courtier","/courtier?dossier=demo","/courtier?vue=clients","/calculatrices","/calculatrices/regroupement","/calculatrices?vue=courtier","/calculatrices/regroupement?vue=courtier","/demo-acteur"]);
+const reduit=()=>matchMedia("(prefers-reduced-motion: reduce)").matches;
+let route=location.pathname+location.search,revision=0,lecture;
+function glisser(element,direction){
+  if(!element?.animate||reduit())return;
+  element.animate([
+    {translate:direction*32+"px 0",opacity:.48},
+    {translate:direction*-1.2+"px 0",opacity:1,offset:.8},
+    {translate:"0 0",opacity:1}
+  ],{duration:360,easing:"cubic-bezier(.19,.82,.24,1)"});
+}
+function possible(dest){
+  return pages.has(route)&&pages.has(dest)&&!invitation&&!courant?.clientSeul;
+}
+async function aller(dest,retour=false){
+  if(!possible(dest)||occupe){
+    if(retour)location.reload();else location.assign(dest);
+    return;
+  }
+  const tour=++revision;
+  lecture?.abort();
+  lecture=new AbortController();
+  const indicateur=setTimeout(()=>espace.setAttribute("aria-busy","true"),160);
+  try{
+    const rep=await fetch("/api/demo/etat",{signal:lecture.signal});
+    if(!rep.ok)throw Error();
+    const etat=await rep.json();
+    if(tour!==revision)return;
+    if(!retour)history.pushState(null,"",dest);
+    route=dest;
+    lien="";
+    erreur.textContent="";
+    window.apresRoute=()=>{
+      if(tour!==revision)return;
+      const titre=espace.querySelector("h1");
+      if(titre){titre.tabIndex=-1;titre.focus({preventScroll:true})}
+      if(!location.hash)window.scrollTo({top:0,behavior:"instant"});
+      else document.getElementById(location.hash.slice(1))?.scrollIntoView({behavior:"instant"});
+      if(!retour)glisser(espace.querySelector(".bureau,.bien,.montants,h1")||espace.firstElementChild,1);
+    };
+    afficher(etat.dossier??null);
+  }catch(e){
+    if(e.name!=="AbortError"&&tour===revision)location.replace(dest);
+  }finally{
+    clearTimeout(indicateur);
+    if(tour===revision){lecture=null;espace.removeAttribute("aria-busy")}
+  }
+}
+document.addEventListener("click",e=>{
+  const a=e.target.closest("a[href]");
+  if(!a||e.defaultPrevented||e.button||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||a.target||a.hasAttribute("download")||a.origin!==location.origin||a.hash)return;
+  const dest=a.pathname+a.search;
+  if(!possible(dest)||occupe)return;
+  e.preventDefault();
+  aller(dest);
+});
+window.addEventListener("popstate",()=>{
+  const dest=location.pathname+location.search;
+  if(dest!==route)aller(dest,true);
+  else if(lecture){lecture.abort();revision++;lecture=null;espace.removeAttribute("aria-busy")}
+});
+
+agir("actualiser");
+
+document.querySelector("#barre").addEventListener("click",e=>{
+  if(e.target.id==="barre")document.querySelector("#menu-epure[aria-expanded=true]")?.click();
 });

@@ -1,4 +1,4 @@
-import {useState,useRef} from "react";
+import {useState,useRef,useLayoutEffect} from "react";
 import Agence from "agence";
 import Cabinet from "cabinet";
 import {createRoot} from "client";
@@ -12,8 +12,11 @@ import Exemple from "exemple";
 import Icone from "icons";
 import {rubriques} from "questions";
 import {useFragment} from "fragment";
+function contexte(){
 const path=location.pathname,params=new URLSearchParams(location.search);
 const pro=(path.startsWith("/calculatrices")&&params.get("vue")==="courtier")||path.startsWith("/courtier")||path==="/cabinet";
+return {path,params,pro};
+}
 const projets=[
   ["nouveau","Valenciennes","Résidence principale",285000,45000],
   ["nouveau-ancien","Somain","Achat dans l’ancien",170000,25000],
@@ -42,7 +45,13 @@ function ActionKit({a,t,c,agir}){
   </button>;
 }
 function Dossier({d,kit,lien,agir,invitation}){
+  const {path,params,pro}=contexte();
   const hash=useFragment();
+  useLayoutEffect(()=>{
+    const fin=window.apresRoute;
+    window.apresRoute=null;
+    fin?.();
+  });
   const [choix,choisir]=useState("nouveau");
   const [action,ville,bien,prix,apport]=projets.find(p=>p[0]===(d?.projet||choix))||projets[0];
   const bouton=(a,t,c="secondary")=><ActionKit key={a} {...{a,t,c,agir}}/>;
@@ -70,7 +79,7 @@ function Dossier({d,kit,lien,agir,invitation}){
     if(recu(id))index[i===3?"resume":"revenus"].push({texte:lib+" · "+info,personne:i===2?1:0,mois:i?"2026-01":"2025-12",lien:"/kit/"+id+".pdf#page=1"});
   });
   index.bases=[{texte:"Revenus retenus non établis. Consultez les bulletins par mois."}];
-  const contenuPiece=cle=>{const [id,,info]=kit[pieces.findIndex(p=>p.cle===cle)];return <div className="contenu-piece">{recu(id)?<><p>{info}</p><a target="_blank" rel="noopener noreferrer" href={"/kit/"+id+".pdf#page=1"}>Voir la page 1</a></>:!pro&&editable?<>{bouton("kit/"+id,"Utiliser le spécimen","button")} <details className="import-kit"><summary>Autres options PDF</summary><a download href={"/kit/"+id+".pdf"}>Télécharger le PDF</a><label>PDF du kit uniquement · aucune pièce réelle<input type="file" accept="application/pdf" data-piece={id} onChange={e=>{const fichier=e.target.files[0];e.target.value="";if(fichier)agir("depot/"+id,fichier);}}/></label></details></>:<p>À déposer</p>}</div>;};
+  const contenuPiece=cle=>{const [id,,info]=kit[pieces.findIndex(p=>p.cle===cle)];return <div className="contenu-piece">{recu(id)?<><div className="preuve-recue" tabIndex={-1} role="status"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="currentColor"/><path d="m7 12 3 3 7-7" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>Document reçu</div><p>{info}</p><a target="_blank" rel="noopener noreferrer" href={"/kit/"+id+".pdf#page=1"}>Voir la page 1</a></>:!pro&&editable?<>{bouton("kit/"+id,"Utiliser le spécimen","button")} <details className="import-kit"><summary>Autres options PDF</summary><a download href={"/kit/"+id+".pdf"}>Télécharger le PDF</a><label>PDF du kit uniquement · aucune pièce réelle<input type="file" accept="application/pdf" data-piece={id} onChange={e=>{const fichier=e.target.files[0];e.target.value="";if(fichier)agir("depot/"+id,fichier);}}/></label></details></>:<p>À déposer</p>}</div>;};
   const detail=pro||hash==="#detail-suivi";
   return <div className={pro?"revue-kit":"client-kit"}>
     <div className="commandes outils-kit"><span className="pastille">{d.statut}</span>{bouton("actualiser","Actualiser")}<details><summary>Options</summary>{bouton("recommencer","Nouveau test client")}
@@ -101,6 +110,7 @@ function Dossier({d,kit,lien,agir,invitation}){
   </div>;
 }
 window.rendre=async props=>{
+  const {path,params,pro}=contexte();
   const restreint=props.d?.clientSeul||props.invitation;
   barre.render(restreint?<strong className="signature">Épure</strong>:<Navigation compact role={pro?"courtier":"client"} profil="Jacques Mullem"/>);
   if(!restreint&&path==="/agence"){
@@ -108,5 +118,5 @@ window.rendre=async props=>{
     racine.render(await Agence({searchParams:{dossier:params.get("dossier")||"demo"}}));return;
   }
   if(!restreint&&path==="/cabinet"){racine.render(await Cabinet());return;}
-  racine.render(path==="/courtier/exemple"&&!restreint?await Exemple():<Dossier {...props}/>);
+  racine.render(path==="/courtier/exemple"&&!restreint?await Exemple():<Dossier key={path+location.search} {...props}/>);
 };
