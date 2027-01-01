@@ -20,7 +20,7 @@ export function serveurPublic(maintenant=Date.now){
   if(process.env.EPURE_PUBLIC_DEMO!=="true"||process.env.DATABASE_URL)throw Error("Processus public isolé sans DATABASE_URL requis");
   const routes=new Map();
   const html=lire("index.html");
-  for(const chemin of ["/","/client","/client/suivi/demo","/courtier","/courtier?dossier=demo","/courtier?vue=clients","/courtier/exemple","/calculatrices","/calculatrices/regroupement","/agence","/agence?dossier=demo","/cabinet","/demo-acteur"])routes.set(chemin,["text/html; charset=utf-8",html]);
+  for(const chemin of ["/","/client","/client/suivi/demo","/courtier","/courtier?dossier=demo","/courtier?vue=clients","/courtier/exemple","/calculatrices","/calculatrices/regroupement","/calculatrices?vue=courtier","/calculatrices/regroupement?vue=courtier","/agence","/agence?dossier=demo","/cabinet","/demo-acteur"])routes.set(chemin,["text/html; charset=utf-8",html]);
   routes.set("/demo.css",["text/css",stylesPublics()]);
   routes.set("/demo.js",["text/javascript",lire("demo.js")]);
   routes.set("/kit/empreintes.json",["application/json",JSON.stringify(specimens)]);
@@ -41,7 +41,7 @@ export function serveurPublic(maintenant=Date.now){
   }
   const minuterie=setInterval(expirer,minute).unref();
   const requetes=quota(1800),creer=quota(30),inviter=quota(30),depot=quota(120),muter=quota(240);
-  const actions=new Set(["nouveau","inviter","rejoindre","transmettre","examiner","valider","demander","message"]);
+  const actions=new Set(["nouveau","nouveau-ancien","nouveau-neuf","inviter","rejoindre","transmettre","examiner","valider","demander","message"]);
   const serveur=createServer({requestTimeout:10000,headersTimeout:5000,maxHeaderSize:8192},async(req,res)=>{
     res.setHeader("Cache-Control","private, no-store");
     res.setHeader("X-Content-Type-Options","nosniff");
@@ -66,7 +66,7 @@ export function serveurPublic(maintenant=Date.now){
       const id=h.cookie?.match(/(?:^|; *)epure_demo=([a-f0-9]{64})(?:;|$)/)?.[1];
       let d=sessions.get(id)?.d;
       let clientSeul=sessions.get(id)?.clientSeul??false;
-      const etat=()=>d?{clientSeul,invitable:!clientSeul&&!d.invite,transmissible:d.pieces.size>d.dernierDepot,statut:d.statut,pieces:[...d.pieces],message:d.message}:null;
+      const etat=()=>d?{clientSeul,projet:d.projet,journal:d.journal,invitable:!clientSeul&&!d.invite,transmissible:d.pieces.size>d.dernierDepot,statut:d.statut,pieces:[...d.pieces],message:d.message}:null;
       if(req.method==="GET"&&!taille){
         if(chemin==="/api/demo/agence")return envoyer(200,{dossier:d?{statut:d.statut,clientSeul}:null});
         if(chemin==="/api/demo/etat")return envoyer(200,{dossier:etat()});
@@ -92,16 +92,17 @@ export function serveurPublic(maintenant=Date.now){
         if(total!==attendu.taille||hash.digest("hex")!==attendu.sha)return refus();
         if(d.fin<=maintenant()||!["Brouillon","Complément demandé"].includes(d.statut))return envoyer(409,"Dossier fermé au dépôt.");
         // Seul l'identifiant de catalogue est retenu, jamais les octets entrants.
+        if(!d.pieces.size)d.journal.push({label:"Premières pièces reçues",date:maintenant()});
         d.pieces.add(attendu.id);
         return envoyer(200,{dossier:etat()});
       }
       const action=chemin.split("/").at(-1);
       if(!actions.has(action)||chemin!=="/api/demo/"+action)return envoyer(404,"Hors démonstration.");
       if(taille||h["content-type"])return refus();
-      if(action==="nouveau"||action==="rejoindre"){
+      if(action.startsWith("nouveau")||action==="rejoindre"){
         if(sessions.size>=400||!creer())return limite();
-        if(action==="nouveau"){
-          d={dernierDepot:0,fin:maintenant()+30*minute,statut:"Brouillon",pieces:new Set(),message:false,uploads:quota(16),invite:false};
+        if(action.startsWith("nouveau")){
+          d={projet:action,journal:[{label:"Dossier créé",date:maintenant()}],dernierDepot:0,fin:maintenant()+30*minute,statut:"Brouillon",pieces:new Set(),message:false,uploads:quota(16),invite:false};
         }else{
           const code=h["x-invitation"];
           if(d&&d===invitations.get(code))return envoyer(409,"Ouvrez cette invitation dans une autre session.");
@@ -133,6 +134,7 @@ export function serveurPublic(maintenant=Date.now){
       else if(action==="demander"&&d.statut==="En analyse"&&d.pieces.size<kit.size)d.statut="Complément demandé";
       else if(action==="valider"&&d.statut==="En analyse"&&d.pieces.size===kit.size)d.statut="Pré-étude validée";
       else return envoyer(409,"Action indisponible à cette étape.");
+      if(["transmettre","examiner","demander","valider"].includes(action))d.journal.push({label:d.statut,date:maintenant()});
       envoyer(200,{dossier:etat()});
     }catch{if(!res.headersSent)envoyer(400,"Requête refusée.");else res.destroy();}
   });

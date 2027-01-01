@@ -60,7 +60,7 @@ async function agir(action,fichier){
     }
     if(!rep.ok)throw Error(resultat.erreur);
     if(action==="rejoindre")invitation="";
-    if(action==="nouveau"||resultat.dossier?.invitable||resultat.dossier?.statut!=="Brouillon")lien="";
+    if(action.startsWith("nouveau")||resultat.dossier?.invitable||resultat.dossier?.statut!=="Brouillon")lien="";
     if(resultat.invitation)lien=location.origin+"/client#invitation="+resultat.invitation;
     if(reprise){location.replace("/client");return;}
     afficher(resultat.dossier??(resultat.invitation?courant:null));

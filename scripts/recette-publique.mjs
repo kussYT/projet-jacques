@@ -71,6 +71,10 @@ try{
   await clic(courtier,"Créer le dossier fictif");
   await courtier.getByRole("heading",{name:"Bonjour Jacques"}).waitFor();
   await courtier.screenshot({path:"captures/dashboard.png",fullPage:true});
+  await courtier.getByRole("link",{name:"Calculatrices",exact:true}).click();
+  await courtier.getByLabel(/Revenus mensuels du foyer/).fill("3000");
+  await courtier.getByText(/1.050,00/).first().waitFor();
+  await courtier.getByRole("link",{name:"Vue d’ensemble"}).click();
   await courtier.getByRole("link",{name:"Ouvrir la pré-étude"}).click();
   await clic(courtier,"Créer une invitation");
   const lien=await courtier.getByLabel(/Invitation à usage unique/).inputValue();
@@ -110,6 +114,7 @@ try{
   assert.equal((await (await tiers.request.get("/api/demo/etat")).json()).dossier,null);
   console.log("Refus fichiers, contenu libre, actions privées, invitation consommée et isolation OK");
   await client.getByText("Suivi de mon dossier").waitFor();
+  assert.ok(await client.locator(".mobile-client li").count()>=2);
   await client.screenshot({path:"captures/suivi.png",fullPage:true});
   await client.locator(".pied-mobile").getByText("Documents").click();
   const saisir=client.locator('[data-piece="'+id+'"]');
@@ -153,6 +158,7 @@ try{
   await demander("Quelles pièces manquent ?");
   await demander("Quels revenus en janvier ?");
   assert.equal(await fil.locator("article").count(),2);
+  await courtier.screenshot({path:"captures/assistant-mobile.png"});
   await clic(courtier,"Fermer");
   await courtier.setViewportSize({width:1366,height:768});
   await courtier.screenshot({path:"captures/courtier.png",animations:"disabled",fullPage:true});
@@ -161,6 +167,7 @@ try{
   await statut(courtier,"Pré-étude validée");
   await clic(client,"Actualiser");
   await statut(client,"Pré-étude validée");
+  assert.deepEqual((await lire()).journal.map(e=>e.label),["Dossier créé","Premières pièces reçues","Transmis","En analyse","Complément demandé","Transmis","En analyse","Pré-étude validée"]);
   assert.equal((await post(url,file)).status(),409);
   assert.equal((await agir("message")).status(),409);
   for(const p of [client,courtier]){
@@ -175,7 +182,9 @@ try{
   }
   assert.ok(depotLimite);
   await tiers.goto("/client");
+  await tiers.getByLabel("Choisir un projet fictif").selectOption("nouveau-ancien");
   await clic(tiers,"Créer le dossier fictif");
+  await tiers.locator(".bien strong").filter({hasText:/170.000/}).waitFor();
   await statut(tiers,"Brouillon");
   await tiers.getByText("Passer côté courtier").click();
   await tiers.getByRole("link",{name:"Ouvrir la pré-étude"}).click();

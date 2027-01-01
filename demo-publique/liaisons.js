@@ -10,7 +10,9 @@ const chemins={icones:"icons",fragment:"fragment","preuve-panneau":"preuve",eche
 const registre=Object.create(null);
 const adaptateur={
   __esModule:true,
-  default:({href,children,...props})=>{delete props.prefetch;return charger("react").createElement("a",{...props,href},children);},
+  default:({href,children,...props})=>{delete props.prefetch;
+    if(href.startsWith("/calculatrices")&&(location.pathname.startsWith("/courtier")||location.pathname==="/cabinet"||location.search==="?vue=courtier"))href+="?vue=courtier";
+    return charger("react").createElement("a",{...props,href},children);},
   usePathname:()=>location.pathname==="/"||location.pathname==="/client"?"/client/suivi/demo":location.pathname,
   useLinkStatus:()=>({pending:false}),useSearchParams:()=>new URLSearchParams(location.search),
   useRouter:()=>({refresh:()=>location.reload(),push:url=>location.assign(url)}),
