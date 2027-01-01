@@ -64,3 +64,9 @@ jobs:
       - name: Recette locale sur données fictives
         if: github.event.pull_request.number == 26
         run: bash scripts/run-recette-phase7.sh
+      - uses: actions/upload-artifact@v4
+        if: success() && github.event.pull_request.number == 26
+        with:
+          name: epure-navigation
+          path: captures/
+          retention-days: 7

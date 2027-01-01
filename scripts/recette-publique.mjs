@@ -76,6 +76,7 @@ try{
   await clic(client,"Ouvrir le dossier fictif");
   await statut(client,"Brouillon");
   assert.equal(await client.locator("textarea,input:not([type=file])").count(),0);
+  await tiers.emulateMedia({reducedMotion:"reduce"});
   await tiers.goto(lien);
   await clic(tiers,"Ouvrir le dossier fictif");
   await tiers.getByText("Invitation utilisée ou expirée.").waitFor();
@@ -136,6 +137,8 @@ try{
     const pdf=await api.get("/kit/"+cle+".pdf");
     assert.equal(createHash("sha256").update(await pdf.body()).digest("hex"),sha);
   }
+  await courtier.screenshot({path:"captures/courtier.png",animations:"disabled",fullPage:true});
+  await client.screenshot({path:"captures/client.png",animations:"disabled",fullPage:true});
   await clic(courtier,"Valider la pré-étude");
   await statut(courtier,"Pré-étude validée");
   await clic(client,"Actualiser");
@@ -159,6 +162,9 @@ try{
   await tiers.getByText("Passer côté courtier").click();
   await tiers.getByText("Assistant dossier",{exact:true}).waitFor();
   await tiers.getByText("0 sur 4",{exact:false}).waitFor();
+  await tiers.keyboard.press("Tab");
+  assert.equal(await tiers.evaluate(()=>document.activeElement.matches(":focus-visible")),true);
+  assert.equal(await tiers.locator("#espace").evaluate(el=>getComputedStyle(el).animationName),"none");
   let termine=false;
   for(let i=0;i<35;i++){
     const rep=await tiers.request.post("/api/demo/nouveau",{headers:{"x-epure-demo":"1"}});

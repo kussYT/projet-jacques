@@ -16,6 +16,10 @@ const bouton=(action,nom,css="")=>'<button class="'+css+'" data-action="'+action
 const preuve=id=>'<a target="_blank" rel="noopener noreferrer" href="/kit/'+id+'.pdf#page=1">Voir la page 1</a>';
 const recu=id=>courant.pieces.includes(id);
 function afficher(d){
+  const precedent=courant;
+  const actif=document.activeElement;
+  const action=actif?.dataset.action;
+  const index=Array.from(espace.querySelectorAll(".piece")).indexOf(actif?.closest(".piece"));
   courant=d;
   if(d?.clientSeul&&pro&&!invitation){location.replace("/client");return;}
   document.querySelector("nav").hidden=!!d?.clientSeul;
@@ -41,6 +45,18 @@ function afficher(d){
   else if(!pro&&d.statut!=="Pré-étude validée")actions+=bouton("message","Demander une vérification","secondaire");
   const chat=pro?'<hr><h2>Assistant dossier</h2><small>Réponses de démonstration à partir des spécimens reçus.</small><div id="fil" role="log"></div>'+questions.map((q,i)=>bouton("question/"+i,q,"secondaire")).join(""):"";
   espace.innerHTML='<div class="ligne"><h1>'+titre+'</h1><span class="pastille">'+d.statut+'</span></div><div class="colonnes"><div>'+projet+'<article><h2>Justificatifs · '+n+' sur 4</h2><progress max="4" value="'+n+'"></progress>'+pieces+'</article></div><aside><h2>Suivi du dossier</h2><p>Les données de ce scénario sont fictives. Les deux rôles sont simulés.</p><div class="ligne">'+actions+'</div>'+(d.clientSeul?"":'<p><a href="'+(pro?"/client":"/courtier")+'">Passer côté '+(pro?"client":"courtier")+' →</a></p>')+chat+'</aside></div>';
+  if(precedent){
+    const lignes=espace.querySelectorAll(".piece");
+    lignes.forEach((ligne,i)=>{
+      if(recu(kit[i][0])&&!precedent.pieces.includes(kit[i][0]))ligne.classList.add("reception");
+    });
+    if(precedent.statut!==d.statut)espace.querySelector(".pastille").classList.add("reception");
+    if(action||index>=0){
+      const cible=Array.from(espace.querySelectorAll("button")).find(b=>b.dataset.action===action)
+        ?? lignes[index]?.querySelector("a") ?? espace.querySelector("#lien,aside button");
+      cible?.focus({preventScroll:true});
+    }
+  }else espace.classList.add("entree");
   if(document.querySelector("#lien"))document.querySelector("#lien").value=lien;
 }
 function repondre(i){
@@ -55,6 +71,7 @@ function repondre(i){
 async function agir(action,fichier){
   if(occupe)return;
   occupe=true;
+  espace.setAttribute("aria-busy","true");
   erreur.textContent="";
   try{
     if(action.startsWith("question/"))return repondre(Number(action.split("/")[1]));
@@ -82,7 +99,7 @@ async function agir(action,fichier){
     if(resultat.invitation)lien=location.origin+"/client#invitation="+resultat.invitation;
     afficher(resultat.dossier??(resultat.invitation?courant:null));
   }catch(e){erreur.textContent=e.message;erreur.scrollIntoView();}
-  finally{occupe=false;}
+  finally{occupe=false;espace.removeAttribute("aria-busy");}
 }
 espace.addEventListener("click",e=>{const action=e.target.dataset.action;if(action)agir(action);});
 espace.addEventListener("change",e=>{

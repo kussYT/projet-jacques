@@ -556,3 +556,40 @@
   .aide-revue .assistant[data-ouvert=false] {display:none}
   .assistant input {font-size:1rem}
 }
+
+/* Le cadre et les ancêtres des panneaux fixes restent immobiles. */
+@keyframes epure-entree {
+  from {opacity:.64;transform:translateY(5px)}
+  to {opacity:1;transform:none}
+}
+@keyframes epure-point {
+  from {transform:scale(.84);opacity:.7}
+}
+@keyframes epure-attente {to {opacity:.3}}
+.attente-lien {position:fixed;inset:0 0 auto;height:3px;background:#27d5a7;pointer-events:none;z-index:1000}
+@media screen and (prefers-reduced-motion:no-preference) {
+  .attente-lien {animation:epure-attente .65s .12s infinite alternate}
+  .page-title,.bureau .tete,.chiffres>button,.fiche-titre,.resume-finance>.montants,
+  .reste-pieces,.mobile-client>section,.assistant .conversation article,
+  .client-grid[data-etape=projet] .projet,.client-grid[data-etape=pieces] .justificatifs,
+  .client-grid[data-etape=envoi] .validation-client,dialog[open] {
+    animation:epure-entree .2s cubic-bezier(.2,.7,.3,1)
+  }
+  .chiffres>button:nth-child(2) {animation-duration:.24s}
+  .chiffres>button:nth-child(3) {animation-duration:.28s}
+  .nav-links [aria-current=page] svg,[role=tab][aria-selected=true] svg,
+  body:has(.client-grid[data-etape=projet]) .etapes li:first-child b,
+  body:has(.client-grid[data-etape=pieces]) .etapes li:nth-child(2) b,
+  body:has(.client-grid[data-etape=envoi]) .etapes li:nth-child(3) b,
+  .depot-zone:has(input:valid:required) svg {animation:epure-point .18s ease-out}
+  .depot-zone svg,.nav-links a svg {transition:transform .16s ease-out}
+  .depot-zone:is(:hover,:focus-within) svg {transform:translateY(-2px)}
+  button:enabled:active,.button:active {transform:scale(.985)}
+  @media (max-width:1199.99px) {
+    .aide-revue .assistant[data-ouvert=true] {animation:epure-entree .18s ease-out}
+  }
+}
+@media (prefers-reduced-motion:reduce) {
+  html {scroll-behavior:auto}
+  *,*::before,*::after {animation:none!important;transition:none!important}
+}

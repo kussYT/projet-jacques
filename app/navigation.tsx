@@ -1,12 +1,17 @@
 "use client";
 
-import Link from "next/link";
+import Link,{useLinkStatus} from "next/link";
 import {usePathname,useSearchParams} from "next/navigation";
 import {useState} from "react";
 import Icone,{type Symbole} from "./icones";
 import {choisirActeur} from "./demo-acteur/actions";
 
 import {useFragment} from "./fragment";
+
+function Attente() {
+  const {pending}=useLinkStatus();
+  return pending ? <span className="attente-lien" role="status" aria-label="Chargement"/> : null;
+}
 
 export default function Navigation({role,profil}:{role:string;profil:string}) {
   const path=usePathname();
@@ -48,7 +53,7 @@ export default function Navigation({role,profil}:{role:string;profil:string}) {
             return url.startsWith(path+"#") && !dossier && !params.has("vue") ? <a key={texte} href={url.slice(path.length)} aria-current={actif?"location":undefined}>{contenu}</a> :
               <Link key={texte} href={url} aria-current={actif?"page":undefined} onClick={()=>{
                 if(icone==="calcul"&&!calcul) retenir(path==="/"?"":location.pathname+location.search+location.hash);
-              }}>{contenu}</Link>;
+              }}>{contenu}<Attente/></Link>;
           })}
           {calcul && contexteRetour && <Link className="retour-projet" href={retour}>← Retour au dossier</Link>}
         </div>

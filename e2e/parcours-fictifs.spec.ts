@@ -304,3 +304,14 @@ test("Assistant fixe sur ordinateur sans zoom mobile", async({browser,baseURL})=
     await expect.poll(async()=> (await page.locator(".preuve-media").first().getAttribute("src"))?.split("&")[0]).toBe("/document-analyse/"+url.searchParams.get("preuve")+"?apercu="+url.searchParams.get("page"));
   }finally{await page.close();}
 });
+
+test("Navigation client et mouvement réduit", async ({page})=>{
+  await page.emulateMedia({reducedMotion:"no-preference"});
+  await page.goto("/client");
+  const projet=page.locator(".client-grid .projet").first();
+  await expect(projet).toHaveCSS("animation-name","epure-entree");
+  await page.emulateMedia({reducedMotion:"reduce"});
+  await page.locator('.etapes a[href="#envoi"]').click();
+  await expect(page.locator(".client-grid .validation-client")).toHaveCSS("animation-name","none");
+  await expect(page.locator('[name="confirmation"]')).toBeVisible();
+});
