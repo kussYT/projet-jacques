@@ -270,3 +270,16 @@ body{font-family:var(--font-body)}
   #barre .top[data-menu=false] :is(.nav-links,.bascule){transition:opacity .18s,transform .2s,visibility 0s .2s}
  }
 }
+
+@media(max-width:48rem){
+ .client-kit .pied-mobile::before{content:"";position:absolute;inset:.35rem auto calc(.35rem + env(safe-area-inset-bottom)) 2%;width:30%;border-radius:1rem;background:#e4f8ef;z-index:-1;pointer-events:none}
+ .client-kit [data-vue="1"] .pied-mobile::before{transform:translateX(110%)}
+ .client-kit [data-vue="2"] .pied-mobile::before{transform:translateX(220%)}
+}
+@media(prefers-reduced-motion:no-preference){
+ .client-kit .pied-mobile::before{transition:transform .38s cubic-bezier(.18,.91,.27,1.08)}
+ .client-kit .pied-mobile a[aria-current] svg{animation:rebond .3s ease-out}
+ .client-kit .action-kit:active .texte-kit{opacity:.85}
+ .client-kit .recu-kit .contenu-piece{animation:none!important}
+ #espace .accueil-kit,#espace>.commandes{animation:none}
+}

@@ -61,7 +61,14 @@ for(const engine of [chromium,webkit]){
    await p.getByText(/1 sur 4/).waitFor();
    await p.waitForTimeout(600);
    console.log("MESURE",engine.name(),phase,width,JSON.stringify({saut,docs,ms,deplacement:Math.round(await y()-start),long:stats.filter(v=>v==="long").length,intervalles:stats.filter(v=>v==="intervalle").length}));
-   assert.ok(docs>=1);
+   if(phase==="apres"){
+     assert.equal(saut,0);
+     assert.equal(docs,1);
+     await p.locator(".recu-kit[open] .preuve-recue").waitFor();
+     await p.locator(".pied-mobile a").first().click();
+     await p.locator(".pied-mobile a").last().click();
+     await p.locator('.pied-mobile a[href="#messages"][aria-current]').waitFor();
+   }
   }finally{await ctx.tracing.stop({path:dir+"/trace.zip"});await ctx.close();srv.close()}
  }
  }

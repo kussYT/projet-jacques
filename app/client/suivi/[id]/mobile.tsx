@@ -23,9 +23,6 @@ export default function SuiviMobile({actionKit,ville,kitPublic,id,nom,prix,statu
     precedent.current=vue;
     if(!kitPublic||avant===vue||matchMedia("(prefers-reduced-motion: reduce)").matches)return;
     const pied=document.querySelector(".pied-mobile");
-    const onglet=pied?.querySelectorAll("a")[vue];
-    const largeur=onglet?.getBoundingClientRect().width||0;
-    onglet?.querySelector("svg")?.animate?.([{transform:"translateX("+((avant-vue)*largeur)+"px) scale(.82)"},{transform:"translateX(0) scale(1)"}],{duration:300,easing:"cubic-bezier(.2,.85,.26,1)"});
     const depart=vue>avant?24:-24;
     pied?.parentElement?.querySelectorAll(":scope > :not(.pied-mobile,.details-mobile)").forEach(el=>{
       el.animate?.([{translate:depart+"px 0",opacity:.56},{translate:"0 0",opacity:1}],{duration:280,easing:"cubic-bezier(.18,.85,.25,1)"});
@@ -71,7 +68,7 @@ export default function SuiviMobile({actionKit,ville,kitPublic,id,nom,prix,statu
         {actionKit(p.cle)}
       </details>:<button type="button" className="piece-mobile" key={p.cle} onClick={()=>cibler(p.cle)} aria-pressed={p===cible}><Icone nom="depot"/><span>{p.nom}<small>{personnes[personne(p)-1]||"Foyer"}</small></span><b>À déposer</b>›</button>)}
       {(!actionKit&&(!kitPublic||visibles.some(p=>p.recu)))&&<h2>Déjà déposés</h2>}
-      {!actionKit&&visibles.filter(p=>p.recu).map(p=><details key={"recu-"+p.cle}><summary><Icone nom={p.reserve&&!p.verifiee?"alerte":"ok"}/>{p.nom} · {p.verifiee?"Vérifié":p.reserve?"À vérifier":"Reçu"}</summary>{personnes[personne(p)-1]||"Foyer"} · {p.verifiee?"Contrôle effectué":p.reserve||"Réception enregistrée, contrôle par le courtier à suivre."}{actionKit?.(p.cle)}</details>)}
+      {!actionKit&&visibles.filter(p=>p.recu).map(p=><details key={"recu-"+p.cle}><summary><Icone nom={p.reserve&&!p.verifiee?"alerte":"ok"}/>{p.nom} · {p.verifiee?"Vérifié":p.reserve?"À vérifier":"Reçu"}</summary>{personnes[personne(p)-1]||"Foyer"} · {p.verifiee?"Contrôle effectué":p.reserve||"Réception enregistrée, contrôle par le courtier à suivre."}</details>)}
       {!kitPublic&&cible&&statut!=="Pré-étude validée"&&<><p>Pour « {cible.nom} » · données fictives uniquement</p>
         <input hidden ref={photo} type="file" accept="image/jpeg,image/png" capture="environment" onChange={e=>joindre(e.currentTarget)}/>
         <input hidden ref={fichier} type="file" accept=".pdf,.jpeg,.jpg,.png" onChange={e=>joindre(e.currentTarget)}/>

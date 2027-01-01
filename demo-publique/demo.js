@@ -77,6 +77,16 @@ async function agir(action,fichier){
     if(action.startsWith("nouveau")||resultat.dossier?.invitable||resultat.dossier?.statut!=="Brouillon")lien="";
     if(resultat.invitation)lien=location.origin+"/client#invitation="+resultat.invitation;
     if(reprise){location.replace("/client");return;}
+    if(action.startsWith("nouveau")||action==="rejoindre"){
+      const avant=espace.querySelector(".visuel-bien")?.getBoundingClientRect();
+      window.apresRoute=()=>{
+        const bien=espace.querySelector(".bien");
+        if(!bien||!avant||reduit()||!bien.animate)return;
+        const cible=bien.getBoundingClientRect();
+        if(!cible.width||!cible.height)return;
+        bien.animate([{transformOrigin:"top left",transform:"translate("+(avant.left-cible.left)+"px,"+(avant.top-cible.top)+"px) scale("+avant.width/cible.width+","+avant.height/cible.height+")"},{transformOrigin:"top left",transform:"none"}],{duration:370,easing:"cubic-bezier(.18,.82,.22,1)"});
+      };
+    }
     afficher(resultat.dossier??(resultat.invitation?courant:null));
     confirmer(action);
     if(action.startsWith("depot/"))requestAnimationFrame(()=>{
@@ -128,7 +138,7 @@ async function aller(dest,retour=false){
     if(!rep.ok)throw Error();
     const etat=await rep.json();
     if(tour!==revision)return;
-    if(!retour)history.pushState(null,"",dest);
+    if(!retour&&dest!==location.pathname+location.search+location.hash)history.pushState(null,"",dest);
     route=dest;
     lien="";
     erreur.textContent="";
@@ -138,7 +148,10 @@ async function aller(dest,retour=false){
       if(titre){titre.tabIndex=-1;titre.focus({preventScroll:true})}
       if(!location.hash)window.scrollTo({top:0,behavior:"instant"});
       else document.getElementById(location.hash.slice(1))?.scrollIntoView({behavior:"instant"});
-      if(!retour)glisser(espace.querySelector(".bureau,.bien,.montants,h1")||espace.firstElementChild,1);
+      if(!retour){
+        const cible=espace.querySelector(".bureau,.bien,.montants")||espace.firstElementChild;
+        glisser(cible,1);
+      }
     };
     afficher(etat.dossier??null);
   }catch(e){

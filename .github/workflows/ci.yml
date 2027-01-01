@@ -95,7 +95,6 @@ jobs:
           for phase in avant apres; do
             dir=comparatif/$phase/chromium390
             ffmpeg -loglevel error -i "$dir"/*.webm -vf "fps=6,scale=90:-1,tile=8x5" -frames:v 1 "$dir/sequence.jpg"
-            echo "VUE_${phase}_$(base64 -w0 "$dir/sequence.jpg")"
           done
       - run: node scripts/recette-mobile.mjs
       - uses: actions/upload-artifact@v4
