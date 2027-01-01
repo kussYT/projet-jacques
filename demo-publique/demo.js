@@ -100,7 +100,7 @@ async function agir(action,fichier){
       retry.onclick=()=>location.reload();
       espace.replaceChildren(retry);
     }
-    erreur.textContent=e.message;erreur.scrollIntoView({block:"nearest"});
+    erreur.textContent=e.message;if(!action.startsWith("depot/")||!espace.querySelector(".import-kit"))erreur.scrollIntoView({block:"nearest"});
     return false;}
   finally{occupe=false;espace.removeAttribute("aria-busy");}
 }
@@ -180,3 +180,16 @@ agir("actualiser");
 document.querySelector("#barre").addEventListener("click",e=>{
   if(e.target.id==="barre")document.querySelector("#menu-epure[aria-expanded=true]")?.click();
 });
+
+setInterval(async()=>{
+  if(!courant||occupe||lecture||document.hidden||invitation||location.pathname==="/agence")return;
+  const avant=courant,chemin=location.href;
+  try{
+    const r=await fetch("/api/demo/etat");
+    if(!r.ok)return;
+    const {dossier}=await r.json();
+    if(avant!==courant||chemin!==location.href||occupe||lecture)return;
+    if(!dossier){location.reload();return}
+    if(JSON.stringify(avant)!==JSON.stringify(dossier))afficher(dossier);
+  }catch{/* Le bouton Actualiser reste disponible. */}
+},4500);

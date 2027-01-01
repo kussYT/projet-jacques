@@ -16,7 +16,7 @@ async function vue(p,id){
  console.log("IMAGE_"+id+"_"+(await sharp(img).resize(id.includes("390")?225:520).jpeg({quality:52}).toBuffer()).toString("base64"));
 }
 try{
-for(const moteur of [chromium,webkit]){
+for(const moteur of (process.argv.includes("--chrome")?[chromium]:[webkit])){
  const browser=await moteur.launch(moteur===chromium?{channel:"chrome"}:{});
  try{
  for(const width of [390,1366]){
@@ -37,7 +37,6 @@ for(const moteur of [chromium,webkit]){
   async function fournir(){
    const carte=c.locator(".depot-direct:not(.recu-kit)").first();
    await carte.locator(":scope > summary").click();
-   await carte.locator(".import-kit summary").click();
    const input=carte.locator("input[type=file]");
    const id=await input.getAttribute("data-piece");
    await vue(c,"avant"+suffix);
@@ -49,8 +48,8 @@ for(const moteur of [chromium,webkit]){
   await fournir();
   await clic(c,"Transmettre au courtier");
   await c.locator(".pastille").filter({hasText:"Transmis"}).waitFor();
-  await clic(b,"Actualiser");
-  await b.locator(".pastille").filter({hasText:"Transmis"}).waitFor();
+  await b.bringToFront();
+  await b.locator(".pastille").filter({hasText:"Transmis"}).waitFor({timeout:12000});
   await b.getByText(/1 sur 4/).first().waitFor();
   console.log("J1 "+suffix+" OK");
   await c.close();await b.close();

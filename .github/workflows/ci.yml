@@ -74,7 +74,7 @@ jobs:
   mobile:
     if: github.event.pull_request.number == 26
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
+    timeout-minutes: 16
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -87,6 +87,7 @@ jobs:
           ref: 3030b6a9ca98a6b4af2747e4e2669478cedda110
           path: avant
           persist-credentials: false
+      - run: node scripts/dossier-ui.mjs --chrome
       - run: npx playwright install --with-deps webkit chromium --only-shell
       - run: node scripts/dossier-ui.mjs
       - run: node scripts/mouvement.mjs

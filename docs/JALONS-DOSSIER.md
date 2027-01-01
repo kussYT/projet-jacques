@@ -1,0 +1,3 @@
+# Recette du dossier fictif
+J1 · Sur 6617c88, la recette indépendante Chrome a accepté les quatre PDF du kit, mais le sélecteur était caché et la transmission hors champ. Le serveur conserve les identifiants après vérification SHA-256. Sélecteur direct, réception locale, synchronisation de la session active toutes les 4,5 s. Les PDF étrangers restent refusés.
+Les versions privées 459015b, a3ae113 et 6617c88 conservent PreuvePanneau dans app/courtier/page.tsx. Le composant public utilisait des ancres et target=_blank. Le dossier du 7 décembre exige la preuve du salaire de janvier et la main du courtier.

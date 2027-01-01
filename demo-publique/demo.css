@@ -283,3 +283,13 @@ body{font-family:var(--font-body)}
  .client-kit .recu-kit .contenu-piece{animation:none!important}
  #espace .accueil-kit,#espace>.commandes{animation:none}
 }
+
+#espace .import-kit{padding:.5rem .9rem .85rem;background:#f4f8fb;border:1px solid #d7e3e6;border-radius:1rem}
+#espace .import-kit summary{display:list-item;color:#065f50;font-weight:680}
+#espace .import-kit p{line-height:1.5;font-size:.94rem;margin:.7rem 0}
+#espace .fichier-kit{position:relative;display:flex;align-items:center;justify-content:center;gap:.55rem;background:#fff;color:#00634f;border:1.5px solid #078770;min-height:50px;border-radius:.8rem;font-weight:700;cursor:pointer}
+#espace .fichier-kit input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+.fichier-kit:focus-within{outline:3px solid #168675;outline-offset:3px}
+.etat-import:not(:empty){display:block;color:#913120;margin-top:.6rem}
+.envoi-kit{display:grid;gap:.55rem;width:100%;padding:1rem;background:#e7f8f2;color:#084e40;border-radius:1rem}
+#espace .actions-kit{margin-bottom:6rem}

@@ -119,7 +119,6 @@ try{
   await client.locator(".pied-mobile").getByText("Documents").click();
   const saisir=client.locator('[data-piece="'+id+'"]');
   await client.locator(".depot-direct:not(.recu-kit) > summary").first().click();
-  await client.locator(".import-kit summary").first().click();
   await saisir.setInputFiles({name:"copie.pdf",mimeType:"application/pdf",buffer:modifie});
   await client.locator("#erreur").filter({hasText:/spécimen/}).waitFor();
   assert.deepEqual(await lire(),initial);
