@@ -84,9 +84,11 @@ jobs:
       - run: npm ci
       - uses: actions/checkout@v4
         with:
-          ref: 923a139471f7380a27e63ba6feba58137a4e6b96
+          ref: 3030b6a9ca98a6b4af2747e4e2669478cedda110
           path: avant
           persist-credentials: false
+      - run: npx playwright install --with-deps ffmpeg webkit
+      - run: node scripts/mouvement.mjs
       - run: node scripts/recette-mobile.mjs
       - uses: actions/upload-artifact@v4
         if: always()
