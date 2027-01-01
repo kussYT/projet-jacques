@@ -73,7 +73,7 @@ jobs:
 
   mobile:
     if: github.event.pull_request.number == 26
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
@@ -87,7 +87,7 @@ jobs:
           ref: 3030b6a9ca98a6b4af2747e4e2669478cedda110
           path: avant
           persist-credentials: false
-      - run: npx playwright install --with-deps ffmpeg webkit
+      - run: npx playwright install --with-deps webkit
       - run: node scripts/mouvement.mjs
       - run: node scripts/recette-mobile.mjs
       - uses: actions/upload-artifact@v4
