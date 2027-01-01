@@ -228,3 +228,8 @@ body{font-family:var(--font-body)}
   #barre .top[data-menu=true] :is(.nav-links,.bascule){animation:menu-kit .23s cubic-bezier(.2,.75,.2,1)}
  }
 }
+
+@media(min-width:1200px){
+ .revue-kit .onglets.parcours-pro{gap:.25rem;justify-content:space-between}
+ .revue-kit .parcours-pro a{padding:.95rem .5rem;font-size:clamp(.92rem,1.14vw,1.15rem)}
+}

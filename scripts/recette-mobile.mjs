@@ -1,4 +1,3 @@
-import sharp from "sharp";
 import {chromium} from "@playwright/test";
 import {once} from "node:events";
 import assert from "node:assert/strict";
@@ -28,9 +27,7 @@ for(const phase of ["avant","apres"]){
   }
   const apres=phase==="apres";
   async function instant(nom){
-    const shot=await page.screenshot({path:"comparatif/apres/"+width+"-"+nom+".png"});
-    const thumb=await sharp(shot).resize(width>500?540:220).jpeg({quality:54}).toBuffer();
-    console.log("VUE_"+nom+"_"+thumb.toString("base64"));
+    await page.screenshot({path:"comparatif/apres/"+width+"-"+nom+".png"});
   }
   if(apres&&width===390){
     let ouvrir;
@@ -86,6 +83,7 @@ for(const phase of ["avant","apres"]){
     await page.locator("#menu-epure").press("Enter");
     if(width===390)await instant("navigation");
     await voir("menu","#liens-epure");
+    if(width===375)assert.equal(await page.locator("#menu-epure path").first().evaluate(el=>getComputedStyle(el).transitionDuration),"0s");
     await page.keyboard.press("Escape");
     assert.equal(await page.locator("#menu-epure").getAttribute("aria-expanded"),"false");
     await page.getByRole("button",{name:"À vérifier (1)"}).click();
@@ -95,6 +93,7 @@ for(const phase of ["avant","apres"]){
   await voir("dossier",".montants");
   if(apres&&width===1366){
     await instant("synthese");
+    assert.equal(await page.locator(".parcours-pro a").evaluateAll(items=>new Set(items.map(el=>el.offsetTop)).size),1);
     assert.ok(await page.locator(".montants strong").evaluateAll(nodes=>nodes.length===4&&nodes.every(n=>n.offsetHeight<parseFloat(getComputedStyle(n).lineHeight)*1.5&&n.getBoundingClientRect().right<=n.closest("div").getBoundingClientRect().right)));
   }
   if(width<500){
