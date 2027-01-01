@@ -12,7 +12,7 @@ const etape = (d:Ligne) => d.statut==="Pré-étude validée" ? 3 : d.statut==="C
 const euros = new Intl.NumberFormat("fr-FR",{style:"currency",currency:"EUR",maximumFractionDigits:0});
 const cle = (s:string)=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
 
-export default function Tableau({dossiers,clients=false,moisActuel,nomProfil}:{nomProfil:string;moisActuel:string;dossiers:Ligne[];clients?:boolean}) {
+export default function Tableau({dossiers,clients=false,moisActuel,nomProfil,validite="24 h"}:{validite?:string;nomProfil:string;moisActuel:string;dossiers:Ligne[];clients?:boolean}) {
   const [lien,afficherLien]=useState("");
   const [creation,enCours]=useState(false);
   const [periode,duree]=useState(6);
@@ -45,7 +45,7 @@ export default function Tableau({dossiers,clients=false,moisActuel,nomProfil}:{n
       }}>＋ Nouveau dossier</button>
     </div>
     {lien && <section aria-live="polite"><h2>Inviter un client</h2>
-      {lien.startsWith("http")?<><p>Ouvrir dans une session client séparée. Lien à usage unique, valable 24 h. Aucun envoi automatique.</p>
+      {lien.startsWith("http")?<><p>Ouvrir dans une session client séparée. Lien à usage unique, valable {validite}. Aucun envoi automatique.</p>
       <label>Lien d’invitation<input readOnly value={lien} onFocus={e=>e.target.select()}/></label></>:<p>{lien}</p>}
       <button className="secondary" onClick={()=>afficherLien("")}>Fermer</button></section>}
     {!clients&&<>

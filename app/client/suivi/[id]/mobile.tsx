@@ -7,8 +7,8 @@ import {envoyerPiece} from "./actions";
 import {publier} from "./message";
 
 type Piece={cle:string;nom:string;recu:boolean;reserve?:string|null;verifiee:boolean};
-type Props={id:string;nom:string;prix:number;statut:string;cabinet:string;date:string;personnes:string[];pieces:Piece[];evenements:{label:string;date:string;message:string|null}[]};
-export default function SuiviMobile({id,nom,prix,statut,cabinet,date,personnes,pieces,evenements}:Props){
+type Props={kitPublic?:boolean;id:string;nom:string;prix:number;statut:string;cabinet:string;date:string;personnes:string[];pieces:Piece[];evenements:{label:string;date:string;message:string|null}[]};
+export default function SuiviMobile({kitPublic,id,nom,prix,statut,cabinet,date,personnes,pieces,evenements}:Props){
   const router=useRouter();
   const fragment=useFragment();
   const [dernier,memoriser]=useState("");
@@ -55,7 +55,7 @@ export default function SuiviMobile({id,nom,prix,statut,cabinet,date,personnes,p
       {attente.map(p=><button type="button" className="piece-mobile" key={p.cle} onClick={()=>cibler(p.cle)} aria-pressed={p===cible}><Icone nom="depot"/><span>{p.nom}<small>{personnes[personne(p)-1]||"Foyer"}</small></span><b>À déposer</b>›</button>)}
       <h2>Déjà déposés</h2>
       {visibles.filter(p=>p.recu).map(p=><details key={p.cle}><summary><Icone nom={p.reserve&&!p.verifiee?"alerte":"ok"}/>{p.nom} · {p.verifiee?"Vérifié":p.reserve?"À vérifier":"Reçu"}</summary>{personnes[personne(p)-1]||"Foyer"} · {p.verifiee?"Contrôle effectué":p.reserve||"Réception enregistrée, contrôle par le courtier à suivre."}</details>)}
-      {cible&&statut!=="Pré-étude validée"&&<><p>Pour « {cible.nom} » · données fictives uniquement</p>
+      {!kitPublic&&cible&&statut!=="Pré-étude validée"&&<><p>Pour « {cible.nom} » · données fictives uniquement</p>
         <input hidden ref={photo} type="file" accept="image/jpeg,image/png" capture="environment" onChange={e=>joindre(e.currentTarget)}/>
         <input hidden ref={fichier} type="file" accept=".pdf,.jpeg,.jpg,.png" onChange={e=>joindre(e.currentTarget)}/>
         <button disabled={busy} onClick={()=>photo.current?.click()}><Icone nom="photo"/>Prendre une photo</button>
@@ -64,10 +64,10 @@ export default function SuiviMobile({id,nom,prix,statut,cabinet,date,personnes,p
       <p role="status">{busy?"Envoi…":info}</p>
     </>:<section><h2>{cabinet}</h2>
       {evenements.filter(e=>e.message).map((e,i)=><p key={i}><small>{e.label} · {e.date}</small>{e.message}</p>)}
-      <form onSubmit={async e=>{e.preventDefault();const form=e.currentTarget;attendre(true);try{await publier(id,new FormData(form));form.reset();location.hash="messages";router.refresh();notifier("Message ajouté au dossier.");}catch{notifier("Envoi impossible.");}finally{attendre(false);}}}>
+      {kitPublic?<a className="button" href="#detail-suivi">Voir les actions du dossier</a>:<form onSubmit={async e=>{e.preventDefault();const form=e.currentTarget;attendre(true);try{await publier(id,new FormData(form));form.reset();location.hash="messages";router.refresh();notifier("Message ajouté au dossier.");}catch{notifier("Envoi impossible.");}finally{attendre(false);}}}>
         <label>Message fictif au courtier<textarea required name="texte" maxLength={1000}/></label>
         <button disabled={busy}>Envoyer</button><p role="status">{info}</p>
-      </form></section>}
+      </form>}</section>}
     <a className="details-mobile" href="#detail-suivi" onClick={()=>memoriser("")}>Détail des pièces et analyse →</a><div className="pied-mobile">{["Projet","Documents","Messages"].map((n,i)=><a key={n} aria-current={i===vue?"page":undefined} href={["#projet","#pieces","#messages"][i]} onClick={()=>{memoriser(["#projet","#pieces","#messages"][i]);notifier("");window.scrollTo(0,0);}}><Icone nom={i===0?"accueil":i===1?"pieces":"message"}/>{n}</a>)}</div>
   </div>;
 }

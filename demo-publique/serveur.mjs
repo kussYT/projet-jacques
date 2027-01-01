@@ -1,3 +1,4 @@
+import {interfacePublique,stylesPublics} from "./interface.mjs";
 import {createServer} from "node:http";
 import {createHash,randomBytes} from "node:crypto";
 import {readFileSync} from "node:fs";
@@ -19,10 +20,13 @@ export function serveurPublic(maintenant=Date.now){
   if(process.env.EPURE_PUBLIC_DEMO!=="true"||process.env.DATABASE_URL)throw Error("Processus public isolé sans DATABASE_URL requis");
   const routes=new Map();
   const html=lire("index.html");
-  for(const chemin of ["/","/client","/courtier"])routes.set(chemin,["text/html; charset=utf-8",html]);
-  routes.set("/demo.css",["text/css",lire("demo.css")]);
+  for(const chemin of ["/","/client","/client/suivi/demo","/courtier","/courtier?dossier=demo","/courtier?vue=clients","/courtier/exemple","/calculatrices","/calculatrices/regroupement","/agence","/cabinet","/demo-acteur"])routes.set(chemin,["text/html; charset=utf-8",html]);
+  routes.set("/demo.css",["text/css",stylesPublics()]);
   routes.set("/demo.js",["text/javascript",lire("demo.js")]);
   routes.set("/kit/empreintes.json",["application/json",JSON.stringify(specimens)]);
+  routes.set("/maison-epure.svg",["image/svg+xml",lire("../public/maison-epure.svg")]);
+  routes.set("/interface.js",["text/javascript",interfacePublique()]);
+  routes.set("/specimen-thomas.svg",["image/svg+xml",lire("../public/specimen-thomas.svg")]);
   const kit=new Map();
   for(const [id,sha] of Object.entries(specimens)){
     const pdf=lire("../fixtures/preuve-clic/"+id+".pdf");

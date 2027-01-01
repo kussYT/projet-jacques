@@ -67,7 +67,7 @@ function repondre(question:string,choix:string,avant:Sujet|undefined,index:Index
   return {question,titre:rubriques[type],sujet,lignes:lignes.length?lignes:[{texte:"Aucune donnée correspondante indexée. Un contrôle manuel reste nécessaire."}]};
 }
 
-export default function Assistant({profil,dossier,index,noms,codes}:{profil:string;dossier:string;index:Index;noms:string[];codes:string[]}){
+export default function Assistant({profil,dossier,index,noms,codes,kitPublic=false}:{kitPublic?:boolean;profil:string;dossier:string;index:Index;noms:string[];codes:string[]}){
   const [fil,modifier]=useState<Tour[]>([]);
   const [attente,bloquer]=useState(false);
   const [ouvert,ouvrir]=useState(false);
@@ -114,11 +114,11 @@ export default function Assistant({profil,dossier,index,noms,codes}:{profil:stri
           if(choix==="profil"){modifier([]);location.reload();return;}
           const tour=repondre(question,choix,fil.at(-1)?.sujet,index,noms,codes);
           // Comparer après résolution pour garder les relances dont le sens a changé.
-          const precedent=fil.at(-1);
+          const precedent=kitPublic?fil.find(t=>t.question===question&&t.titre===tour.titre&&JSON.stringify([t.sujet,t.lignes])===JSON.stringify([tour.sujet,tour.lignes])):fil.at(-1);
           if(precedent?.question===question && precedent.titre===tour.titre &&
             JSON.stringify([precedent.sujet,precedent.lignes])===JSON.stringify([tour.sujet,tour.lignes])){
-            liste.current?.lastElementChild?.scrollIntoView({block:"nearest"});
-          }else modifier([...fil,{...tour,ia}]);
+            liste.current?.children[fil.indexOf(precedent)]?.scrollIntoView({block:"nearest"});
+          }else modifier([...(kitPublic?fil.slice(-29):fil),{...tour,ia}]);
           if(champ.current)champ.current.value="";
         }catch{modifier([{question:"",titre:"Accès ou recherche indisponible. Rechargez le dossier.",lignes:[]}]);}
         finally{bloquer(false);requestAnimationFrame(()=>champ.current?.focus());}

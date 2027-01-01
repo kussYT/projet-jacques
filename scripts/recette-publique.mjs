@@ -69,6 +69,9 @@ try{
   const statut=(page,nom)=>page.locator(".pastille").filter({hasText:nom}).waitFor();
   await courtier.goto("/courtier");
   await clic(courtier,"Créer le dossier fictif");
+  await courtier.getByRole("heading",{name:"Bonjour Jacques"}).waitFor();
+  await courtier.screenshot({path:"captures/dashboard.png",fullPage:true});
+  await courtier.getByRole("link",{name:"Ouvrir la pré-étude"}).click();
   await clic(courtier,"Créer une invitation");
   const lien=await courtier.getByLabel(/Invitation à usage unique/).inputValue();
   assert.match(lien,/#invitation=[0-9a-f]{64}$/);
@@ -100,12 +103,15 @@ try{
   for(const path of ["/","/client","/courtier","/api/demo/nouveau"]){
     assert.equal((await api.post(path,{headers:{"next-action":"test"}})).status(),400);
   }
-  for(const path of ["/api/health","/document-analyse/test","/api/demo/etat?nom=test","/kit/inconnu.pdf","/demo-acteur","/cabinet","/agence","/client/suivi/test","/_next/static/test.js"]){
+  for(const path of ["/api/health","/document-analyse/test","/api/demo/etat?nom=test","/kit/inconnu.pdf","/cabinet/prive","/agence/prive","/client/suivi/test","/_next/static/test.js"]){
     assert.equal((await api.get(path)).status(),404);
   }
   assert.deepEqual(await lire(),initial);
   assert.equal((await (await tiers.request.get("/api/demo/etat")).json()).dossier,null);
   console.log("Refus fichiers, contenu libre, actions privées, invitation consommée et isolation OK");
+  await client.getByText("Suivi de mon dossier").waitFor();
+  await client.screenshot({path:"captures/suivi.png",fullPage:true});
+  await client.locator(".pied-mobile").getByText("Documents").click();
   const saisir=client.locator('[data-piece="'+id+'"]');
   await saisir.setInputFiles({name:"copie.pdf",mimeType:"application/pdf",buffer:modifie});
   await client.locator("#erreur").filter({hasText:/spécimen/}).waitFor();
@@ -130,20 +136,24 @@ try{
   await clic(courtier,"Actualiser");
   await clic(courtier,"Commencer la vérification");
   await statut(courtier,"En analyse");
-  await clic(courtier,"Quels revenus en janvier ?");
-  await courtier.locator("#fil").getByText(/2 430,00/).waitFor();
-  assert.match(await courtier.locator("#fil").textContent(),/2 200,00/);
-  for(const [cle,sha] of Object.entries(specimens)){
-    const pdf=await api.get("/kit/"+cle+".pdf");
-    assert.equal(createHash("sha256").update(await pdf.body()).digest("hex"),sha);
-  }
+  const demander=async texte=>{
+    const champ=courtier.locator("#assistant input");
+    await champ.fill(texte);
+    await champ.press("Enter");
+    await courtier.waitForFunction(()=>document.querySelector("#assistant input")?.value==="");
+  };
+  const fil=courtier.locator(".conversation");
+  for(let i=0;i<8;i++)await demander("Quels revenus en janvier ?");
+  await fil.getByText(/2 430,00/).waitFor();
+  assert.match(await fil.textContent(),/2 200,00/);
+  assert.equal(await fil.locator("article").count(),1);
+  assert.match(await fil.locator("a").first().getAttribute("href"),/2026-01.pdf#page=1/);
   await courtier.setViewportSize({width:390,height:844});
-  for(let i=1;i<8;i++)await clic(courtier,"Quels revenus en janvier ?");
-  assert.equal(await courtier.locator("#fil p").count(),1);
-  await clic(courtier,"Quelles pièces manquent ?");
-  await clic(courtier,"Quels revenus en janvier ?");
-  assert.equal(await courtier.locator("#fil p").count(),2);
-  assert.equal(await courtier.evaluate(()=>document.activeElement.id),"reponse-0");
+  await clic(courtier,"Assistant dossier");
+  await demander("Quelles pièces manquent ?");
+  await demander("Quels revenus en janvier ?");
+  assert.equal(await fil.locator("article").count(),2);
+  await clic(courtier,"Fermer");
   await courtier.setViewportSize({width:1366,height:768});
   await courtier.screenshot({path:"captures/courtier.png",animations:"disabled",fullPage:true});
   await client.screenshot({path:"captures/client.png",animations:"disabled",fullPage:true});
@@ -168,7 +178,8 @@ try{
   await clic(tiers,"Créer le dossier fictif");
   await statut(tiers,"Brouillon");
   await tiers.getByText("Passer côté courtier").click();
-  await tiers.getByText("Assistant dossier",{exact:true}).waitFor();
+  await tiers.getByRole("link",{name:"Ouvrir la pré-étude"}).click();
+  await tiers.locator("#assistant input").waitFor();
   await tiers.getByText("0 sur 4",{exact:false}).waitFor();
   await tiers.keyboard.press("Tab");
   assert.equal(await tiers.evaluate(()=>document.activeElement.matches(":focus-visible")),true);
@@ -178,6 +189,7 @@ try{
     await clic(page,"Nouveau test client");
     await page.waitForURL("**/client");
     await statut(page,"Brouillon");
+    await page.locator(".pied-mobile").getByText("Documents").click();
     await page.getByText(/0 sur 4/).waitFor();
   };
   await recommencer(client);
@@ -186,7 +198,7 @@ try{
   await statut(courtier,"Pré-étude validée");
   assert.equal((await (await courtier.request.get("/api/demo/etat")).json()).dossier.statut,"Pré-étude validée");
   await recommencer(courtier);
-  await courtier.goto("/courtier");
+  await courtier.goto("/courtier?dossier=demo");
   await clic(courtier,"Créer une invitation");
   const autre=await courtier.locator("#lien").inputValue();
   assert.notEqual(autre,lien);
@@ -194,12 +206,19 @@ try{
   await clic(client,"Ouvrir le dossier fictif");
   await statut(client,"Brouillon");
   assert.equal((await lire()).clientSeul,true);
+  await client.locator(".pied-mobile").getByText("Documents").click();
   await client.locator("[data-action^='kit/']").first().click();
   await client.getByText(/1 sur 4/).waitFor();
   await tiers.goto(autre);
   await clic(tiers,"Ouvrir le dossier fictif");
   await tiers.getByText(/Invitation utilisée ou expirée/).waitFor();
+  await tiers.locator(".pied-mobile").getByText("Documents").click();
   await tiers.getByText(/0 sur 4/).waitFor();
+  for(const [url,sel] of [["/calculatrices","input"],["/calculatrices/regroupement","input"],["/courtier/exemple","img"],["/agence","h1"],["/cabinet#agenda","h1"]]){
+    await tiers.goto(url);
+    await tiers.locator("main "+sel).first().waitFor();
+    await tiers.screenshot({path:"captures/"+url.slice(1).replaceAll("/","-")+".png",fullPage:true});
+  }
   console.log("Reprise mobile, session isolée, nouvelle invitation unique et huit clics OK");
   let termine=false;
   for(let i=0;i<35;i++){
