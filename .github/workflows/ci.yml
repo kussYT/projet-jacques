@@ -88,6 +88,7 @@ jobs:
           path: avant
           persist-credentials: false
       - run: npx playwright install --with-deps webkit chromium --only-shell
+      - run: node scripts/dossier-ui.mjs
       - run: node scripts/mouvement.mjs
       - name: Séquences de contrôle
         run: |
