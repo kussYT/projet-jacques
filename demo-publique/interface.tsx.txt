@@ -23,11 +23,25 @@ const euros=n=>n.toLocaleString("fr-FR")+" €";
 const date=t=>new Date(t).toLocaleString("fr-FR",{dateStyle:"short",timeStyle:"short",timeZone:"Europe/Paris"});
 const noms=["Camille Martin","Jordan Leroy"],nom=noms.join(" et ");
 const barre=createRoot(document.querySelector("#barre")),racine=createRoot(document.querySelector("#espace"));
+function ActionKit({a,t,c,agir}){
+  const [etat,setEtat]=useState("repos");
+  const actif=etat==="actif";
+  return <button type="button" className={c+" action-kit"} data-action={a} data-etat={etat}
+    aria-busy={actif} aria-disabled={actif} onClick={async()=>{
+      if(actif)return;
+      setEtat("actif");
+      const ok=await agir(a);
+      setEtat(ok===false?"erreur":"repos");
+    }}>
+    <span className="texte-kit" aria-hidden={etat!=="repos"}>{t}</span>
+    {etat!=="repos"&&<span key={etat} className="etat-kit">{actif?<><i aria-hidden="true"/> {a.startsWith("kit/")?"Dépôt…":a==="transmettre"?"Transmission…":a==="valider"?"Validation…":"En cours…"}</>:"↻ Réessayer"}</span>}
+  </button>;
+}
 function Dossier({d,kit,lien,agir,invitation}){
   const hash=useFragment();
   const [choix,choisir]=useState("nouveau");
   const [action,ville,bien,prix,apport]=projets.find(p=>p[0]===(d?.projet||choix))||projets[0];
-  const bouton=(a,t,c="secondary")=><button type="button" className={c} data-action={a} onClick={()=>agir(a)}>{t}</button>;
+  const bouton=(a,t,c="secondary")=><ActionKit key={a} {...{a,t,c,agir}}/>;
   if(invitation)return <section><h1>Invitation à la démonstration</h1>{bouton("rejoindre","Ouvrir le dossier fictif","button")}</section>;
   if(path==="/calculatrices")return <Achat/>;
   if(path==="/calculatrices/regroupement")return <Regroupement/>;

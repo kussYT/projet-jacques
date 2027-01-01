@@ -15,7 +15,7 @@ body{font-family:var(--font-body)}
 .client-kit{max-width:56rem;margin:auto}
 .client-kit section{margin:1rem 0}
 
-@media(min-width:1200px){.revue-kit{padding-right:clamp(22rem,27vw,28rem)}}
+
 @media(min-width:641px){
  .client-kit .bien{padding:2rem;background:#0b1c2a url(/maison-epure.svg) right bottom / auto 95% no-repeat;color:white;border-radius:1rem}
  .client-kit .bien strong{display:block;font-size:2.5rem}
@@ -197,4 +197,34 @@ body{font-family:var(--font-body)}
  #espace .depot-direct[open] summary svg{transform:translateY(-2px)}
  #espace :is(button,.button,summary){transition:background-color .16s,box-shadow .16s,transform .16s var(--souple)}
  #espace summary:active{transform:scale(.99)}
+}
+
+#menu-epure path{transform-origin:12px 12px}
+#menu-epure[aria-expanded=true] path:first-child{transform:rotate(45deg) translateY(6px)}
+#menu-epure[aria-expanded=true] path:last-child{transform:rotate(-45deg) translateY(-6px)}
+#menu-epure[aria-expanded=true] path:nth-child(2){opacity:0}
+#barre #menu-epure{min-width:7rem;justify-content:center}
+#espace .action-kit{position:relative}
+.action-kit:not([data-etat=repos]) .texte-kit{visibility:hidden}
+.action-kit .etat-kit{position:absolute;inset:0;display:flex;gap:.38rem;align-items:center;justify-content:center;font-size:.88rem}
+.action-kit .etat-kit i{width:1em;height:1em;border:2px solid currentColor;border-right-color:transparent;border-radius:50%}
+#espace .action-kit[data-etat=actif]{cursor:progress;background:#10473f;color:white}
+#espace .action-kit[data-etat=erreur]{background:#fff1df;color:#853709}
+@media(max-width:48rem){
+ #barre:empty{display:block;height:67px;background:#101c30}
+ #barre .top[data-menu=true]{box-shadow:0 14px 30px #06142625,0 0 0 100vmax #06142630}
+}
+@keyframes rotation-kit{to{transform:rotate(1turn)}}
+@keyframes menu-kit{from{opacity:.4;transform:translateY(-7px)}}
+@media(prefers-reduced-motion:no-preference){
+ #menu-epure path{transition:transform .23s cubic-bezier(.2,.8,.2,1),opacity .15s}
+ #barre .nav-links a,#barre .bascule button{transition:background-color .18s,color .18s,transform .18s}
+ #barre .nav-links a:active{transform:scale(.97)}
+ #barre .nav-links a[aria-current]{animation:respiration-kit .2s ease-out}
+ .action-kit .etat-kit i{animation:rotation-kit .8s linear infinite}
+ .action-kit .etat-kit,.action-kit[data-etat=repos] .texte-kit{animation:respiration-kit .15s ease-out}
+ @media(max-width:48rem){
+  #barre .top{transition:box-shadow .2s}
+  #barre .top[data-menu=true] :is(.nav-links,.bascule){animation:menu-kit .23s cubic-bezier(.2,.75,.2,1)}
+ }
 }

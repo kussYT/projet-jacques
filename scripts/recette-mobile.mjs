@@ -55,7 +55,26 @@ for(const phase of ["avant","apres"]){
     await page.locator(".depot-direct > summary").first().click();
     await voir("depot",".import-kit");
   }
-  await page.locator("[data-action^='kit/']").first().click();
+  const depot=page.locator("[data-action^='kit/']").first();
+  if(apres&&width===390){
+    let count=0,fin;
+    const pause=new Promise(r=>{fin=r});
+    await page.route("**/api/demo/depot/*",async route=>{
+      count++;
+      if(count===1)return route.fulfill({status:400,json:{erreur:"Échec simulé"}});
+      await pause;
+      await route.continue();
+    });
+    await depot.click();
+    await page.getByText("↻ Réessayer").waitFor();
+    await depot.evaluate(el=>{el.click();el.click()});
+    await page.locator("[data-etat=actif]").waitFor();
+    await page.waitForTimeout(200);
+    await instant("depotactif");
+    fin();
+    await page.getByText(/1 sur 4/).waitFor();
+    assert.equal(count,2);
+  }else await depot.click();
   await page.getByText(/1 sur 4/).waitFor();
   if(apres){
     await page.getByText("✓  Spécimen ajouté",{exact:true}).waitFor();
@@ -65,6 +84,7 @@ for(const phase of ["avant","apres"]){
   await voir("dashboard",".bureau");
   if(phase==="apres"&&width<500){
     await page.locator("#menu-epure").press("Enter");
+    if(width===390)await instant("navigation");
     await voir("menu","#liens-epure");
     await page.keyboard.press("Escape");
     assert.equal(await page.locator("#menu-epure").getAttribute("aria-expanded"),"false");

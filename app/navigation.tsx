@@ -40,7 +40,7 @@ export default function Navigation({role,profil,compact=false}:{role:string;prof
   ];
   const special=path==="/agence"||path==="/demo-acteur";
   return <>
-    <header className="top" data-menu={deplie} onKeyDown={e=>{
+    <header className="top" data-menu={deplie} onBlur={e=>{if(compact&&deplie&&e.relatedTarget&&!e.currentTarget.contains(e.relatedTarget))deplier(false);}} onKeyDown={e=>{
       if(deplie&&e.key==="Escape"){deplier(false);document.getElementById("menu-epure")?.focus();}
     }}>
       <nav aria-label="Navigation principale">
@@ -50,7 +50,7 @@ export default function Navigation({role,profil,compact=false}:{role:string;prof
           </svg>Épure
         </Link>
         {compact&&<button type="button" id="menu-epure" aria-expanded={deplie} aria-controls="liens-epure" onClick={()=>deplier(!deplie)}>
-          <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d={deplie?"M6 6l12 12M6 18L18 6":"M3 6h18M3 12h18M3 18h18"}/></svg>{deplie?"Fermer":"Menu"}</button>}
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M3 6h18"/><path d="M3 12h18"/><path d="M3 18h18"/></svg>{deplie?"Fermer":"Menu"}</button>}
         <div id="liens-epure" className="nav-links" onClick={e=>{if((e.target as Element).closest("a"))deplier(false);}}>
           <small>{special?"Profils de test":pro?"Espace courtier":"Espace client"}</small>
           {special?<Link href="/demo-acteur">Choisir un profil</Link>:menu.map(([icone,texte,url,actif])=>{

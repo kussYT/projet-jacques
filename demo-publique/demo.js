@@ -26,7 +26,7 @@ window.epure={inviter:async()=>{
 const retour=document.querySelector("#retour-action");
 let expiration;
 function confirmer(action){
-  const texte=action.startsWith("depot/")?"Spécimen ajouté":({
+  const texte=action.startsWith("nouveau")?"Dossier fictif créé":action.startsWith("depot/")?"Spécimen ajouté":({
     valider:"Pré-étude fictive validée",transmettre:"Transmission simulée",demander:"Demande simulée",
     examiner:"Vérification commencée",message:"Message simulé",inviter:"Invitation créée",rejoindre:"Dossier ouvert"
   })[action];
@@ -78,6 +78,7 @@ async function agir(action,fichier){
     if(reprise){location.replace("/client");return;}
     afficher(resultat.dossier??(resultat.invitation?courant:null));
     confirmer(action);
+    return true;
   }catch(e){
     if(espace.querySelector(".squelette")){
       const retry=document.createElement("button");
@@ -85,7 +86,8 @@ async function agir(action,fichier){
       retry.onclick=()=>location.reload();
       espace.replaceChildren(retry);
     }
-    erreur.textContent=e.message;erreur.scrollIntoView();}
+    erreur.textContent=e.message;erreur.scrollIntoView({block:"nearest"});
+    return false;}
   finally{occupe=false;espace.removeAttribute("aria-busy");}
 }
 agir("actualiser");
