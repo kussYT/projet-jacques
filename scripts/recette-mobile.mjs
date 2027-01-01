@@ -1,3 +1,4 @@
+import sharp from "sharp";
 import {chromium} from "@playwright/test";
 import {once} from "node:events";
 import assert from "node:assert/strict";
@@ -25,7 +26,26 @@ for(const phase of ["avant","apres"]){
     const path="comparatif/"+phase+"/"+width+"-"+nom+".png";
     await page.screenshot({path,fullPage:true,animations:"disabled"});
   }
-  await page.goto("/client");
+  const apres=phase==="apres";
+  async function instant(nom){
+    const shot=await page.screenshot({path:"comparatif/apres/"+width+"-"+nom+".png"});
+    const thumb=await sharp(shot).resize(width>500?540:220).jpeg({quality:54}).toBuffer();
+    console.log("VUE_"+nom+"_"+thumb.toString("base64"));
+  }
+  if(apres&&width===390){
+    let ouvrir;
+    const attente=new Promise(r=>{ouvrir=r});
+    await page.route("**/api/demo/etat",async route=>{await attente;await route.continue()},{times:1});
+    await page.goto("/client",{waitUntil:"domcontentloaded"});
+    await page.waitForTimeout(380);
+    await instant("attente");
+    ouvrir();
+    await page.locator(".accueil-kit").waitFor();
+    await instant("entree");
+    await page.waitForTimeout(300);
+    await instant("stable");
+  }else await page.goto("/client");
+  if(apres)assert.equal(await page.locator(".avis-demo").count(),0);
   await voir("accueil",".accueil-kit");
   await page.getByRole("button",{name:"Créer le dossier fictif"}).click();
   await voir("projet",".bien");
@@ -37,6 +57,10 @@ for(const phase of ["avant","apres"]){
   }
   await page.locator("[data-action^='kit/']").first().click();
   await page.getByText(/1 sur 4/).waitFor();
+  if(apres){
+    await page.getByText("✓  Spécimen ajouté",{exact:true}).waitFor();
+    if(width===390)await instant("succes");
+  }
   await page.goto("/courtier");
   await voir("dashboard",".bureau");
   if(phase==="apres"&&width<500){
@@ -49,6 +73,10 @@ for(const phase of ["avant","apres"]){
   }
   await page.locator(".lignes-epure button").first().click();
   await voir("dossier",".montants");
+  if(apres&&width===1366){
+    await instant("synthese");
+    assert.ok(await page.locator(".montants strong").evaluateAll(nodes=>nodes.length===4&&nodes.every(n=>n.offsetHeight<parseFloat(getComputedStyle(n).lineHeight)*1.5&&n.getBoundingClientRect().right<=n.closest("div").getBoundingClientRect().right)));
+  }
   if(width<500){
     await page.locator(".ouvrir-chat").click();
     await voir("chat","#assistant input");

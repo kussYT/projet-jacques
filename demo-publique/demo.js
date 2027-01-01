@@ -23,6 +23,18 @@ window.epure={inviter:async()=>{
   if(!lien)throw Error("Invitation indisponible");
   return lien.slice(location.origin.length);
 }};
+const retour=document.querySelector("#retour-action");
+let expiration;
+function confirmer(action){
+  const texte=action.startsWith("depot/")?"Spécimen ajouté":({
+    valider:"Pré-étude fictive validée",transmettre:"Transmission simulée",demander:"Demande simulée",
+    examiner:"Vérification commencée",message:"Message simulé",inviter:"Invitation créée",rejoindre:"Dossier ouvert"
+  })[action];
+  if(!texte)return;
+  clearTimeout(expiration);
+  retour.textContent="✓  "+texte;
+  expiration=setTimeout(()=>{retour.textContent="";},2100);
+}
 async function agir(action,fichier){
   if(occupe)return;
   const reprise=action==="recommencer";
@@ -33,6 +45,7 @@ async function agir(action,fichier){
   occupe=true;
   espace.setAttribute("aria-busy","true");
   erreur.textContent="";
+  retour.textContent="";
   try{
     if(action.startsWith("kit/")){
       const id=action.split("/")[1];
@@ -64,7 +77,15 @@ async function agir(action,fichier){
     if(resultat.invitation)lien=location.origin+"/client#invitation="+resultat.invitation;
     if(reprise){location.replace("/client");return;}
     afficher(resultat.dossier??(resultat.invitation?courant:null));
-  }catch(e){erreur.textContent=e.message;erreur.scrollIntoView();}
+    confirmer(action);
+  }catch(e){
+    if(espace.querySelector(".squelette")){
+      const retry=document.createElement("button");
+      retry.textContent="Réessayer";
+      retry.onclick=()=>location.reload();
+      espace.replaceChildren(retry);
+    }
+    erreur.textContent=e.message;erreur.scrollIntoView();}
   finally{occupe=false;espace.removeAttribute("aria-busy");}
 }
 agir("actualiser");

@@ -2,7 +2,7 @@
 body{font-family:var(--font-body)}
 #barre{display:contents}
 .signature{display:block;font-size:1.6rem;font-weight:800;margin:1rem}
-.avis-demo{padding:.55rem;border-radius:.6rem;text-align:center}
+
 #erreur{color:#932d23;overflow-wrap:anywhere}
 #espace{min-width:0}
 .commandes{display:flex;flex-wrap:wrap;align-items:center;gap:.75rem;margin:1rem 0}
@@ -14,7 +14,7 @@ body{font-family:var(--font-body)}
 .client-kit .mobile-client{display:block}
 .client-kit{max-width:56rem;margin:auto}
 .client-kit section{margin:1rem 0}
-#espace[aria-busy]::before{content:"";position:fixed;inset:0 0 auto;height:3px;background:#27d5a7;z-index:50;pointer-events:none}
+
 @media(min-width:1200px){.revue-kit{padding-right:clamp(22rem,27vw,28rem)}}
 @media(min-width:641px){
  .client-kit .bien{padding:2rem;background:#0b1c2a url(/maison-epure.svg) right bottom / auto 95% no-repeat;color:white;border-radius:1rem}
@@ -30,7 +30,7 @@ body{font-family:var(--font-body)}
  .client-kit .pastille-client{float:right}
 }
 @media(max-width:640px){.commandes{gap:.4rem}.commandes button{font-size:.82rem;padding:.5rem}.client-kit{padding-bottom:7rem}.client-kit .pastille-client{display:none}}
-@media(prefers-reduced-motion:no-preference){@view-transition{navigation:auto}::view-transition-group(root){animation-duration:.16s}}
+@media(prefers-reduced-motion:no-preference){@view-transition{navigation:auto}::view-transition-group(root){animation-duration:.14s}::view-transition-old(root),::view-transition-new(root){animation-duration:.14s;pointer-events:none}::view-transition{pointer-events:none}}
 .revue-kit .resume-finance{grid-template-columns:minmax(0,1fr)}
 .revue-kit section,.revue-kit .onglets{margin-block:1rem}
 .revue-kit .onglets{display:flex;gap:1rem;flex-wrap:wrap}
@@ -52,7 +52,7 @@ body{font-family:var(--font-body)}
 @media(max-width:48rem){
  :root{--line:#d4dfe7;--canvas:#f3f7fa;--ink:#0e1a30}
  body{background:var(--canvas);font-size:1rem;line-height:1.5}
- body:has(#barre) main{width:calc(100% - 2rem);margin:0 auto;padding:0 0 calc(6rem + env(safe-area-inset-bottom))}
+ body:has(#barre) main{width:calc(100% - 2rem);margin:0 auto;padding:1rem 0 calc(6rem + env(safe-area-inset-bottom))}
  #espace :is(h1,h2,h3){text-wrap:balance;color:#0d192d;line-height:1.2;letter-spacing:-.035em}
  #espace h1{font-size:clamp(1.68rem,7vw,2rem);margin:0 0 1.1rem}
  #espace h2{font-size:1.28rem;margin:0 0 1rem}
@@ -73,7 +73,7 @@ body{font-family:var(--font-body)}
  #barre .top .bascule form{flex:1}
  #barre .top .bascule button{width:100%;min-height:44px;font-size:.94rem}
  .signature{margin:0;padding:.9rem 1rem;background:#101c30;color:white}
- main .avis-demo{background:transparent;font-size:.78rem;line-height:1.45;padding:.78rem 0 1.2rem;color:#536379}
+
  #erreur:not(:empty){padding:1rem;border:1px solid #e6b5ad}
  #espace .accueil-kit{background:none;box-shadow:none;border:0;padding:0}
  .visuel-bien,.client-kit .bien{background-size:54% auto;min-height:10.2rem}
@@ -171,4 +171,30 @@ body{font-family:var(--font-body)}
  .revue-kit .assistant .fermer-chat{font-size:1.35rem}
  .client-kit details>summary{cursor:pointer}
  #barre .nav-links a{min-width:0}
+}
+
+#erreur:empty{display:none}
+#espace{--souple:cubic-bezier(.2,.75,.25,1)}
+.squelette{max-width:56rem;margin:auto;display:grid;gap:1.25rem;pointer-events:none}
+.squelette i{display:block;height:clamp(9rem,22vw,14rem);border-radius:1rem;background:#e4ebf1}
+.squelette i:first-child{width:58%;height:2rem}
+.squelette i:last-child{height:18rem;background:#edf1f5}
+#espace[aria-busy=true]::before{content:"";position:fixed;inset:0 0 auto;height:3px;background:#00a77d;z-index:1100;pointer-events:none;transform-origin:left}
+#retour-action:not(:empty){position:fixed;inset:auto 50% calc(5.8rem + env(safe-area-inset-bottom)) auto;translate:50% 0;z-index:1200;background:#083e35;color:white;border-radius:2rem;padding:.75rem 1.15rem;font-weight:600;width:max-content;max-width:90vw;box-shadow:0 6px 22px #03182822;pointer-events:none}
+@media(min-width:769px){
+ .revue-kit .montants>div{container-type:inline-size;gap:.8rem}
+ .revue-kit .montants i{width:2.6rem;height:2.6rem}
+ .revue-kit .montants strong{font-size:clamp(1.15rem,10cqi,2.2rem);white-space:nowrap}
+}
+@keyframes apparition-kit{from{opacity:.55;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes attente-kit{from{transform:scaleX(.07);opacity:0}15%{opacity:1}to{transform:scaleX(.92);opacity:1}}
+@keyframes respiration-kit{from{opacity:0}to{opacity:1}}
+@media(prefers-reduced-motion:no-preference){
+ .squelette{animation:respiration-kit .32s .12s backwards}
+ #espace[aria-busy=true]::before{animation:attente-kit 1.6s var(--souple) .12s both}
+ #retour-action:not(:empty),#espace :is(.accueil-kit,.bureau .activite,.reste-pieces,.depot-direct[open]>.contenu-piece,.import-kit[open]>label,.outils-kit[open]>a),#espace>section:not(.mobile-client),#espace>.commandes{animation:apparition-kit .24s cubic-bezier(.2,.75,.25,1)}
+ #espace .depot-direct summary svg,#espace .button svg{transition:transform .18s var(--souple)}
+ #espace .depot-direct[open] summary svg{transform:translateY(-2px)}
+ #espace :is(button,.button,summary){transition:background-color .16s,box-shadow .16s,transform .16s var(--souple)}
+ #espace summary:active{transform:scale(.99)}
 }
