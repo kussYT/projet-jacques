@@ -6,7 +6,8 @@ import sharp from "sharp";
 process.env.EPURE_PUBLIC_DEMO="true";
 process.env.EPURE_COOKIE_SECURE="false";
 delete process.env.DATABASE_URL;
-const srv=serveurPublic();
+let horloge=Date.now();
+const srv=serveurPublic(()=>horloge);
 srv.listen(0,"127.0.0.1");
 await once(srv,"listening");
 const baseURL="http://127.0.0.1:"+srv.address().port;
@@ -37,16 +38,17 @@ for(const moteur of (process.argv.includes("--chrome")?[chromium]:[webkit])){
   await c.goto(await b.locator("#lien").inputValue());
   await clic(c,"Ouvrir le dossier fictif");
   await c.locator(".pied-mobile").getByText("Documents").click();
-  async function fournir(){
+  async function fournir(i=1){
    const carte=c.locator(".depot-direct:not(.recu-kit)").first();
    await carte.locator(":scope > summary").click();
    const input=carte.locator("input[type=file]");
    const id=await input.getAttribute("data-piece");
-   await input.scrollIntoViewIfNeeded();await c.waitForTimeout(360);await vue(c,"avant"+suffix);
+   await input.scrollIntoViewIfNeeded();await c.waitForTimeout(360);if(i===1)await vue(c,"avant"+suffix);
+   if(i===1){const mauvais=c.waitForEvent("filechooser");await input.click();await (await mauvais).setFiles("fixtures/preuve-clic/jordan-2026-01.pdf");await c.locator(".etat-import").filter({hasText:/spécimen/}).waitFor();assert.equal(await c.locator(".recu-kit").count(),0);}
    const choix=c.waitForEvent("filechooser");
    await input.click();
    await (await choix).setFiles("fixtures/preuve-clic/"+id+".pdf");
-   await c.locator(".recu-kit").first().waitFor();
+   await c.locator(".recu-kit").nth(i-1).waitFor();
   }
   await fournir();
   await clic(c,"Transmettre au courtier");
@@ -64,6 +66,74 @@ for(const moteur of (process.argv.includes("--chrome")?[chromium]:[webkit])){
   await clic(b,"Fermer la pièce");
   assert.equal(b.context().pages().length,1);
   console.log("J2 "+suffix+" OK");
+  for(const [tab,cible] of [["Finances","#revenus"],["Projet",".bloc-kit"],["Échanges","#journal"],["Avis",".avis-kit"],["Synthèse","#synthese"]]){
+    await b.locator(".parcours-pro").getByText(tab,{exact:true}).click();
+    await b.locator(cible).first().waitFor();
+    assert.equal(await b.locator("#documents").count(),0);
+  }
+  await clic(b,"Commencer la vérification");
+  await clic(b,"Demander les pièces manquantes");
+  await c.bringToFront();
+  await c.locator(".pastille").filter({hasText:"Complément demandé"}).waitFor({timeout:12000});
+  for(let i=2;i<=4;i++){
+    await fournir(i);
+    await c.getByText(i+" sur 4").first().waitFor();
+  }
+  await clic(c,"Transmettre au courtier");
+  await b.bringToFront();
+  await b.locator(".pastille").filter({hasText:"Transmis"}).waitFor({timeout:12000});
+  await clic(b,"Commencer la vérification");
+  await b.getByText("Préparer l’avis").click();
+  const valider=b.getByRole("button",{name:"Valider la pré-étude"});
+  assert.ok(await valider.isDisabled());
+  await b.getByLabel(/Net mensuel retenu/).selectOption("decembre");
+  await b.getByLabel(/Crédits mensuels simulés/).selectOption("320");
+  await b.locator(".resultat-kit").filter({hasText:"1 297"}).waitFor();
+  await b.getByLabel(/Net mensuel retenu/).selectOption("mensuel");
+  await b.locator(".resultat-kit").filter({hasText:"1 300,5"}).waitFor();
+  await b.locator(".source-kit").nth(1).click();
+  await b.locator("canvas[data-page]").waitFor();
+  await b.locator(".lecteur-kit header").filter({hasText:"Janvier 2026"}).waitFor();
+  await clic(b,"Fermer la pièce");
+  await b.getByLabel("Avis du courtier").selectOption("approfondir");
+  await b.locator(".accord-kit input").check();
+  assert.equal(await c.locator(".reponse-kit").count(),0);
+  await valider.scrollIntoViewIfNeeded();await vue(b,"avis"+suffix);
+  await valider.click();
+  await b.locator(".reponse-kit").waitFor();
+  await c.bringToFront();
+  await c.locator(".reponse-kit").filter({hasText:"Favorable à approfondir"}).waitFor({timeout:12000});
+  await c.reload();
+  await c.locator(".reponse-kit").waitFor();
+  await vue(c,"reponse"+suffix);
+  await b.bringToFront();
+  await clic(b,"Réviser l’avis");
+  await b.getByLabel("Avis du courtier").selectOption("revoir");
+  await b.locator(".accord-kit input").check();
+  await valider.click();
+  await c.bringToFront();
+  await c.locator(".reponse-kit").filter({hasText:"Non favorable en l’état"}).waitFor({timeout:12000});
+  await b.bringToFront();
+  await b.locator(".outils-kit summary").click();
+  b.once("dialog",dialog=>dialog.accept());
+  await clic(b,"Nouveau test client");
+  await b.locator(".accueil-kit select").selectOption("nouveau-solo");
+  await clic(b,"Créer le dossier fictif");
+  await b.locator(".pied-mobile").getByText("Documents").click();
+  await b.getByText("0 sur 2").first().waitFor();
+  assert.equal(await b.locator(".reponse-kit").count(),0);
+  await b.locator(".outils-kit summary").click();
+  await b.getByText("Passer côté courtier").click();
+  await b.getByText("Ouvrir la pré-étude",{exact:true}).click();
+  await clic(b,"Créer une invitation");
+  const expire=await b.locator("#lien").inputValue();
+  horloge+=11*60000;
+  const tiers=await browser.newPage(options);
+  await tiers.goto(expire);
+  await clic(tiers,"Ouvrir le dossier fictif");
+  await tiers.getByText(/Invitation utilisée ou expirée/).waitFor({timeout:6000});
+  await tiers.close();
+  console.log("J4 "+suffix+" OK");
   await c.close();await b.close();
  }
  }finally{await browser.close()}
