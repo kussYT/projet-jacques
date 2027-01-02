@@ -61,7 +61,7 @@ export function serveurPublic(maintenant=Date.now){
   }
   const minuterie=setInterval(expirer,minute).unref();
   const requetes=quota(1800),creer=quota(30),inviter=quota(30),depot=quota(120),muter=quota(240);
-  const actions=new Set(["nouveau","nouveau-ancien","nouveau-neuf","inviter","rejoindre","transmettre","examiner","valider","demander","message"]);
+  const actions=new Set(["nouveau","nouveau-ancien","nouveau-neuf","nouveau-solo","revoir","inviter","rejoindre","transmettre","examiner","valider","demander","message"]);
   const serveur=createServer({requestTimeout:10000,headersTimeout:5000,maxHeaderSize:8192},async(req,res)=>{
     res.setHeader("Cache-Control","private, no-store");
     res.setHeader("X-Content-Type-Options","nosniff");
@@ -86,7 +86,8 @@ export function serveurPublic(maintenant=Date.now){
       const id=h.cookie?.match(/(?:^|; *)epure_demo=([a-f0-9]{64})(?:;|$)/)?.[1];
       let d=sessions.get(id)?.d;
       let clientSeul=sessions.get(id)?.clientSeul??false;
-      const etat=()=>d?{clientSeul,projet:d.projet,journal:d.journal,invitable:!clientSeul&&!d.invite,transmissible:d.pieces.size>d.dernierDepot,statut:d.statut,pieces:[...d.pieces],message:d.message}:null;
+      const cible=()=>d.projet==="nouveau-solo"?2:kit.size;
+      const etat=()=>d?{clientSeul,avis:d.avis??null,version:d.version??0,projet:d.projet,journal:d.journal,invitable:!clientSeul&&!d.invite,transmissible:d.pieces.size>d.dernierDepot,statut:d.statut,pieces:[...d.pieces],message:d.message}:null;
       if(req.method==="GET"&&!taille){
         if(chemin==="/api/demo/agence")return envoyer(200,{dossier:d?{statut:d.statut,clientSeul}:null});
         if(chemin==="/api/demo/etat")return envoyer(200,{dossier:etat()});
@@ -121,6 +122,8 @@ export function serveurPublic(maintenant=Date.now){
         }
         if(total!==attendu.taille||hash.digest("hex")!==attendu.sha)return refus();
         if(d.fin<=maintenant()||!["Brouillon","Complément demandé"].includes(d.statut))return envoyer(409,"Dossier fermé au dépôt.");
+        if(cible()===2&&!attendu.id.startsWith("camille-"))return refus();
+        if(d.pieces.has(attendu.id))return envoyer(409,"Ce spécimen est déjà reçu.");
         // Seul l'identifiant de catalogue est retenu, jamais les octets entrants.
         if(!d.pieces.size)d.journal.push({label:"Premières pièces reçues",date:maintenant()});
         d.pieces.add(attendu.id);
@@ -147,6 +150,10 @@ export function serveurPublic(maintenant=Date.now){
         res.setHeader("Set-Cookie","epure_demo="+cle+"; Path=/; HttpOnly; SameSite=Strict; Max-Age=1800"+(process.env.EPURE_COOKIE_SECURE!=="false"?"; Secure":""));
       }else if(!d)return envoyer(409,"Créez un dossier fictif.");
       else if(clientSeul&&!["message","transmettre"].includes(action))return envoyer(403,"Invitation limitée au parcours client.");
+      else if(action==="revoir"&&d.statut==="Pré-étude validée"&&d.version<10){
+        d.statut="En analyse";
+        d.journal.push({label:"Révision ouverte · avis "+d.version+" toujours publié",date:maintenant()});
+      }
       else if(d.statut==="Pré-étude validée")return envoyer(409,"Pré-étude terminée.");
       else if(action==="inviter"&&!d.invite&&d.statut==="Brouillon"){
         if(!inviter())return limite();
@@ -161,8 +168,17 @@ export function serveurPublic(maintenant=Date.now){
         d.statut="Transmis";
       }
       else if(action==="examiner"&&d.statut==="Transmis")d.statut="En analyse";
-      else if(action==="demander"&&d.statut==="En analyse"&&d.pieces.size<kit.size)d.statut="Complément demandé";
-      else if(action==="valider"&&d.statut==="En analyse"&&d.pieces.size===kit.size)d.statut="Pré-étude validée";
+      else if(action==="demander"&&d.statut==="En analyse"&&d.pieces.size<cible())d.statut="Complément demandé";
+      else if(action==="valider"&&d.statut==="En analyse"&&d.pieces.size===cible()){
+        const entree=/^(0|[1-9])\.(approfondir|completer|revoir)\.(mensuel|decembre)\.(0|320|900)$/.exec(h["x-avis"]||"");
+        if(!entree||Number(entree[1])!==(d.version||0))return envoyer(409,"Avis incomplet ou déjà publié. Actualisez le dossier.");
+        const [, ,choix,base,charges]=entree;
+        if(d.avis&&d.avis.choix===choix&&d.avis.base===base&&d.avis.charges===Number(charges))return envoyer(409,"Cet avis est déjà publié.");
+        d.version=(d.version||0)+1;
+        d.avis={choix,base,charges:Number(charges),date:maintenant()};
+        d.statut="Pré-étude validée";
+        d.journal.push({label:"Avis "+d.version+" · "+choix+" · "+base+" · charges "+charges+" €",date:d.avis.date});
+      }
       else return envoyer(409,"Action indisponible à cette étape.");
       if(["transmettre","examiner","demander","valider"].includes(action))d.journal.push({label:d.statut,date:maintenant()});
       envoyer(200,{dossier:etat()});

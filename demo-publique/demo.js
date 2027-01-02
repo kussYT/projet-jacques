@@ -35,7 +35,7 @@ function confirmer(action){
   retour.textContent="✓  "+texte;
   expiration=setTimeout(()=>{retour.textContent="";},2100);
 }
-async function agir(action,fichier){
+async function agir(action,fichier,avis){
   if(occupe)return;
   const reprise=action==="recommencer";
   if(reprise){
@@ -54,6 +54,7 @@ async function agir(action,fichier){
       action="depot/"+id;
     }
     const headers={"X-Epure-Demo":"1"};
+    if(avis)headers["X-Avis"]=avis;
     if(action==="rejoindre")headers["X-Invitation"]=invitation;
     if(fichier){
       if(fichier.size>65536||fichier.type!=="application/pdf")throw Error("Seul le PDF fourni pour cette rubrique est accepté.");

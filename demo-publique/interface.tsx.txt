@@ -19,12 +19,13 @@ return {path,params,pro};
 }
 const projets=[
   ["nouveau","Valenciennes","Résidence principale",285000,45000],
+  ["nouveau-solo","Lille","Camille seule · achat",155000,20000],
   ["nouveau-ancien","Somain","Achat dans l’ancien",170000,25000],
   ["nouveau-neuf","Lille","Achat neuf",320000,60000]
 ];
 const euros=n=>n.toLocaleString("fr-FR")+" €";
 const date=t=>new Date(t).toLocaleString("fr-FR",{dateStyle:"short",timeStyle:"short",timeZone:"Europe/Paris"});
-const noms=["Camille Martin","Jordan Leroy"],nom=noms.join(" et ");
+
 const barre=createRoot(document.querySelector("#barre")),racine=createRoot(document.querySelector("#espace"));
 function ActionKit({a,t,c,agir}){
   const [etat,setEtat]=useState("repos");
@@ -67,7 +68,55 @@ function Lecteur({piece,fermer}){
    <small>Source · {piece[2]}</small>
   </aside>
 }
-function Dossier({d,kit,lien,agir,invitation}){
+const optionsAvis={
+ approfondir:["Favorable à approfondir","Les revenus documentés permettent de poursuivre l’étude.","Confirmer les charges et demander une simulation bancaire."],
+ completer:["À compléter","Les charges et la régularité des revenus restent à établir.","Faire le point avec le courtier sur les relevés et les justificatifs complémentaires."],
+ revoir:["Non favorable en l’état","Le financement envisagé paraît trop élevé au regard du budget étudié.","Revoir le prix ou l’apport avec le courtier."]
+};
+function note(a){
+ const [titre,motif,suite]=optionsAvis[a.choix];
+ return titre+" · "+motif+" "+suite;
+}
+function Conclusion({d,kit,agir,prix,apport}){
+ const [base,retenir]=useState(d.avis?.base||"");
+ const [charges,modifier]=useState(d.avis?String(d.avis.charges):"");
+ const [choix,orienter]=useState("");
+ const [accord,confirmer]=useState(false);
+ const [actif,bloquer]=useState(false);
+ const complet=d.pieces.length===kit.length,duo=kit.length===4;
+ const total=(base==="mensuel"?2430:2420)+(duo?2200:0);
+ const disponible=Math.max(0,total*.35-Number(charges));
+ const possible=complet&&base&&charges!=="";
+ const saisie=d.statut==="En analyse"&&complet;
+ return <section className="bloc-kit avis-kit" onChangeCapture={e=>{if(e.target.type!=="checkbox")confirmer(false)}}>
+ <h2>Avis de pré-étude</h2>
+ <p>Besoin hors frais · <strong>{euros(prix-apport)}</strong></p>
+ {!complet&&<p role="status">Dossier incomplet · {kit.length-d.pieces.length} pièce(s) à demander. Aucun revenu validé.</p>}
+ {complet&&<>
+ <h3>1. Contrôler les sources</h3>
+ {kit.map(([id,lib,info])=><a className="source-kit" key={id} href={"/kit/"+id+".pdf#page=1"}>{lib} · {info} ↗</a>)}
+ <p>Le cumul annuel et le revenu fiscal du foyer ne s’ajoutent pas au salaire mensuel.</p>
+ <label>Net mensuel retenu pour Camille<select disabled={!saisie} value={base} onChange={e=>retenir(e.target.value)}>
+ <option value="">Choisir un bulletin</option><option value="mensuel">Janvier · 2 430 €</option><option value="decembre">Décembre · 2 420 €</option></select></label>
+ {duo&&<p>Jordan · janvier · 2 200 €</p>}
+ <label>Crédits mensuels simulés<select disabled={!saisie} value={charges} onChange={e=>modifier(e.target.value)}>
+ <option value="">Non renseignés</option>{[0,320,900].map(n=><option key={n} value={n}>{n} €</option>)}</select></label>
+ <p>Pas de relevé bancaire dans le kit. Charges simulées, primes et ancienneté à vérifier.</p>
+ {possible&&<div className="resultat-kit"><strong>Mensualité disponible · {euros(disponible)}</strong>
+ <p>{euros(total)} × 35 % − {euros(Number(charges))}, plancher à zéro.</p>
+ <p>Endettement actuel simulé · {euros(Number(charges))} ÷ {euros(total)} = {(Number(charges)*100/total).toFixed(2).replace(".",",")} %</p>
+ <small>Hypothèse indicative. Aucun capital estimé sans durée et taux choisis.</small> <a href="/calculatrices?vue=courtier">Simuler</a></div>}
+ </>}
+ {saisie&&<>
+ <h3>2. Formuler un avis motivé</h3>
+ <label>Avis du courtier<select value={choix} onChange={e=>orienter(e.target.value)}><option value="">Sélectionner</option>{Object.entries(optionsAvis).map(([code,[lib]])=><option value={code} key={code}>{lib}</option>)}</select></label>
+ {choix&&<p>{note({choix})}</p>}
+ <label className="accord-kit"><input type="checkbox" checked={accord} onChange={e=>confirmer(e.target.checked)}/> J’ai contrôlé les pièces et je confirme cet avis indicatif dans l’espace client.</label>
+ <button className="button" disabled={!possible||!choix||!accord||actif} onClick={async()=>{bloquer(true);try{await agir("valider",null,[d.version,choix,base,charges].join("."))}finally{bloquer(false);confirmer(false)}}}>Valider la pré-étude</button></>}
+ <small>Avis humain indicatif · aucune décision de banque, aucun envoi externe.</small>
+ </section>
+}
+function Dossier({d,kit:catalogue,lien,agir,invitation}){
   const {path,params,pro}=contexte();
   const hash=useFragment();
   useLayoutEffect(()=>{
@@ -78,7 +127,7 @@ function Dossier({d,kit,lien,agir,invitation}){
   const [piece,voir]=useState(null),origine=useRef(null);
   const onglets=[["synthese","Synthèse"],["documents","Pièces"],["revenus","Finances"],["projet","Projet"],["journal","Échanges"],["avis","Avis"]];
   const vue=onglets.find(([id])=>hash==="#"+id)?.[0]||"synthese";
-  const fermer=()=>{voir(null);requestAnimationFrame(()=>origine.current?.focus({preventScroll:true}))};
+  const fermer=()=>{if(!piece)return;voir(null);requestAnimationFrame(()=>origine.current?.focus({preventScroll:true}))};
   function ouvrir(e){
     const a=e.target.closest("a");
     const selection=kit.find(([id])=>a?.getAttribute("href")==="/kit/"+id+".pdf#page=1");
@@ -89,6 +138,8 @@ function Dossier({d,kit,lien,agir,invitation}){
   }
   const [choix,choisir]=useState("nouveau");
   const [action,ville,bien,prix,apport]=projets.find(p=>p[0]===(d?.projet||choix))||projets[0];
+  const solo=action==="nouveau-solo",kit=solo?catalogue.slice(0,2):catalogue;
+  const noms=solo?["Camille Martin"]:["Camille Martin","Jordan Leroy"],nom=noms.join(" et ");
   const bouton=(a,t,c="secondary")=><ActionKit key={a} {...{a,t,c,agir}}/>;
   if(invitation)return <section><h1>Invitation à la démonstration</h1>{bouton("rejoindre","Ouvrir le dossier fictif","button")}</section>;
   if(path==="/calculatrices")return <Achat/>;
@@ -106,6 +157,8 @@ function Dossier({d,kit,lien,agir,invitation}){
   const pieces=kit.map(([id,lib],i)=>({cle:["emp_dec","emp_jan","co_jan","commun_avis"][i],nom:pro?lib:i===3?"Avis commun 2024":"Bulletin · "+lib.split(" · ")[1],recu:recu(id),verifiee:d.statut==="Pré-étude validée"}));
   const evenements=d.journal.slice(1);
   const historique=evenements.filter((e,i)=>i<evenements.length-1||e.label!==d.statut).map(e=>({label:e.label,date:date(e.date)}));
+  if(d.statut==="Complément demandé")historique.push({label:"À fournir",date:"",message:pieces.filter(p=>!p.recu).map(p=>p.nom).join(" · ")});
+  if(d.avis)historique.push({label:"Avis indicatif du courtier",date:date(d.avis.date),message:note(d.avis)});
   if(d.message)historique.push({label:"Demande envoyée",date:"",message:"Merci de vérifier les pièces déposées."});
   const index=Object.fromEntries(Object.keys(rubriques).map(k=>[k,[]]));
   index.pieces=pieces.filter(p=>!p.recu).map(p=>({texte:p.nom}));
@@ -113,29 +166,31 @@ function Dossier({d,kit,lien,agir,invitation}){
   kit.forEach(([id,lib,info],i)=>{
     if(recu(id))index[i===3?"resume":"revenus"].push({texte:lib+" · "+info,personne:i===2?1:0,mois:i?"2026-01":"2025-12",lien:"/kit/"+id+".pdf#page=1"});
   });
-  index.bases=[{texte:"Revenus retenus non établis. Consultez les bulletins par mois."}];
+  index.bases=[{texte:d.avis?"Revenus retenus pour l’avis publié : "+euros((d.avis.base==="mensuel"?2430:2420)+(solo?0:2200)):"Revenus retenus non établis. Consultez les bulletins par mois."}];
   const contenuPiece=cle=>{const [id,,info]=kit[pieces.findIndex(p=>p.cle===cle)];return <div className="contenu-piece">{recu(id)?<><div className="preuve-recue" tabIndex={-1} role="status"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="currentColor"/><path d="m7 12 3 3 7-7" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>Document reçu</div><p>{info}</p><a  href={"/kit/"+id+".pdf#page=1"}>Voir la page 1</a></>:!pro&&editable?<>{bouton("kit/"+id,"Utiliser le spécimen","button")} <div className="import-kit"><a download href={"/kit/"+id+".pdf"}>Télécharger le spécimen PDF</a><label className="fichier-kit"><Icone nom="depot"/>Choisir ce PDF<input type="file" accept="application/pdf" data-piece={id} onChange={e=>{const fichier=e.target.files[0];e.target.value="";if(fichier){const etat=e.target.closest("label").nextElementSibling;etat.textContent="Vérification du PDF…";agir("depot/"+id,fichier).then(ok=>{if(!ok)etat.textContent=document.querySelector("#erreur").textContent||"Action en cours, réessayez.";});}}}/></label><span role="status" className="etat-import"/><small>Uniquement ce PDF du kit · aucune pièce personnelle.</small></div></>:<p>À déposer</p>}</div>;};
-  const detail=pro?vue==="documents":hash==="#detail-suivi";
+  const detail=pro&&vue==="documents";
   return <div className={pro?"revue-kit":"client-kit"} onClickCapture={ouvrir} data-lecture={!!piece}>
     {piece&&<Lecteur key={piece[0]} piece={piece} fermer={fermer}/>} 
     <div className="commandes outils-kit"><span className="pastille">{d.statut}</span>{bouton("actualiser","Actualiser")}<details><summary>Options</summary>{bouton("recommencer","Nouveau test client")}
     {!d.clientSeul&&<a href={pro?"/client":"/courtier"}>Passer côté {pro?"client":"courtier"} →</a>}</details></div>
+    {d.avis&&(!pro||vue==="avis"||vue==="synthese")&&<section role="status" className="bloc-kit reponse-kit"><small>Avis indicatif publié · version {d.version} · {date(d.avis.date)}</small><h2>{optionsAvis[d.avis.choix][0]}</h2><p>{optionsAvis[d.avis.choix][1]}</p><strong>Prochaine étape</strong><p>{optionsAvis[d.avis.choix][2]}</p><small>Aucune décision bancaire. Aucun envoi externe.</small>{pro&&d.statut==="Pré-étude validée"&&d.version<10&&bouton("revoir","Réviser l’avis")}</section>}
     {pro?<><div className="page-title"><a href="/courtier">‹ Dossiers</a><h1>{nom}</h1><p>{ville} · {bien}</p></div>
     <div className="onglets parcours-pro">{onglets.map(([id,t])=><a key={id} href={"#"+id} aria-current={vue===id?"page":undefined} onClick={fermer}>{t}</a>)}</div>
-    {vue==="synthese"&&    <div className="resume-finance" id="synthese"><div className="montants">{[["accueil","Prix du bien",euros(prix)],["euros","Apport",euros(apport)],["carte","À financer hors frais",euros(prix-apport)],["pieces","Justificatifs",n+" sur 4"]].map(([icone,t,v])=><div key={t}><i><Icone nom={icone}/></i><span>{t}<strong>{v}</strong></span></div>)}</div>
-    <div className="reste-pieces"><h2>Justificatifs</h2><progress value={n} max={4}/>{pieces.map((p,i)=>!p.recu&&<a key={i} href="#documents"><Icone nom="pieces"/>{p.nom}<span>Manquant</span></a>)}<a href="#documents" className="button">Vérifier les pièces →</a></div></div>}
+    {vue==="synthese"&&    <div className="resume-finance" id="synthese"><div className="montants">{[["accueil","Prix du bien",euros(prix)],["euros","Apport",euros(apport)],["carte","À financer hors frais",euros(prix-apport)],["pieces","Justificatifs",n+" sur "+kit.length]].map(([icone,t,v])=><div key={t}><i><Icone nom={icone}/></i><span>{t}<strong>{v}</strong></span></div>)}</div>
+    <div className="reste-pieces"><h2>Justificatifs</h2><progress value={n} max={kit.length}/>{pieces.map((p,i)=>!p.recu&&<a key={i} href="#documents"><Icone nom="pieces"/>{p.nom}<span>Manquant</span></a>)}<a href="#documents" className="button">Vérifier les pièces →</a></div></div>}
     <div className="aide-revue"><Assistant kitPublic key={d.statut+n} profil="courtier" dossier="demo" index={index} noms={noms} codes={[]}/></div></>:
     <Suivi actionKit={contenuPiece} ville={ville} kitPublic id="demo" nom={nom} prix={prix} statut={d.statut} cabinet="Jacques Mullem · Cabinet 3JS" date={date(d.journal[0].date)} personnes={noms} pieces={pieces} evenements={historique}/>}
     <div className="commandes actions-kit" id={pro?"suivi":"detail-suivi"}>
+    {!pro&&d.statut==="Complément demandé"&&<p role="status">À compléter · {kit.filter(([id])=>!recu(id)).map(([,lib])=>lib).join(" · ")||"Transmettez les pièces ajoutées."}</p>}
     {!pro&&d.statut==="Transmis"&&<p role="status" className="preuve-recue">✓ Dossier transmis au courtier · {n} PDF</p>}
     {!pro&&<a href="/calculatrices">Calculatrices</a>}
-    {!pro&&editable&&d.transmissible&&<div className="envoi-kit"><span>{n} PDF reçu{n>1?"s":""} · {n<4?"Envoi partiel possible":"Prêt à transmettre"}</span>{bouton("transmettre","Transmettre au courtier","button")}</div>}
+    {!pro&&editable&&d.transmissible&&<div className="envoi-kit"><span>{n} PDF reçu{n>1?"s":""} · {n<kit.length?"Envoi partiel possible":"Prêt à transmettre"}</span>{bouton("transmettre","Transmettre au courtier","button")}</div>}
     {pro&&d.statut==="Transmis"&&bouton("examiner","Commencer la vérification","button")}
-    {pro&&d.statut==="En analyse"&&(n===4?bouton("valider","Valider la pré-étude","button"):bouton("demander","Demander les pièces manquantes","button"))}
+    {pro&&d.statut==="En analyse"&&(n===kit.length?<a className="button" href="#avis">Préparer l’avis</a>:bouton("demander","Demander les pièces manquantes","button"))}
     {pro&&d.statut==="Brouillon"&&(lien?<label>Invitation à usage unique · autre session · 10 min maximum<input id="lien" readOnly value={lien}/></label>:d.invitable&&bouton("inviter","Créer une invitation"))}
-    {d.message?<p>Message reçu · Merci de vérifier les pièces déposées.</p>:!pro&&d.statut!=="Pré-étude validée"&&bouton("message","Demander une vérification")}
+    {d.message&&(!pro||vue==="journal")?<p>Message reçu · Merci de vérifier les pièces déposées.</p>:!pro&&d.statut!=="Pré-étude validée"&&bouton("message","Demander une vérification")}
     </div>
-    {pro&&vue==="avis"&&<section className="bloc-kit"><h2>Pré-étude · {d.statut}</h2><p>{n} pièce(s) reçue(s) sur 4. La réception ne vaut pas vérification.</p></section>}
+    {pro&&vue==="avis"&&<Conclusion key={d.version+"-"+d.statut} {...{d,kit,agir,prix,apport}}/>}
     {pro&&vue==="revenus"&&<><section id="revenus"><h2>Contrôle des revenus</h2>
     {index.revenus.map(e=><p key={e.lien}><a href={e.lien} >{e.texte} →</a></p>)}
     {!index.revenus.length&&<p>En attente des bulletins.</p>}
@@ -143,7 +198,7 @@ function Dossier({d,kit,lien,agir,invitation}){
     <section id="banque"><h2>Comptes</h2><p>Aucun relevé dans ce kit. Les charges restent à vérifier.</p><a href="/calculatrices/regroupement?vue=courtier">Simuler un regroupement →</a></section>
     </>}
     {pro&&vue==="projet"&&<section className="bloc-kit"><h2>{bien} · {ville}</h2><p>Prix {euros(prix)} · apport {euros(apport)}</p><h3>À financer hors frais · {euros(prix-apport)}</h3><a className="button" href="/calculatrices?vue=courtier">Simuler le financement</a></section>}
-    {pro&&vue==="journal"&&<><section id="journal"><h2>Historique</h2><ol>{d.journal.map((e,i)=><li key={i}>{e.label} · {date(e.date)}</li>)}</ol></section></>}
+    {pro&&vue==="journal"&&<><section id="journal"><h2>Historique</h2><p>Échanges dans l’application · aucune notification externe.</p><ol>{d.journal.map((e,i)=><li key={i}>{e.label} · {date(e.date)}</li>)}</ol></section></>}
     {detail&&<section id="documents" className="depot-kit"><h2>Spécimens du dossier</h2>
     {kit.map(([id,lib,info],i)=><article key={id} id={"kit-"+pieces[i].cle}><h3><Icone nom={recu(id)?"ok":"pieces"}/> {lib}</h3>
       {contenuPiece(pieces[i].cle)}</article>)}</section>}

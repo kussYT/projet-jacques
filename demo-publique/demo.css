@@ -314,3 +314,12 @@ body{font-family:var(--font-body)}
 #espace .revue-kit[data-lecture=true] .montants{grid-template-columns:1fr}}
 @media(max-width:1099px){#espace .lecteur-kit{inset:auto 0 0;width:100%;height:72dvh;padding:.8rem;border-radius:1rem 1rem 0 0}
 #espace [data-lecture=true]{padding-bottom:74dvh}}
+
+.avis-kit,.reponse-kit{display:grid;gap:1rem;margin:1rem 0;min-width:0}
+.avis-kit label{display:grid;gap:.4rem;font-weight:650}
+.avis-kit select{max-width:100%;width:100%;min-width:0;background:white}
+.avis-kit label.accord-kit{display:flex;align-items:flex-start;gap:.7rem}
+.avis-kit .accord-kit input{width:22px;height:22px;flex:none}
+.resultat-kit,.source-kit{display:block;padding:1rem;background:#f1f6fa;border-radius:.9rem;overflow-wrap:anywhere}
+#espace .reponse-kit{border-left:4px solid #00866a;padding:1rem;background:#e9fbf4}
+.avis-kit button:disabled{opacity:.6;cursor:not-allowed}

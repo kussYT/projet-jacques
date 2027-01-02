@@ -165,11 +165,16 @@ try{
   await courtier.setViewportSize({width:1366,height:768});
   await courtier.screenshot({path:"captures/courtier.png",animations:"disabled",fullPage:true});
   await client.screenshot({path:"captures/client.png",animations:"disabled",fullPage:true});
+  await courtier.getByText("Préparer l’avis").click();
+  await courtier.getByLabel(/Net mensuel retenu/).selectOption("mensuel");
+  await courtier.getByLabel(/Crédits mensuels simulés/).selectOption("320");
+  await courtier.getByLabel("Avis du courtier").selectOption("completer");
+  await courtier.locator(".accord-kit input").check();
   await clic(courtier,"Valider la pré-étude");
   await statut(courtier,"Pré-étude validée");
   await clic(client,"Actualiser");
   await statut(client,"Pré-étude validée");
-  assert.deepEqual((await lire()).journal.map(e=>e.label),["Dossier créé","Premières pièces reçues","Transmis","En analyse","Complément demandé","Transmis","En analyse","Pré-étude validée"]);
+  assert.deepEqual((await lire()).journal.map(e=>e.label),["Dossier créé","Premières pièces reçues","Transmis","En analyse","Complément demandé","Transmis","En analyse","Avis 1 · completer · mensuel · charges 320 €","Pré-étude validée"]);
   assert.equal((await post(url,file)).status(),409);
   assert.equal((await agir("message")).status(),409);
   for(const p of [client,courtier]){
