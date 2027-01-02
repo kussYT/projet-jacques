@@ -18,9 +18,23 @@ async function choisirActeur(page: import("@playwright/test").Page, label: strin
 test.describe("JACQ-66 recette mobile A/B/C (fictif)", () => {
   test("accueil + navigation client / courtier visibles", async ({ page }) => {
     await page.goto("/");
-    await expect(page.getByText("Projet Jacques").first()).toBeVisible();
+    await expect(page.getByText("Mon projet immobilier").first()).toBeVisible();
     await expect(page.getByRole("link", { name: /Créer un dossier/i })).toBeVisible();
-    await expect(page.getByRole("link", { name: /Espace courtier/i })).toBeVisible();
+    const menu=page.getByRole("navigation",{name:"Navigation principale"});
+    const switcher=page.getByRole("group",{name:"Changer de vue de démonstration"});
+    await expect(menu.getByText("Mes justificatifs")).toBeVisible();
+    await expect(menu.getByText("Agenda")).toHaveCount(0);
+    await switcher.getByRole("button",{name:"Courtier"}).click();
+    await expect(page).toHaveURL(/\/courtier$/);
+    await expect(menu.getByText("Agenda")).toBeVisible();
+    await expect(menu.getByText("Mes justificatifs")).toHaveCount(0);
+    await menu.getByRole("link",{name:"Calculatrices"}).click();
+    await expect(page).toHaveURL(/\/calculatrices$/);
+    await expect(menu.getByText("Agenda")).toBeVisible();
+    await switcher.getByRole("button",{name:"Client"}).click();
+    await expect(page).toHaveURL(/\/client$/);
+    await expect(menu.getByText("Mes justificatifs")).toBeVisible();
+    await expect(menu.getByText("Agenda")).toHaveCount(0);
   });
 
   test("client : formulaire projet fictif (brouillon)", async ({ page }) => {
@@ -47,6 +61,10 @@ test.describe("JACQ-66 recette mobile A/B/C (fictif)", () => {
     await expect(page.getByRole("heading", { name: "Dossiers clients" })).toBeVisible({
       timeout: 30_000,
     });
+    await page.getByRole("searchbox").fill("introuvable-fixture-xyz");
+    await expect(page.getByRole("status")).toContainText("Aucun résultat");
+    await page.getByRole("button",{name:"Effacer les filtres"}).click();
+    await page.getByRole("searchbox").fill("camille");
     await expect(
       page.getByRole("button", { name: /Camille Martin & Jordan Leroy/i }).first(),
     ).toBeVisible();
@@ -62,10 +80,16 @@ test.describe("JACQ-66 recette mobile A/B/C (fictif)", () => {
     if (!fichier) throw new Error("Fichier fictif de référence manquant");
     const url = "/document-analyse/" + fichier;
     expect((await page.request.get(url)).status()).toBe(403);
+    expect((await page.request.get(url + "?apercu=1")).status()).toBe(403);
     await choisirActeur(page, "Courtier · Cabinet fictif Sud");
     expect((await page.request.get(url)).status()).toBe(403);
+    expect((await page.request.get(url + "?apercu=1")).status()).toBe(403);
     await choisirActeur(page, "Courtier · Cabinet fictif Nord");
     expect((await page.request.get(url)).status()).toBe(200);
+    const rendu = await page.request.get(url + "?apercu=1");
+    expect(rendu.headers()["content-type"]).toBe("image/png");
+    expect(rendu.headers()["cache-control"].split(",").map(v => v.trim())).toContain("no-store");
+    expect((await page.request.get(url + "?apercu=0")).status()).toBe(400);
   });
 
   test("métadonnées scénarios A/B/C chargées", async () => {

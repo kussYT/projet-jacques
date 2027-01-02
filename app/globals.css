@@ -40,9 +40,7 @@ button, input, select, textarea { font: inherit; }
 
 @media (prefers-reduced-motion: no-preference) {
   html { scroll-behavior: smooth; }
-  main {
-    animation: rise-in .45s ease-out both;
-  }
+
   .brand-symbol {
     transition: transform .25s ease, background-color .2s ease;
   }
@@ -55,10 +53,6 @@ button, input, select, textarea { font: inherit; }
   }
 }
 
-@keyframes rise-in {
-  from { opacity: 0; transform: translateY(.55rem); }
-  to { opacity: 1; transform: none; }
-}
 
 .top {
   background: color-mix(in srgb, var(--surface) 88%, transparent);
@@ -103,7 +97,7 @@ nav a { text-decoration: none; }
   font-size: 1.15rem;
   font-weight: 700;
 }
-.nav-links { display: flex; gap: .35rem; }
+.nav-links { display: flex; flex-wrap: wrap; gap: .35rem; }
 .nav-links a {
   display: grid;
   min-height: 2.75rem;
@@ -822,4 +816,41 @@ dd.montant, .mesures dd, .estimation dd, .projet-chiffres dd {
 @media (max-width: 32.99rem) {
   .cta-group > .button, .cta-group > button { width: 100%; }
   .bouton-groupe > button, .bouton-groupe > .button { flex: 1 1 100%; }
+}
+
+.synthese { overflow-wrap: anywhere; min-width: 0; }
+.bandeau-dossier { background: linear-gradient(115deg,#073e32,#075842); color: white; padding: clamp(16px,3vw,30px); border-radius: 16px; }
+.bandeau-dossier h2 { color: white; margin: .4rem 0 1.2rem; }
+.bandeau-dossier small, .bandeau-dossier dt { color: #d3eee2; }
+.bandeau-dossier dl { display:grid; grid-template-columns:repeat(auto-fit,minmax(145px,1fr)); gap:16px; }
+.bandeau-dossier dd { color:white; margin:0; font-size:1.35rem; font-weight:700; font-variant-numeric:tabular-nums; }
+.synthese > h2 { margin-top:1.4rem; }
+.synthese details { padding:.85rem 0; border-top:1px solid var(--line); }
+.synthese summary { cursor:pointer; font-weight:600; }
+.justificatifs progress { width:100%; height:.75rem; accent-color:#086344; }
+@media(max-width:600px) {
+  .bandeau-dossier dl { display:block; }
+  .bandeau-dossier dl div { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; }
+  .bandeau-dossier dd { font-size:1.15rem; }
+}
+.assistant form { display:flex; gap:12px; align-items:end; flex-wrap:wrap; margin:1rem 0; }
+.assistant label { flex:1 1 220px; }
+.synthese > button { margin-top:1rem; }
+.fiche-pdf { display:none; }
+@media print {
+  body:has(.synthese) :is(.top,.avis-demo,.page-title,.inbox,.preuve-panneau,.assistant,.preparer,button),
+  .courtier:has(.synthese) .details > :not(.synthese) { display:none !important; }
+  body:has(.synthese), body:has(.synthese) main, .courtier:has(.synthese), .courtier .details:has(.synthese), .synthese, .fiche-pdf {
+    display:block; width:auto; overflow:visible; max-height:none; background:white; box-shadow:none; padding:0;
+  }
+  .bandeau-dossier, .bandeau-dossier * { color:black !important; background:white; }
+  .synthese details { break-inside:avoid; }
+}
+@media (max-width: 700px) {
+  input, select, textarea { font-size: max(16px,1rem); }
+  .nav-links { max-width:100%; overflow-x:auto; }
+  .nav-links a, .depot-zone, .submit { min-height:44px; }
+  .justificatifs .depots { grid-template-columns:minmax(0,1fr); }
+  .justificatifs .depot-text { min-width:0; overflow-wrap:anywhere; }
+  main { padding-bottom:calc(24px + env(safe-area-inset-bottom)); }
 }

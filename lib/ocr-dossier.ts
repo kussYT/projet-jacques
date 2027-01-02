@@ -1,3 +1,4 @@
+import { DeclarationAuLieuAvis, estDeclaration2042 } from "./declaration";
 import { createCanvas } from "@napi-rs/canvas";
 import { createWorker, type Worker } from "tesseract.js";
 import { createRequire } from "node:module";
@@ -66,6 +67,7 @@ function pageUtile(page: PageLue, type?: TypePieceAnalyse): boolean {
 
 function lireSelonType(type: TypePieceAnalyse | undefined, texte: string, page: number, methode: PageLue["methode"]): PageLue {
   const typeEffectif = type ?? (detecterTypeDocument(texte) as TypePieceAnalyse | null) ?? undefined;
+  if (page === 1 && typeEffectif === "fiscal" && estDeclaration2042(texte)) throw new DeclarationAuLieuAvis();
   if (typeEffectif === "bail") return lireBail(texte, page, methode);
   if (typeEffectif === "identite") return lireIdentite(texte, page, methode);
   if (typeEffectif === "compromis") {
@@ -125,7 +127,11 @@ export function lecteurDossier() {
         return [lireSelonType(typePiece, texte, 1, "OCR")];
       }
       const { getDocument } = await import("pdfjs-dist/legacy/build/pdf.mjs");
-      const chargement = getDocument({ data: new Uint8Array(contenu) });
+      const chargement = getDocument({
+        data: new Uint8Array(contenu),
+        wasmUrl: process.cwd() + "/node_modules/pdfjs-dist/wasm/",
+        standardFontDataUrl: process.cwd() + "/node_modules/pdfjs-dist/standard_fonts/",
+      });
       try {
         const pdf = await chargement.promise;
         if (pdf.numPages > pagesRestantes) throw new Error("Limite de pages dépassée.");
@@ -135,6 +141,7 @@ export function lecteurDossier() {
           const texte = (await page.getTextContent()).items.map((item) =>
             "str" in item ? item.str + (item.hasEOL ? "\n" : " ") : "",
           ).join("");
+          if (numero === 1 && typePiece === "fiscal" && estDeclaration2042(texte)) throw new DeclarationAuLieuAvis();
           const natif = lireSelonType(typePiece, texte, numero, "PDF");
           if (lectureNativeSuffisante(natif, texte) && pageUtile(natif, typePiece)) {
             releverTexte?.(numero, texte);

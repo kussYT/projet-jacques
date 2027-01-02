@@ -1,3 +1,7 @@
+import Tableau from "./tableau";
+import { libelleSlot } from "@/lib/checklist-pieces";
+import ActualiserSuivi from "../client/suivi/[id]/actualiser";
+import Synthese from "./synthese";
 import { exigerAccesDemo } from "@/lib/acces-demo";
 import { lireActeurDemo } from "@/lib/acteur-demo";
 import { dossiersVisiblesPour } from "@/lib/cabinets";
@@ -12,7 +16,7 @@ import { bulletinDemo, estimation, euros } from "@/lib/estimation";
 import { biens, categoriesPieces, euroDate, situations } from "@/lib/dossier";
 import { cabinetsDemo, rolesPersonne, situationsFamiliales } from "@/lib/personnes";
 import { estFaceIdentite, facesIdentite, statutIdentite } from "@/lib/identite";
-import { examiner, ouvrirDossier } from "./actions";
+import { examiner } from "./actions";
 import { ajouterNotePage, arreterRelanceReception, creerRelance } from "./suivi-actions";
 import { lignesSalairesPreuve } from "@/lib/salaires-preuve";
 import { rapprocherRevenus } from "@/lib/rapprochement-revenus";
@@ -36,7 +40,7 @@ export const dynamic = "force-dynamic";
 export default async function Courtier({
   searchParams,
 }: {
-  searchParams: Promise<{ dossier?: string; preuve?: string; page?: string; citation?: string; focus?: string }>;
+  searchParams: Promise<{ vue?: string; dossier?: string; preuve?: string; page?: string; citation?: string; focus?: string }>;
 }) {
   await exigerAccesDemo();
   const acteur = await lireActeurDemo();
@@ -57,7 +61,7 @@ export default async function Courtier({
       </section>
     );
   }
-  const { dossier, preuve, page: pageParam, citation, focus } = await searchParams;
+  const { vue, dossier, preuve, page: pageParam, focus } = await searchParams;
   const db = await database();
   const rows = (acteur.role === "courtier" || acteur.role === "responsable" || acteur.role === "collaborateur")
     && acteur.cabinetId
@@ -129,6 +133,7 @@ export default async function Courtier({
   const eurosFiscaux = new Intl.NumberFormat("fr-FR", {
     style: "currency", currency: "EUR", minimumFractionDigits: 2,
   });
+  const messagesClient=selection?(await db.query("SELECT id, date, detail FROM dossier_evenements WHERE dossier_id=$1 AND type='message_client' ORDER BY id DESC",[selection.id])).rows:[];
   const consultation = selection && (await db.query(
     "SELECT date FROM dossier_evenements WHERE dossier_id = $1 AND type = 'consultation'", [selection.id],
   )).rows[0];
@@ -184,7 +189,21 @@ export default async function Courtier({
     if (fichier && page) {
       const revue = revues.find((r) => r.fichier_id === fichier.id && r.page === page.page);
       const net = lireNet((page as { interpretation?: Parameters<typeof lireNet>[0] }).interpretation);
+      const ia = (page as { interpretation?: Parameters<typeof lireNet>[0] }).interpretation;
+      const employeurs = ia?.etat==="lu" ? ia.extraits.filter(e=>e.champ==="employeur") : [];
+      const co = fichier.personneRole==="coemprunteur";
+      const personne = fichier.personneRole==="commun" ? null : co ? nomCo : nomEmprunteur;
+      const concorde = personne && page.titulaire && personne.trim().toLowerCase()===page.titulaire.trim().toLowerCase();
+      const cdi = concorde && (co ? selection.situation_coemprunteur : selection.situation)==="cdi";
+      const date = cdi ? (co ? selection.debut_cdi_co : selection.debut_cdi) : null;
       preuveSelection = {
+        bulletin:fichier.type==="bulletin",
+        employeur:employeurs.length===1 ? employeurs[0].valeur : null,
+        contrat:cdi ? "CDI" : null,
+        entree:date ? String(date).split("-").reverse().join("/") : null,
+        cumul:page.cumulAnnuel ?? null,
+        nature:net ? "avant" : page.netImposable!=null ? "imposable" : page.netAvantImpot!=null ? "avant" : null,
+        documents:lot.fichiers.filter(f=>f.type===fichier.type&&f.pages.length).map(f=>({id:f.id,nom:f.nom,pages:f.pages.map(p=>p.page)})),
         fichierId: fichier.id,
         page: page.page,
         totalPages: fichier.pages.length,
@@ -192,7 +211,7 @@ export default async function Courtier({
         libelle: `${fichier.type} · ${fichier.nom}`,
         titulaire: page.titulaire,
         mois: page.mois,
-        citation: citation ?? revue?.citation ?? net?.citation
+        citation: revue?.citation ?? net?.citation
           ?? (page.netImposable != null ? "Net imposable" : page.netAvantImpot != null ? "Net avant impôt" : null),
         proposition: net ? (net.montant / 100).toFixed(2) : page.netImposable != null
           ? (page.netImposable / 100).toFixed(2)
@@ -222,33 +241,32 @@ export default async function Courtier({
 
   return (
     <>
-      <div className="page-title">
-        <h1>Dossiers clients</h1>
-        <p className="muted">
-          Acteur : {acteur.label}
-          {acteur.cabinetId ? ` · ${cabinetsDemo[acteur.cabinetId as keyof typeof cabinetsDemo] ?? acteur.cabinetId}` : ""}
-          {" · "}
-          <Link href="/demo-acteur">changer</Link>
-          {" · "}
-          <Link href="/cabinet">cabinet</Link>
-        </p>
+      {preuveSelection?.bulletin ? <div className="entete-paies">
+        <Link href={"/courtier?dossier="+selection?.id} aria-label="Retour au dossier"><span aria-hidden="true">‹</span>{preuveSelection.titulaire ?? "Titulaire à vérifier"} <span>/</span> {preuveSelection.mois && /^\d{4}-(0[1-9]|1[0-2])$/.test(preuveSelection.mois) ? new Date(preuveSelection.mois+"-01T12:00:00Z").toLocaleDateString("fr-FR",{month:"long",year:"numeric",timeZone:"UTC"}).replace(/^./,s=>s.toUpperCase()) : "Période à vérifier"}</Link>
+        <h1>Contrôle des revenus</h1>
+      </div> : <div className={selection?"page-title fiche-titre":"hors-ecran"}>
+        <p className="repere">Dossiers{selection ? "  /  "+String(selection.id).slice(0,8).toUpperCase() : ""}</p>
+        <h1>{selection ? selection.nom : "Dossiers clients"} {selection&&<span className="statut">{selection.statut}</span>}</h1>
+        {!selection && <p className="muted">Sélectionnez un dossier pour vérifier les pièces et préparer le suivi.</p>}
+      </div>}
+      <ActualiserSuivi/>
+      {!selection ? <Tableau nomProfil={acteur.code==="courtier-nord"?"Jacques":acteur.label} moisActuel={new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Paris"}).format(new Date()).slice(0,7)}  clients={vue==="clients"} dossiers={rows.map(row=>({
+        id:row.id, nom:vue==="clients" ? [row.nom_emprunteur,row.nom_coemprunteur].filter(Boolean).join(" & ")||row.nom : row.nom, statut:row.statut, prix:Number(row.prix),
+        mois:new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Paris"}).format(row.created_at).slice(0,7), bien:row.type_bien==="neuf"?"Neuf":row.type_bien==="ancien"?"Ancien":"Immobilier", apport:Number(row.apport),
+        date:new Intl.DateTimeFormat("fr-FR",{timeZone:"Europe/Paris"}).format(row.created_at),
+      }))}/> : <>
+      <div className="onglets parcours-pro">
+        <a href="#synthese">Synthèse</a><a href="#revenus">Revenus</a><a href="#banque">Comptes</a>
+        <a href="#documents">Documents</a><a href="#journal">Historique</a><a href="#suivi">Suivi</a>
       </div>
       <div className={`courtier${preuveSelection ? " courtier-preuve-ouverte" : ""}`}>
-        <section className="inbox">
-          <h2>Dossiers reçus <span className="compte">{rows.length}</span></h2>
-          {rows.length === 0 && <p>Aucun dossier reçu.</p>}
-          <ul className="dossiers">
-            {rows.map((row) => (
-              <li key={row.id}><form action={ouvrirDossier.bind(null, row.id)}>
-                <button aria-current={row.id === selection?.id ? "true" : undefined} aria-label={`Ouvrir le dossier de ${row.nom}`}>
-                  <strong>{row.nom}</strong><span>{row.statut}</span>
-                </button>
-              </form></li>
-            ))}
-          </ul>
-        </section>
-        {!selection && rows.length > 0 && <section><p>Choisissez un dossier pour le consulter.</p></section>}
+
+
         {selection && resultat && <div className="details">
+          <Synthese profil={acteur.code} commissions={commissions} personnes={[
+            {nom:nomEmprunteur,base:retenu,declare:Number(selection.revenu),origine:selection.revenu_fiscal!=null?"Fiscal saisi":retenuHumainEmp?.retenuCentimes!=null?"Moyenne contrôlée":selection.revenu_retenu!=null?"Saisie courtier":"Déclaré",mois:retenuHumainEmp?.mois.filter(m=>m.entreDansCalcul).map(m=>m.periode)??[]},
+            ...(nomCo?[{nom:nomCo,base:retenuCo,declare:Number(selection.revenu_coemprunteur),origine:selection.revenu_fiscal_co!=null?"Fiscal saisi":retenuHumainCo?.retenuCentimes!=null?"Moyenne contrôlée":"Déclaré",mois:retenuHumainCo?.mois.filter(m=>m.entreDansCalcul).map(m=>m.periode)??[]}]:[])
+          ]} echeances={echeances} compromis={compromis} dates={[selection.debut_cdi, ...(selection.nom_coemprunteur ? [selection.debut_cdi_co] : [])]} prix={Number(selection.prix)} apport={Number(selection.apport)} total={new Set<string>([...manquantes,...pieces.map(p=>p.categorie).filter(c=>!c.startsWith("complement_"))]).size} verrouille={verrouille} revues={revues} prets={prets} baseMensuelle={revenuFoyer} partiel={foyerEstime?.source === "partiel"} key={acteur.code+":"+selection.id} nom={selection.nom} dossier={selection.id} lot={lot} revenu={Number(selection.revenu) + Number(selection.revenu_coemprunteur)} charges={Number(selection.charges)} manquantes={manquantes} />
           <section className="resume">
             <div className="resume-entete">
               <div>
@@ -278,7 +296,7 @@ export default async function Courtier({
               {selection.type_bien && <div><dt>Type de bien</dt><dd>{biens[selection.type_bien as keyof typeof biens]}</dd></div>}
             </dl>
           </section>
-          <section className="controle-revenus">
+          <section id="revenus" className="controle-revenus">
             <h2>Revenus · preuve au clic</h2>
             <p className="muted">Un clic ouvre la bonne pièce à droite, à la bonne page. Aucune relance OCR automatique.</p>
             {(selection.situation === "public" || selection.situation_coemprunteur === "public") &&
@@ -392,7 +410,7 @@ export default async function Courtier({
               const montant = co ? selection.revenu_fiscal_co : selection.revenu_fiscal;
               const disponible = pieces.some((piece) => piece.categorie === categorie);
               return <div key={categorie} className="fiscal">
-                <h3>{categoriesPieces[categorie]}</h3>
+                <h3>{categoriesPieces[categorie] ?? libelleSlot(categorie)}</h3>
                 {disponible ? <p><Link href={`/piece/${selection.id}?categorie=${categorie}`} target="_blank">Ouvrir le justificatif fiscal</Link></p>
                   : <p className="muted">En attente du justificatif fiscal.</p>}
                 {disponible && !verrouille && <form action={action}>
@@ -419,7 +437,8 @@ export default async function Courtier({
             </>}
           </section>
           <section>
-            <h2>Journal du dossier (JACQ-47)</h2>
+            <h2 id="journal">Journal du dossier</h2>
+            {messagesClient.map(m=><article key={m.id}><strong>Message du client · {new Date(m.date).toLocaleString("fr-FR",{timeZone:"Europe/Paris"})}</strong><p>{m.detail}</p></article>)}
             {journal.length === 0 && <p className="muted">Aucune entrée.</p>}
             <ul>
               {journal.map((e) => (
@@ -445,7 +464,7 @@ export default async function Courtier({
             </p>
           </section>
           <section>
-            <h2>Relances ciblées (JACQ-48)</h2>
+            <h2>Relances ciblées</h2>
             {relances.length === 0 && <p className="muted">Aucune relance.</p>}
             <ul>
               {relances.map((r) => (
@@ -487,7 +506,7 @@ export default async function Courtier({
               focus={focus ?? null}
             />
           )}
-          <section className="documents">
+          <section id="documents" className="documents">
             <h2>Justificatifs</h2>
             <h3>Carte d’identité</h3>
             {Object.entries(facesIdentite).map(([categorie, libelle]) => {
@@ -520,7 +539,7 @@ export default async function Courtier({
             })}
             <h3>Autres pièces</h3>
             {manquantes.length > 0 && <ul className="reception">
-              {manquantes.map((categorie) => <li key={categorie}><strong>{categoriesPieces[categorie]}</strong><span>Manquante</span></li>)}
+              {manquantes.map((categorie) => <li key={categorie}><strong>{categoriesPieces[categorie] ?? libelleSlot(categorie)}</strong><span>Manquante</span></li>)}
             </ul>}
             {autresPieces.length === 0 && !selection.type_fichier && !selection.bulletin_demo && <p>Aucune pièce jointe.</p>}
             <ul className="pieces">
@@ -568,7 +587,7 @@ export default async function Courtier({
             </div>}
             <ControleLot lot={lot} courtier revues={revues} nomCoemprunteur={nomCo} />
           </section>}
-          <section className="suivi-actions">
+          <section id="suivi" className="suivi-actions">
             <h2>Suivi</h2>
             {selection.complement && <p>{selection.complement}</p>}
             {!verrouille && <>
@@ -587,6 +606,7 @@ export default async function Courtier({
               {(manquantes.length > 0 || fiscalManquant || selection.statut === "Complément demandé") &&
                 <p className="muted">Les pièces et revenus requis doivent être renseignés avant de valider.</p>}
               <div className="bouton-groupe">
+                {pieces.some(p=>p.motif_lisibilite) && <label><input type="checkbox" required name="revuePieces"/> J’ai contrôlé les pièces signalées et leur rubrique.</label>}
                 <button name="action" value="valider" disabled={manquantes.length > 0 || fiscalManquant || selection.statut === "Complément demandé"}>Valider la pré-étude</button>
               </div>
             </form>
@@ -601,6 +621,7 @@ export default async function Courtier({
           />
         )}
       </div>
+      </>}
     </>
   );
 }

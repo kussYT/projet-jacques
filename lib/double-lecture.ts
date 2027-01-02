@@ -1,3 +1,4 @@
+import {preuveMontant} from "./preuve-montant.mjs";
 /**
  * Double lecture script + Ollama local + réconciliation (JACQ-87).
  * Module autonome pour node:test (pas d’import valeur local hors npm).
@@ -34,7 +35,8 @@ export type ChampsIa = {
 export type LectureIa = {
   etat: "lu" | "indisponible" | "illisible" | "schema_invalide" | "desactive";
   champs: Partial<ChampsIa>;
-  brut?: unknown;
+  preuves?: Record<string,{citation:string;periode:string}>;
+  reserves?: string[];
 };
 
 export type StatutChamp =
@@ -50,6 +52,7 @@ export type ChampReconcile = {
   ia: string | number | null;
   valeur: string | number | null;
   statut: StatutChamp;
+  preuve?: {citation:string;periode:string};
   confiance: "haute" | "a_verifier";
 };
 
@@ -196,6 +199,7 @@ export function validerReponseIa(type: TypePieceAnalyse, brut: unknown): Partial
   if (!brut || typeof brut !== "object" || Array.isArray(brut)) return null;
   const attendus = CHAMPS_PAR_TYPE[type] ?? ["titulaire"];
   const source = brut as Record<string, unknown>;
+  if(Object.keys(source).some(k=>!attendus.some(c=>c===k)))return null;
   const out: Partial<ChampsIa> = {};
   for (const champ of attendus) {
     const v = source[champ];
@@ -215,11 +219,11 @@ export function validerReponseIa(type: TypePieceAnalyse, brut: unknown): Partial
       continue;
     }
     if (champ === "anneeFiscale") {
-      const n = typeof v === "number" ? v : Number(String(v).trim());
+      const n = typeof v === "number" ? v : NaN;
       out.anneeFiscale = Number.isInteger(n) && n >= 1990 && n <= 2100 ? n : null;
       continue;
     }
-    out[champ] = parseMontantCentimes(v);
+    out[champ] = typeof v==="number" && v<=1e9 ? parseMontantCentimes(v) : null;
   }
   return out;
 }
@@ -234,6 +238,7 @@ export async function lirePageIaStructuree(params: {
   file?: ReturnType<typeof creerFileOllama>;
 }): Promise<LectureIa> {
   const config = params.config ?? lireConfigOllama();
+  if(!urlOllamaLocale(config.url)||/cloud/i.test(config.modele))return {etat:"indisponible",champs:{}};
   if (!config.active) return { etat: "desactive", champs: {} };
   const page = params.texte.trim();
   if (!page || page.length > 12_000) return { etat: "illisible", champs: {} };
@@ -284,15 +289,38 @@ export async function lirePageIaStructuree(params: {
         return { etat: "schema_invalide" as const, champs: {} };
       }
       const champs = validerReponseIa(params.type, parse);
-      if (!champs) return { etat: "schema_invalide" as const, champs: {}, brut: parse };
-      const utiles = Object.values(champs).some((v) => v != null && v !== "");
-      return utiles
-        ? { etat: "lu" as const, champs, brut: parse }
-        : { etat: "illisible" as const, champs, brut: parse };
+      const attendus=CHAMPS_PAR_TYPE[params.type]??["titulaire"];
+      if (!champs || attendus.some(k=>!Object.hasOwn(parse as object,k) ||
+        ((parse as Record<string,unknown>)[k]!==null && champs[k]==null))) {
+        return { etat: "schema_invalide" as const, champs: {} };
+      }
+      return documenter(page,params.type,champs);
     } catch {
       return { etat: "indisponible" as const, champs: {} };
     }
   });
+}
+
+export function documenter(texte:string,type:TypePieceAnalyse,bruts:Partial<ChampsIa>):LectureIa{
+  const champs={...bruts};
+  const preuves:NonNullable<LectureIa["preuves"]>={};
+  const reserves:string[]=[];
+  for(const cle of Object.keys(champs) as (keyof ChampsIa)[]){
+    const montant=champs[cle];
+    if(typeof montant!=="number"||cle==="anneeFiscale")continue;
+    if(type!=="bulletin"&&type!=="fiscal"){
+      // Hors périmètre de la vérification monétaire : garder le script seul.
+      champs[cle]=null;
+      continue;
+    }
+    const preuve=preuveMontant(texte,cle);
+    const periode=type==="bulletin"?champs.mois:type==="fiscal"?String(champs.anneeFiscale):null;
+    if(!preuve||preuve.centimes!==montant||preuve.periode!==periode){
+      champs[cle]=null;
+      reserves.push(cle);
+    }else preuves[cle]={citation:preuve.citation,periode:preuve.periode};
+  }
+  return {etat:Object.values(champs).some(v=>v!=null)?"lu":"illisible",champs,preuves,reserves};
 }
 
 function normaliserTexte(v: string): string {
@@ -341,7 +369,15 @@ export function reconcilierPage(page: PageLue, ia: LectureIa): PageReconcilee {
     let confiance: "haute" | "a_verifier";
     let valeur: string | number | null;
 
-    if (scriptPresent && iaPresent && egal(script, iaVal)) {
+    const preuve=ia.preuves?.[champ];
+    const divergence=(typeof iaVal==="number" && champ!=="anneeFiscale" && !preuve) || ia.reserves?.includes(champ)|| (preuve && (
+      (preuve.periode.length===4 ? String(page.anneeFiscale)!==preuve.periode : page.mois!==preuve.periode) ||
+      (ia.champs.titulaire && page.titulaire && !egal(page.titulaire,ia.champs.titulaire))));
+    if(divergence){
+      statut="desaccord";
+      confiance="a_verifier";
+      valeur=script;
+    } else if (scriptPresent && iaPresent && egal(script, iaVal)) {
       statut = "accord";
       confiance = "haute";
       valeur = script;
@@ -357,49 +393,16 @@ export function reconcilierPage(page: PageLue, ia: LectureIa): PageReconcilee {
     } else if (iaPresent) {
       statut = "ia_seule";
       confiance = "a_verifier";
-      valeur = iaVal;
+      valeur = null;
       aSignaller.add(champ);
     } else {
       continue;
     }
-    champs.push({ champ, script: scriptPresent ? script : null, ia: iaPresent ? iaVal : null, valeur, statut, confiance });
+    champs.push({ champ, preuve:divergence?undefined:preuve, script: scriptPresent ? script : null, ia: iaPresent ? iaVal : null, valeur, statut, confiance });
   }
 
-  const complete: PageLue = { ...page };
-  if (ia.etat === "lu") {
-    if (!complete.titulaire && ia.champs.titulaire) complete.titulaire = ia.champs.titulaire;
-    if (!complete.mois && ia.champs.mois) complete.mois = ia.champs.mois;
-    if (complete.netVerse == null && ia.champs.netVerse != null) complete.netVerse = ia.champs.netVerse;
-    if (complete.netAvantImpot == null && ia.champs.netAvantImpot != null) {
-      complete.netAvantImpot = ia.champs.netAvantImpot;
-    }
-    if (complete.netImposable == null && ia.champs.netImposable != null) {
-      complete.netImposable = ia.champs.netImposable;
-    }
-    if (complete.cumulAnnuel == null && ia.champs.cumulAnnuel != null) {
-      complete.cumulAnnuel = ia.champs.cumulAnnuel;
-    }
-    if (complete.revenuFiscalReference == null && ia.champs.revenuFiscalReference != null) {
-      complete.revenuFiscalReference = ia.champs.revenuFiscalReference;
-    }
-    if (complete.revenusGlobaux == null && ia.champs.revenusGlobaux != null) {
-      complete.revenusGlobaux = ia.champs.revenusGlobaux;
-    }
-    if (complete.anneeFiscale == null && ia.champs.anneeFiscale != null) {
-      complete.anneeFiscale = ia.champs.anneeFiscale;
-    }
-    if (complete.loyerMensuel == null && ia.champs.loyerMensuel != null) {
-      complete.loyerMensuel = ia.champs.loyerMensuel;
-    }
-    if (complete.chargesLocatives == null && ia.champs.chargesLocatives != null) {
-      complete.chargesLocatives = ia.champs.chargesLocatives;
-    }
-    if (!complete.dureeBail && ia.champs.dureeBail) complete.dureeBail = ia.champs.dureeBail;
-    if (complete.prixAcquisition == null && ia.champs.prixAcquisition != null) {
-      complete.prixAcquisition = ia.champs.prixAcquisition;
-    }
-  }
-
+  // Une proposition IA sans source concordante reste dans le détail de relecture.
+  const complete = page;
   for (const c of champs) {
     if (c.valeur != null && c.statut === "accord") aSignaller.delete(c.champ);
     if (c.champ === "netImposable" || c.champ === "netAvantImpot") {
@@ -446,7 +449,7 @@ export async function doubleLecturePage(params: {
         fetchImpl: params.fetchImpl,
       })
       : { etat: "desactive" as const, champs: {} });
-  return appliquerDoubleLecture(params.pageScript, ia);
+  return appliquerDoubleLecture(params.pageScript, params.iaMock&&ia.etat==="lu"?documenter(params.texte,params.type,ia.champs):ia);
 }
 
 export async function doubleLecturePages(params: {

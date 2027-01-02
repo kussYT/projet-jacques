@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ACCEPT_DEPOT_CLIENT,
   LIBELLE_FORMATS_DEPOT,
@@ -11,16 +11,19 @@ import {
 export default function Depot({
   categorie,
   libelle,
+  doublon=false,
   onChangeFilled,
 }: {
   categorie: string;
   libelle: string;
-  onChangeFilled?: (cle: string, rempli: boolean) => void;
+  doublon?: boolean;
+  onChangeFilled?: (cle: string, rempli: boolean, fichier?: File) => void;
 }) {
   const fichier = useRef<HTMLInputElement>(null);
   const [nom, setNom] = useState("");
   const [erreurLocale, setErreurLocale] = useState("");
 
+  useEffect(()=>()=>{onChangeFilled?.(categorie,false);},[categorie,onChangeFilled]);
   const vider = () => {
     if (fichier.current) {
       fichier.current.value = "";
@@ -57,7 +60,7 @@ export default function Depot({
           }
           setErreurLocale("");
           setNom(choisi.name);
-          onChangeFilled?.(categorie, true);
+          onChangeFilled?.(categorie, true, choisi);
         }}
       />
       <label htmlFor={`piece-${categorie}`} className="depot-zone">
@@ -69,6 +72,7 @@ export default function Depot({
           </small>
         </span>
       </label>
+      {doublon && <small role="alert">Fichier déjà choisi dans un autre emplacement. À remplacer ou retirer.</small>}
       {nom && (
         <button
           className="remove-file"

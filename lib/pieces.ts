@@ -36,6 +36,30 @@ export function hashContenu(contenu: Buffer) {
   return createHash("sha256").update(contenu).digest("hex");
 }
 
+async function verifierRubrique(contenu:Uint8Array,categorie:string) {
+  const attendu = /bulletin|salaire/.test(categorie)?"bulletin":/avis|impots|fiscal/.test(categorie)?"avis fiscal":
+    /banque|releve/.test(categorie)?"relevé":/identite/.test(categorie)?"identité":/domicile/.test(categorie)?"domicile":/credits|amortissement/.test(categorie)?"échéancier":null;
+  if(!attendu) return null;
+  try {
+    const {getDocument}=await import("pdfjs-dist/legacy/build/pdf.mjs");
+    const chargement=getDocument({data:new Uint8Array(contenu)});
+    try {
+      const page=await (await chargement.promise).getPage(1);
+      const texte=(await page.getTextContent()).items.map(i=>"str" in i?i.str:"").join(" ").normalize("NFD").replace(/\p{Diacritic}/gu,"").toLowerCase();
+      const signatures:[string,RegExp][]=[
+        ["bulletin",/bulletin de (paie|salaire)|net a payer avant/],
+        ["avis fiscal",/avis d.impot|revenu fiscal de reference/],
+        ["relevé",/releve (de compte|bancaire)/],
+        ["échéancier",/tableau d.amortissement/],
+        ["identité",/carte nationale d.identite/],
+      ];
+      const types=signatures.filter(([,re])=>re.test(texte));
+      if(types.length===1 && types[0][0]!==attendu) return "Rubrique à vérifier · "+types[0][0]+" possible en page 1, attendu : "+attendu;
+    } finally {await chargement.destroy();}
+  } catch {return "Lecture de la première page impossible, contrôle manuel requis.";}
+  return null;
+}
+
 export async function lirePiece(fichier: File, libelle: string, categorie?: string) {
   if (fichier.size > taillePiece) return { erreur: libelle + " — 10 Mo maximum." } as const;
   if (!fichier.size) return { erreur: libelle + " — fichier vide." } as const;
@@ -67,7 +91,7 @@ export async function lirePiece(fichier: File, libelle: string, categorie?: stri
   const motifQualite = contenuPourQualite ? await motifQualiteImage(contenuPourQualite) : null;
   const motifLisibilite = normalisation.statut === "manuel"
     ? (normalisation.detail ?? messageLectureManuelle)
-    : motifQualite;
+    : motifQualite ?? (mediaLecture==="application/pdf" && categorie ? await verifierRubrique(contenu,categorie) : null);
 
   return {
     nom,

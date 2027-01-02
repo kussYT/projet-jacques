@@ -95,7 +95,7 @@ export async function lireJournal(
       type: r.type,
       acteurCode: r.acteur_code,
       acteurRole: r.acteur_role,
-      detail: role === "agence" && r.type === "note_page" ? null : r.detail,
+      detail: role === "agence" ? null : r.detail,
       page: role === "agence" ? null : r.page,
       noteSensible: r.note_sensible,
       date: new Date(r.date).toISOString(),

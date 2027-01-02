@@ -17,8 +17,7 @@ export async function GET(request: Request) {
   const meta = await dossierParId(dossierId);
   if (!meta) return Response.json({ erreur: "Introuvable." }, { status: 404 });
   const cabinetId = meta.cabinet_id || meta.cabinet_destinataire;
-  if (!peut(acteur, "exporter_journal", { cabinetId, agenceId: meta.agence_id })
-    && !(acteur.role === "agence" && peut(acteur, "lire_dossier", { cabinetId, agenceId: meta.agence_id }))) {
+  if (!peut(acteur, "exporter_journal", { cabinetId, agenceId: meta.agence_id })) {
     return Response.json({ erreur: "Export journal non autorisé." }, { status: 403 });
   }
 

@@ -1,3 +1,4 @@
+import SuiviMobile from "./mobile";
 import { exigerSuivi } from "@/lib/suivi-client";
 import { exigerAccesDemo } from "@/lib/acces-demo";
 import { database } from "@/lib/db";
@@ -18,6 +19,7 @@ import AjouterPiece from "./ajouter-piece";
 import ActualiserSuivi from "./actualiser";
 
 const libelles: Record<string, string> = {
+  message_client: "Message envoyé",
   consultation: "Consulté par le courtier",
   examen: "En cours de vérification",
   demande: "Complément demandé",
@@ -39,7 +41,7 @@ export default async function Suivi({ params }: { params: Promise<{ id: string }
   const db = await database();
   const [dossiers, pieces, historique] = await Promise.all([
     db.query(
-      `SELECT nom, statut, complement, created_at, pieces_requises, nom_emprunteur, nom_coemprunteur,
+      `SELECT prix, cabinet_destinataire, cabinet_id, nom, statut, complement, created_at, pieces_requises, nom_emprunteur, nom_coemprunteur,
               situation, situation_coemprunteur, debut_cdi::text, debut_cdi_co::text, charges
        FROM dossiers WHERE id::text = $1`,
       [id],
@@ -111,11 +113,19 @@ export default async function Suivi({ params }: { params: Promise<{ id: string }
   return (
     <>
       <ActualiserSuivi />
+      <SuiviMobile id={id} nom={dossier.nom} prix={Number(dossier.prix)} personnes={[dossier.nom_emprunteur||"Emprunteur",dossier.nom_coemprunteur].filter(Boolean)}
+        cabinet={(dossier.cabinet_id||dossier.cabinet_destinataire)==="cabinet-fictif-nord"?"Cabinet fictif Nord":"Cabinet destinataire"}
+        statut={dossier.statut} date={euroDate.format(dossier.created_at)}
+        evenements={historique.rows.map(e=>({label:libelles[e.type]||e.type,date:euroDate.format(e.date),message:["demande","message_client","identite_a_renvoyer"].includes(e.type)?e.detail:null}))}
+        pieces={cles.filter(cle=>!cle.startsWith("complement_")).map(cle=>({cle,nom:groupes.flatMap(g=>g.slots).find(s=>s.cle===cle)?.libelle||libellePiece(cle),recu:recues.has(cle),reserve:pieces.rows.find(p=>p.categorie===cle)?.motif_lisibilite,verifiee:!!pieces.rows.find(p=>p.categorie===cle)?.verifiee_le}))}
+      />
+      <div className="suivi-classique" id="detail-suivi">
       <div className="page-title"><h1>Suivi de mon dossier</h1><p className="intro">{dossier.nom}</p></div>
+      <div className="onglets"><a href="#historique">Historique</a><a href="#pieces">Mes justificatifs</a></div>
       <div className="grid">
         <section>
           <div className="resume-entete">
-            <h2>Historique</h2>
+            <h2 id="historique">Historique</h2>
             <span className="statut">{ouvert && dossier.statut === "Déposé" ? "Consulté" : dossier.statut}</span>
           </div>
           <ol className="chronologie">
@@ -129,7 +139,7 @@ export default async function Suivi({ params }: { params: Promise<{ id: string }
           {!ouvert && dossier.statut === "Déposé" && <p className="muted">En attente de la première consultation par le courtier.</p>}
         </section>
         <section data-testid="suivi-justificatifs">
-          <h2>Justificatifs</h2>
+          <h2 id="pieces">Justificatifs</h2>
           <p className="muted">Tu peux compléter un dossier incomplet ici. Photo floue : déjà signalée au courtier — aucune relance automatique.</p>
 
           <h3>Carte d’identité</h3>
@@ -191,6 +201,7 @@ export default async function Suivi({ params }: { params: Promise<{ id: string }
             ))}
           </ul>}
         </section>
+      </div>
       </div>
       <section className="lot-section">
         <h2>Analyse des justificatifs</h2>

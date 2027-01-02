@@ -13,6 +13,21 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  rendu:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --include=dev --include=optional
+      - run: npm ls pdfjs-dist @napi-rs/canvas
+      - run: node scripts/verifier-rendu.mjs
   check:
     name: lint, typecheck, build
     runs-on: ubuntu-latest
@@ -23,6 +38,8 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - name: Empreintes de référence des spécimens publics
+        run: sha256sum fixtures/preuve-clic/{camille-2025-12,camille-2026-01,jordan-2026-01,avis-commun-2024}.pdf
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
@@ -52,3 +69,54 @@ jobs:
       - name: Recette Phase 7 points d’arrêt (unitaires)
         if: hashFiles('lib/recette-points-arret.test.mjs') != ''
         run: node --test --experimental-strip-types lib/recette-points-arret.test.mjs
+
+      - name: Tests métier complets
+        run: node --experimental-strip-types --test lib/*.test.mjs
+      - name: Démonstration publique isolée et parcours Chrome
+        run: node scripts/recette-publique.mjs
+      - name: Corpus IA V2 sans modèle
+        run: node --experimental-strip-types scripts/benchmark-ia-v2.mjs
+      - name: Recette locale sur données fictives
+        if: github.event.pull_request.number == 26
+        run: bash scripts/run-recette-phase7.sh
+      - uses: actions/upload-artifact@v4
+        if: success() && github.event.pull_request.number == 26
+        with:
+          name: epure-navigation
+          path: captures/
+          retention-days: 7
+
+  mobile:
+    if: github.event.pull_request.number == 26
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/checkout@v4
+        with:
+          ref: 3030b6a9ca98a6b4af2747e4e2669478cedda110
+          path: avant
+          persist-credentials: false
+      - run: node scripts/dossier-ui.mjs --chrome
+      - run: npx playwright install --with-deps webkit chromium --only-shell
+      - run: node scripts/dossier-ui.mjs
+      - run: node scripts/mouvement.mjs
+      - name: Séquences de contrôle
+        run: |
+          command -v ffmpeg || sudo apt-get install -y ffmpeg
+          for phase in avant apres; do
+            dir=comparatif/$phase/chromium390
+            ffmpeg -loglevel error -i "$dir"/*.webm -vf "fps=6,scale=90:-1,tile=8x5" -frames:v 1 "$dir/sequence.jpg"
+          done
+      - run: node scripts/recette-mobile.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: epure-avant-apres
+          path: comparatif/
+          retention-days: 14

@@ -138,8 +138,8 @@ export async function dossiersVisiblesPour(acteur: ActeurDemo) {
   if (acteur.role === "agence" && acteur.agenceId) {
     const { rows } = await db.query(
       `SELECT id, nom, statut, cabinet_id, agence_id, created_at, cabinet_destinataire
-       FROM dossiers WHERE agence_id = $1 ORDER BY created_at DESC`,
-      [acteur.agenceId],
+       FROM dossiers WHERE agence_id = $1 AND COALESCE(NULLIF(cabinet_id, ''), cabinet_destinataire) = $2 ORDER BY created_at DESC`,
+      [acteur.agenceId, acteur.cabinetId],
     );
     return rows;
   }

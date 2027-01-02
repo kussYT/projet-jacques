@@ -4,7 +4,8 @@ import { exigerAccesDemo } from "@/lib/acces-demo";
 
 import { cookies } from "next/headers";
 import { empreinteSuivi } from "@/lib/suivi-client";
-import { randomUUID } from "node:crypto";
+import { lireActeurDemo } from "@/lib/acteur-demo";
+import { createHash, randomUUID } from "node:crypto";
 import { database } from "@/lib/db";
 import { biens, dateParis, pieceCDI, situations, tailleDossier } from "@/lib/dossier";
 import { cabinetsDemo, situationsFamiliales, type RolePersonne } from "@/lib/personnes";
@@ -38,6 +39,20 @@ function creditsDepuisForm(form: FormData): CreditChecklist[] {
     id: `pret_${i + 1}`,
     libelle: `Crédit ${i + 1}`,
   }));
+}
+
+const empreinteInvitation=(token:string)=>createHash("sha256").update(token).digest("hex");
+
+export async function inviter(){
+  await exigerAccesDemo();
+  const acteur=await lireActeurDemo();
+  if(acteur.revoque || !acteur.cabinetId || !Object.hasOwn(cabinetsDemo,acteur.cabinetId) ||
+    !["courtier","responsable"].includes(acteur.role)) return null;
+  const token=randomUUID();
+  await (await database()).query(
+    "INSERT INTO invitations_projet(empreinte,cabinet,auteur,expiration) VALUES($1,$2,$3,now()+interval '24 hours')",
+    [empreinteInvitation(token),acteur.cabinetId,acteur.code]);
+  return "/client?invitation="+token+"&cabinet="+encodeURIComponent(acteur.cabinetId);
 }
 
 export async function deposer(form: FormData) {
@@ -122,6 +137,9 @@ export async function deposer(form: FormData) {
   for (const { slot, fichier } of fichiers) {
     const pieceLue = await lirePiece(fichier, slot.libelle, slot.categorie);
     if ("erreur" in pieceLue) return { erreur: pieceLue.erreur };
+    if (pieces.some(p=>p.hash===pieceLue.hash)) {
+      return {erreur: slot.libelle+" · ce fichier est déjà sélectionné ailleurs. Retire le doublon ou choisis une autre pièce."};
+    }
     pieces.push({
       categorie: slot.cle,
       role: slot.role,
@@ -146,6 +164,17 @@ export async function deposer(form: FormData) {
   const client = await db.connect();
   try {
     await client.query("BEGIN");
+    if(form.has("invitation")){
+      const token=String(form.get("invitation"));
+      const acteur=await lireActeurDemo();
+      const resultat=acteur.role==="client"&&!acteur.revoque && await client.query(
+        "UPDATE invitations_projet SET utilisee=now() WHERE empreinte=$1 AND cabinet=$2 AND expiration>now() AND utilisee IS NULL RETURNING auteur",
+        [empreinteInvitation(token),cabinetDestinataire]);
+      if(!resultat || !resultat.rowCount){
+        await client.query("ROLLBACK");
+        return {erreur:"Invitation invalide, expirée ou déjà utilisée. Utilise un profil client et le lien d’origine."};
+      }
+    }
     await client.query(
       `INSERT INTO dossiers (id, nom, prix, apport, duree, taux, revenu, charges, bulletin_demo,
                               type_bien, situation, situation_coemprunteur, revenu_coemprunteur, debut_cdi, debut_cdi_co, pieces_requises,

@@ -14,7 +14,7 @@ export async function revoirNet(id: string, page: number, version: string, formu
   await exigerAccesDemo();
   const decision = formulaire.get("decision");
   if (decision !== "confirmer" && decision !== "corriger" && decision !== "illisible") return;
-  if (!(await exigerDroitFichier(id, "corriger"))) return;
+  if (!(await exigerDroitFichier(id, "corriger"))) throw new Error("Accès refusé");
 
   const db = await database();
   const client = await db.connect();
@@ -25,8 +25,7 @@ export async function revoirNet(id: string, page: number, version: string, formu
     );
     const source = fichier?.pages.find((element: { page: number }) => element.page === page);
     if (!source || JSON.stringify(source.interpretation ?? null) !== version) {
-      await client.query("ROLLBACK");
-      return;
+      throw new Error("Version de la pièce modifiée");
     }
     const { montant, citation } = resoudreDecisionRevue({
       decision,
@@ -79,7 +78,7 @@ export async function rejouerRevueNet(id: string) {
     await lecteur.fermer().catch(() => undefined);
   }
   const resultat = await interpreterPageDocumentaire(texte, modele, signalInterpretation());
-  const verdict = resultat.etat === "indisponible" ? "a_verifier"
+  const verdict = resultat.etat !== "lu" || resultat.etatModele==="a_verifier" ? "a_verifier"
     : comparerNet(revue.montant_centimes, lireNet(resultat)?.montant ?? null);
   await db.query(
     "UPDATE revues_net SET verdict_relecture = $2, modele_relecture = $3, moment_relecture = now() WHERE id = $1",

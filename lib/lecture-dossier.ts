@@ -17,6 +17,7 @@ export type TypePieceAnalyse =
   | "facture";
 
 export type PageLue = {
+  operations?: import("./lecture-credits").OperationReleve[];
   page: number;
   methode: "PDF" | "OCR";
   titulaire: string | null;
@@ -318,6 +319,14 @@ function lireAnneeFiscale(source: string): number | null {
 }
 
 function lireNetImposable(source: string, typePiece?: TypePieceAnalyse): number | null {
+  // Ne jamais emprunter le cumul annuel ou le montant du foyer au net mensuel.
+  if (typePiece === "bulletin") {
+    source = source.split("\n").map(l => /\b(CUMUL\w*|ANNUEL\w*|YTD)\b/.test(l) ? "|" : l).join("\n");
+    const mensuels = [...source.matchAll(/^(?:DONT )?NET (?:IMPOSABLE|FISCAL)(?: MENSUEL)?\s*[:.]?\s*([\d ]+[,.]\d{2}) *(?:EUR|€)?$/gm)]
+      .map(m => parseMontantFr(m[1]));
+    if (mensuels.length) return new Set(mensuels).size === 1 ? mensuels[0] : null;
+    if (source.includes("|")) return null;
+  }
   const direct = montant(source, "NET IMPOSABLE(?: MENSUEL)?")
     ?? montant(source, "DONT NET IMPOSABLE")
     ?? (typePiece === "fiscal"
@@ -380,8 +389,9 @@ export function lireChamps(texte: string, page: number, methode: PageLue["method
   const estBulletin = type === "bulletin" || (type == null && /\b(?:BULLETIN|PAIE|SALAIRE\s+BRUT|NET\s+A\s+PAYER)\b/.test(source));
   const periodes = estBulletin || type == null ? lirePeriodes(source) : [];
   const mois = periodes.length === 1 ? periodes[0] : null;
-  const netImposable = lireNetImposable(source, type);
-  const cumulAnnuel = montant(source, "CUMUL(?: ANNUEL)?(?: NET(?: IMPOSABLE)?)?")
+  const netImposable = estBulletin || type === "fiscal" || !type ? lireNetImposable(source, type) : null;
+  const cumulAnnuel = montant(source, "NET (?:IMPOSABLE|FISCAL) (?:ANNUEL|CUMULE)")
+    ?? montant(source, "CUMUL(?: ANNUEL)?(?: NET(?: IMPOSABLE)?)?")
     ?? montantVoisin(source, /\bCUMUL(?:\s+ANNUEL)?(?:\s+NET(?:\s+IMPOSABLE)?)?\b/);
   const revenusGlobaux = montant(source, "REVENUS GLOBAUX")
     ?? montantVoisin(source, /\bREVENUS\s+GLOBAUX\b/);
@@ -411,7 +421,7 @@ export function lireChamps(texte: string, page: number, methode: PageLue["method
     methode,
     titulaire: nom,
     mois: estBulletin || type == null ? mois : null,
-    netVerse: montant(source, "NET (?:A PAYER(?: AU SALARIE)?|VERSE|PAYE)"),
+    netVerse: montant(source, "NET (?:A PAYER(?: AU SALARIE| APRES IMPOT(?: SUR LE REVENU)?)?|VERSE|PAYE)"),
     revenuFiscalReference: rfr,
     revenusGlobaux,
     anneeFiscale,
@@ -421,4 +431,48 @@ export function lireChamps(texte: string, page: number, methode: PageLue["method
     cumulAnnuel,
     champsManquants: champsManquants.length ? champsManquants : undefined,
   };
+}
+
+export function controlesDossier(lot: LotLu) {
+  const pages = lot.fichiers.flatMap(f => f.pages.map(p => ({ f, p })));
+  const alertes: { motif: string; fichier: string; page: number; nom: string }[] = [];
+  for (const {f,p} of pages) {
+    const signaler = (motif: string) => alertes.push({motif, fichier:f.id, page:p.page, nom:f.nom});
+    if (f.statutLecture === "manuel") signaler("Lecture manuelle nécessaire");
+    if (p.doubleLecture) {
+      const divergences = p.doubleLecture.champs.filter(c => c.statut === "desaccord" || c.statut === "ia_seule");
+      if (divergences.length) signaler("Lecture à confirmer · " + divergences.map(c => c.champ).join(", "));
+      if (["indisponible", "illisible", "schema_invalide"].includes(p.doubleLecture.iaEtat)) {
+        signaler("Seconde lecture indisponible ou inexploitable");
+      }
+    }
+    const role = f.personneRole ?? "emprunteur";
+    const attendu = role === "commun" ? null : role === "coemprunteur" ? lot.nomCoemprunteur : lot.nom;
+    if (attendu && p.titulaire && titulaire(p, attendu) !== "Concorde") {
+      signaler("Titulaire différent de " + attendu);
+      continue;
+    }
+    if (f.type !== "bulletin") continue;
+    if (!attendu || !p.titulaire || !p.mois) {
+      signaler("Titulaire ou période à préciser");
+      continue;
+    }
+    if (p.netImposable != null && titulaire(p,attendu) === "Concorde" &&
+      pages.some(x => x.f.type === "bulletin" && (x.f.personneRole ?? "emprunteur") === role
+        && x.p.mois === p.mois && titulaire(x.p,attendu) === "Concorde"
+        && x.p.netImposable != null && x.p.netImposable !== p.netImposable)) {
+      signaler("Nets imposables différents pour " + attendu + " · " + p.mois + ". Comparer les bulletins avant de retenir un montant.");
+    }
+    if (p.motifRevueRevenu) signaler("Prime ou variation du bulletin à examiner");
+    if (p.netImposable == null && p.netAvantImpot == null) signaler("Net non déterminé");
+    if (p.netVerse == null) continue;
+    const virements = pages.filter(x => x.f.type === "releve" && x.f.personneRole === role
+      && titulaire(x.p, attendu) === "Concorde").flatMap(x => x.p.operations ?? [])
+      .filter(op => op.nature === "Salaire possible" && op.date?.slice(0,7) === p.mois && op.centimes != null);
+    if (virements.length === 1 && virements[0].centimes !== p.netVerse) {
+      signaler("Net versé et virement du même mois différents pour " + attendu);
+    }
+    if (virements.length > 1) signaler("Plusieurs virements possibles pour " + attendu);
+  }
+  return alertes;
 }

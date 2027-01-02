@@ -1,7 +1,9 @@
 "use client";
+import {useFragment} from "../fragment";
+import Icone from "../icones";
 
-import { useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { bulletinDemo, estimation, euros } from "@/lib/estimation";
 import { biens, dateParis, situations, tailleDossier, taillePiece } from "@/lib/dossier";
 import {
@@ -39,6 +41,7 @@ type Brouillon = {
   coemprunteur: boolean;
   revenuCoemprunteur: number;
   situationFamiliale: string;
+  typeBien: string;
   cabinet: string;
   nbCredits: number;
   tauxSaisi?: string;
@@ -60,6 +63,7 @@ const defauts: Brouillon = {
   coemprunteur: false,
   revenuCoemprunteur: 0,
   situationFamiliale: "concubinage",
+  typeBien: "ancien",
   cabinet: "cabinet-fictif-nord",
   nbCredits: 0,
   compteJoint: false,
@@ -94,14 +98,39 @@ export default function Formulaire() {
   const [coemprunteur, setCoemprunteur] = useState(defauts.coemprunteur);
   const [revenuCoemprunteur, setRevenuCoemprunteur] = useState(defauts.revenuCoemprunteur);
   const [situationFamiliale, setSituationFamiliale] = useState(defauts.situationFamiliale);
-  const [cabinet, setCabinet] = useState(defauts.cabinet);
+  const [typeBien, setTypeBien] = useState(defauts.typeBien);
+  useEffect(() => {
+    function avertir(event: BeforeUnloadEvent) {
+      if (!Array.from(document.querySelectorAll<HTMLInputElement>('.client-grid input[type=file]')).some(input => input.files?.length)) return;
+      event.preventDefault();
+      event.returnValue = true;
+    }
+    window.addEventListener("beforeunload", avertir);
+    return () => window.removeEventListener("beforeunload", avertir);
+  }, []);
+  const params=useSearchParams();
+  const [invitation]=useState(()=>params.get("invitation"));
+  const [cabinet, setCabinet] = useState(()=>invitation!==null ? params.get("cabinet")??"" : defauts.cabinet);
   const [nom, setNom] = useState(defauts.nom);
   const [nomEmprunteur, setNomEmprunteur] = useState(defauts.nomEmprunteur);
   const [nomCoemprunteur, setNomCoemprunteur] = useState(defauts.nomCoemprunteur);
   const [nbCredits, setNbCredits] = useState(defauts.nbCredits);
   const [compteJoint, setCompteJoint] = useState(defauts.compteJoint);
-  const [recues, setRecues] = useState<Set<string>>(() => new Set());
+  const [empreintes, changerEmpreintes] = useState<Record<string,string>>({});
+  const versions = useRef(new Map<string,number>());
+  const recues = useMemo(()=>{
+    const uniques=new Map<string,string>();
+    for(const [cle,hash] of Object.entries(empreintes)) if(!uniques.has(hash)) uniques.set(hash,cle);
+    return new Set(uniques.values());
+  },[empreintes]);
+  const doublon=recues.size<Object.keys(empreintes).length;
   const [erreur, setErreur] = useState("");
+  const fragment=useFragment();
+  useEffect(()=>{
+    if(["#pieces","#envoi","#projet"].includes(fragment)) {
+      document.querySelector(".parcours")?.scrollIntoView({block:"start"});
+    }
+  },[fragment]);
   const [envoi, setEnvoi] = useState(false);
   const [brouillonMsg, setBrouillonMsg] = useState("");
   const resultat = estimation(
@@ -180,7 +209,7 @@ export default function Formulaire() {
       coemprunteur,
       revenuCoemprunteur,
       situationFamiliale,
-      cabinet,
+      typeBien, cabinet,
       nbCredits,
       tauxSaisi, nbEmp, nbCo, avisCommun, compteJoint,
       ...patch,
@@ -205,7 +234,8 @@ export default function Formulaire() {
     setCoemprunteur(data.coemprunteur);
     setRevenuCoemprunteur(data.revenuCoemprunteur);
     setSituationFamiliale(data.situationFamiliale);
-    setCabinet(data.cabinet);
+    setTypeBien(data.typeBien);
+    if(invitation===null) setCabinet(data.cabinet);
     setNbCredits(data.nbCredits ?? 0);
     setNbEmp(data.nbEmp ?? 1);
     setNbCo(data.nbCo ?? 1);
@@ -214,14 +244,27 @@ export default function Formulaire() {
     setBrouillonMsg("Brouillon local repris (reprise après coupure).");
   };
 
-  const marquerRempli = (cle: string, rempli: boolean) => {
-    setRecues((prev) => {
-      const next = new Set(prev);
-      if (rempli) next.add(cle);
-      else next.delete(cle);
+  const marquerRempli = useCallback(async (cle:string, rempli:boolean, fichier?:File) => {
+    const version=(versions.current.get(cle)??0)+1;
+    versions.current.set(cle,version);
+    let hash="";
+    if(rempli && fichier){
+      try {
+        hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",await fichier.arrayBuffer()))).join(".");
+      } catch {
+        // Le serveur vérifie systématiquement le contenu, même sans Web Crypto.
+        hash=cle;
+      }
+    }
+    if(versions.current.get(cle)!==version) return;
+    changerEmpreintes(prev=>{
+      if(!hash && !prev[cle]) return prev;
+      const next={...prev};
+      if(hash) next[cle]=hash;
+      else delete next[cle];
       return next;
     });
-  };
+  },[]);
 
   const groupesParOrganisation = {
     personne: groupes.filter((g) => g.organisation === "personne"),
@@ -232,9 +275,27 @@ export default function Formulaire() {
 
   return (
     <form
+      onInvalidCapture={(event)=>{
+        const form=event.currentTarget;
+        const premier=form.querySelector<HTMLElement>(":invalid:not(fieldset)");
+        if (premier && event.target===premier) {
+          location.hash=premier.closest("#projet")?"projet":"envoi";
+          requestAnimationFrame(()=>premier.focus());
+        }
+      }}
+      onKeyDown={event=>{
+        if(event.key==="Enter" && event.target instanceof HTMLInputElement && event.target.closest("#projet")) {
+          event.preventDefault();
+          location.hash="pieces";
+        }
+      }}
       onSubmit={async (event) => {
         event.preventDefault();
         if (envoi) return;
+        if(doublon){
+          setErreur("Un fichier apparaît plusieurs fois. Retourne aux justificatifs pour retirer la copie.");
+          return;
+        }
         setErreur("");
         const form = new FormData(event.currentTarget);
         const slots = groupes.flatMap((g) => g.slots);
@@ -267,12 +328,13 @@ export default function Formulaire() {
         }
         setEnvoi(false);
       }}
+      data-etape={fragment==="#envoi"?"envoi":fragment==="#pieces"?"pieces":"projet"}
       className="client-grid"
     >
-      <section className="projet">
-        <h2>Projet et situation</h2>
-        <p className="muted">Les champs sont enregistrés localement à chaque saisie. Après une coupure réseau, utilisez « Reprendre le brouillon ».</p>
-        <button type="button" className="secondary" onClick={reprendreBrouillon}>Reprendre le brouillon</button>
+      <section id="projet" className="projet">
+        <h2><Icone nom="accueil"/> Projet et situation</h2>
+        <p className="muted">Champs enregistrés sur cet appareil · pièces à joindre à nouveau après actualisation.</p>
+        <button type="button" className="secondary reprendre" onClick={reprendreBrouillon}>Reprendre le brouillon</button>
         {brouillonMsg && <p className="muted" role="status">{brouillonMsg}</p>}
         <label>Nom du dossier fictif<input name="nom" value={nom} onChange={(e) => { setNom(e.target.value); persister({ nom: e.target.value }); }} maxLength={100} required /></label>
         <div className="champs">
@@ -285,11 +347,12 @@ export default function Formulaire() {
             </select>
           </label>
           <label>Cabinet destinataire (démo)
-            <select name="cabinetDestinataire" value={cabinet} onChange={(e) => { setCabinet(e.target.value); persister({ cabinet: e.target.value }); }} required>
+            {invitation!==null && <><input type="hidden" name="invitation" value={invitation}/><input type="hidden" name="cabinetDestinataire" value={cabinet}/></>}
+            <select disabled={invitation!==null} name="cabinetDestinataire" value={cabinet} onChange={(e) => { setCabinet(e.target.value); persister({ cabinet: e.target.value }); }} required>
               {Object.entries(cabinetsDemo).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
             </select>
           </label>
-          <label>Type de bien<select name="typeBien">
+          <label>Type de bien<select name="typeBien" value={typeBien} onChange={e=>{setTypeBien(e.target.value);persister({typeBien:e.target.value});}}>
             {Object.entries(biens).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
           </select></label>
           <label>Situation professionnelle de l’emprunteur<select name="situation" value={situation} onChange={(event) => { setSituation(event.target.value); persister({ situation: event.target.value }); }}>
@@ -362,28 +425,36 @@ export default function Formulaire() {
           <label className="check"><input name="compteJoint" type="checkbox" checked={compteJoint}
             onChange={(event) => { setCompteJoint(event.target.checked); persister({ compteJoint: event.target.checked }); }} /> Ajouter un compte joint (3 relevés, un dépôt pour les deux)</label>
         </div>}
+        <a className="button continuer" href="#pieces">Continuer vers mes justificatifs →</a>
       </section>
       <section className="estimation">
-        <h2>Estimation indicative</h2>
-        <p>Mensualité disponible indicative · <strong>{euros.format(Math.max(0,
+        <h2><Icone nom="calcul"/> Estimation indicative</h2>
+        <p>Mensualité disponible indicative <strong>{euros.format(Math.max(0,
           (valeurs.revenu + (coemprunteur ? revenuCoemprunteur : 0)) * 0.35 - valeurs.charges))}</strong></p>
+        <progress aria-label="Part de la capacité mensuelle déjà engagée" max={Math.max(1,(valeurs.revenu + (coemprunteur ? revenuCoemprunteur : 0))*0.35)} value={Math.max(0,valeurs.charges)}/>
+        <small>Crédits en cours · {euros.format(valeurs.charges)} / mois</small>
         {tauxSaisi === "" ? <p className="muted">Estimation à 35 % des revenus, crédits en cours déduits. Saisis un taux pour estimer le capital.</p> : <>
-        <p className="muted">Le taux saisi est une <strong>hypothèse de calcul</strong>, jamais une offre bancaire. Recalcul immédiat à la modification (JACQ-40).</p>
+        <p className="muted">Le taux saisi est une <strong>hypothèse de calcul</strong>, jamais une offre bancaire. Recalcul immédiat à la modification.</p>
         <dl className="mesures">
           <div><dt>Mensualité estimée</dt><dd>{euros.format(resultat.mensualite)}</dd></div>
           <div><dt>Endettement</dt><dd>{resultat.endettement.toFixed(1)} %</dd></div>
           <div><dt>Reste à vivre</dt><dd>{euros.format(resultat.reste)}</dd></div>
           <div><dt>Capacité d’emprunt (capital estimé)</dt><dd>{euros.format(resultat.capacite)}</dd></div>
         </dl>
-        <p className="muted">Hypothèses de démo. Assurance à 0,30 %, taux d’effort de 35 % pour la capacité. Frais d’acquisition / garantie : versionnés côté courtier (JACQ-41).</p>
+        <p className="muted">Hypothèses de démo. Assurance à 0,30 %, taux d’effort de 35 % pour la capacité. Frais d’acquisition / garantie : versionnés côté courtier.</p>
         </>}
       </section>
-      <section className="justificatifs" data-testid="justificatifs-client">
-        <h2>Justificatifs</h2>
+      <section id="pieces" className="justificatifs" data-testid="justificatifs-client">
+        <h2><Icone nom="pieces"/> Justificatifs</h2>
+        <p>Fichiers sélectionnés, sous réserve de vérification par le courtier. Un rechargement efface les fichiers non envoyés.</p>
+        {doublon && <p role="alert">Doublon détecté. Un même fichier ne compte qu’une fois. Retire la copie avant l’envoi.</p>}
+        <progress aria-label="Pièces reçues" value={groupes.reduce((n,g) => n + g.recu, 0)}
+          max={groupes.reduce((n,g) => n + g.attendu, 0)} />
+        <p>{groupes.reduce((n,g) => n + g.recu, 0)} sur {groupes.reduce((n,g) => n + g.attendu, 0)} pièces sélectionnées</p>
         <label className="check"><input name="bulletin" type="checkbox" defaultChecked /> Joindre le bulletin de démonstration ({euros.format(bulletinDemo.revenu)} nets)</label>
         <p className="muted">
           {LIBELLE_FORMATS_DEPOT}, jusqu’à 10 Mo par pièce et 25 Mo pour l’envoi initial.
-          Tu peux envoyer un dossier incomplet et le compléter ensuite depuis le suivi.
+          Tu peux envoyer un dossier incomplet.
           Photo floue : conservée et signalée au courtier — aucune relance automatique.
         </p>
         {(["personne", "commun", "compte", "credit"] as const).map((org) => {
@@ -417,6 +488,7 @@ export default function Formulaire() {
                         key={slot.cle}
                         categorie={slot.cle}
                         libelle={slot.libelle}
+                        doublon={!!empreintes[slot.cle]&&!recues.has(slot.cle)}
                         onChangeFilled={marquerRempli}
                       />
                     ))}
@@ -427,10 +499,26 @@ export default function Formulaire() {
           );
         })}
 
+        <div className="suite"><a href="#projet">← Mon projet</a>
+          <a className="button" href="#envoi">Vérifier mon dossier →</a>
+        </div>
+      </section>
+      <section className="validation-client" id="envoi">
+          <a href="#pieces">← Mes justificatifs</a>
+          <h2><Icone nom="envoi"/> Transmettre mon dossier</h2>
+          <dl>
+            <div><dt>Demande</dt><dd>{nom}</dd></div>
+            <div><dt>Destinataire</dt><dd>{cabinetsDemo[cabinet as keyof typeof cabinetsDemo]}</dd></div>
+            <div><dt>Prix du bien</dt><dd>{euros.format(valeurs.prix)}</dd></div>
+            <div><dt>Pièces sélectionnées</dt><dd>{groupes.reduce((n,g)=>n+g.recu,0)} sur {groupes.reduce((n,g)=>n+g.attendu,0)}</dd></div>
+            <div><dt>Apport</dt><dd>{euros.format(valeurs.apport)}</dd></div>
+          </dl>
+          <a href="#projet">Modifier mon projet</a>
+          <p>Après l’envoi, tu pourras suivre le dossier et compléter les pièces manquantes.</p>
         <label className="check"><input name="confirmation" type="checkbox" required /> Je confirme que ce dossier contient uniquement des données fictives.</label>
         {erreur && <p role="alert">{erreur}</p>}
         <button className="submit" disabled={envoi}>{envoi ? "Envoi en cours…" : "Envoyer le dossier"}</button>
-        <p className="muted">Les pièces manquantes restent demandées après l’envoi — aucun blocage si la liste est incomplète.</p>
+        <p className="muted">Tu peux envoyer un dossier incomplet.</p>
       </section>
     </form>
   );

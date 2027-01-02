@@ -64,9 +64,16 @@ export function proposerRattachement(
   const parLibelle = prets.filter((p) => {
     const code = p.code.toUpperCase();
     const ref = (p.referenceOffre ?? "").toUpperCase();
-    return (code && libelleN.includes(code)) || (ref && libelleN.includes(ref));
+    const contient = (id: string) => id.length > 0 && new RegExp(
+      "(?:^|[^A-Z0-9-])" + id.replace(/[.*+?^\x24{}()|[\]\\]/g, "\\$&") + "(?=$|[^A-Z0-9-])",
+    ).test(libelleN);
+    return contient(code) || contient(ref);
   });
 
+  if (parLibelle.length && (parLibelle.length > 1 || !parMontant.includes(parLibelle[0]))) {
+    return { pretId: null, alerte: "Référence et montant à rapprocher manuellement.",
+      candidats: [...new Set([...parLibelle, ...parMontant].map(p => p.id))] };
+  }
   const scores = new Map<string, number>();
   for (const p of parMontant) scores.set(p.id, (scores.get(p.id) ?? 0) + 1);
   for (const p of parLibelle) scores.set(p.id, (scores.get(p.id) ?? 0) + 2);
