@@ -169,12 +169,13 @@ try{
   await courtier.getByLabel(/Net mensuel retenu/).selectOption("mensuel");
   await courtier.getByLabel(/Crédits mensuels simulés/).selectOption("320");
   await courtier.getByLabel("Avis du courtier").selectOption("completer");
+  await courtier.getByLabel("Motif de l’avis").selectOption("charges");
   await courtier.locator(".accord-kit input").check();
   await clic(courtier,"Valider la pré-étude");
   await statut(courtier,"Pré-étude validée");
   await clic(client,"Actualiser");
   await statut(client,"Pré-étude validée");
-  assert.deepEqual((await lire()).journal.map(e=>e.label),["Dossier créé","Premières pièces reçues","Transmis","En analyse","Complément demandé","Transmis","En analyse","Avis 1 · completer · mensuel · charges 320 €","Pré-étude validée"]);
+  assert.deepEqual((await lire()).journal.map(e=>e.label),["Dossier créé","Premières pièces reçues","Transmis","En analyse","Complément demandé","Transmis","En analyse","Avis 1 · completer · charges · mensuel · charges 320 €","Pré-étude validée"]);
   assert.equal((await post(url,file)).status(),409);
   assert.equal((await agir("message")).status(),409);
   for(const p of [client,courtier]){

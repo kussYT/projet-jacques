@@ -174,14 +174,14 @@ export function serveurPublic(maintenant=Date.now){
       else if(action==="examiner"&&d.statut==="Transmis")d.statut="En analyse";
       else if(action==="demander"&&d.statut==="En analyse"&&d.pieces.size<cible())d.statut="Complément demandé";
       else if(action==="valider"&&d.statut==="En analyse"&&d.pieces.size===cible()){
-        const entree=/^(0|[1-9])\.(approfondir|completer|revoir)\.(mensuel|decembre)\.(0|320|900)$/.exec(h["x-avis"]||"");
+        const entree=/^(0|[1-9])\.(approfondir|completer|revoir)\.(revenus|charges|budget|apport)\.(mensuel|decembre)\.(0|320|900)$/.exec(h["x-avis"]||"");
         if(!entree||Number(entree[1])!==(d.version||0))return envoyer(409,"Avis incomplet ou déjà publié. Actualisez le dossier.");
-        const [, ,choix,base,charges]=entree;
-        if(d.avis&&d.avis.choix===choix&&d.avis.base===base&&d.avis.charges===Number(charges))return envoyer(409,"Cet avis est déjà publié.");
+        const [, ,choix,motif,base,charges]=entree;
+        if(d.avis&&d.avis.choix===choix&&d.avis.motif===motif&&d.avis.base===base&&d.avis.charges===Number(charges))return envoyer(409,"Cet avis est déjà publié.");
         d.version=(d.version||0)+1;
-        d.avis={choix,base,charges:Number(charges),date:maintenant()};
+        d.avis={choix,motif,base,charges:Number(charges),date:maintenant()};
         d.statut="Pré-étude validée";
-        d.journal.push({label:"Avis "+d.version+" · "+choix+" · "+base+" · charges "+charges+" €",date:d.avis.date});
+        d.journal.push({label:"Avis "+d.version+" · "+choix+" · "+motif+" · "+base+" · charges "+charges+" €",date:d.avis.date});
       }
       else return envoyer(409,"Action indisponible à cette étape.");
       if(["transmettre","examiner","demander","valider"].includes(action))d.journal.push({label:d.statut,date:maintenant()});

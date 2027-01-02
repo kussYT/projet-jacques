@@ -69,18 +69,25 @@ function Lecteur({piece,fermer}){
   </aside>
 }
 const optionsAvis={
- approfondir:["Favorable à approfondir","Les revenus documentés permettent de poursuivre l’étude.","Confirmer les charges et demander une simulation bancaire."],
- completer:["À compléter","Les charges et la régularité des revenus restent à établir.","Faire le point avec le courtier sur les relevés et les justificatifs complémentaires."],
- revoir:["Non favorable en l’état","Le financement envisagé paraît trop élevé au regard du budget étudié.","Revoir le prix ou l’apport avec le courtier."]
+ approfondir:["Favorable à approfondir","Confirmer les charges et demander une simulation bancaire."],
+ completer:["À compléter","Faire le point avec le courtier sur les justificatifs complémentaires."],
+ revoir:["Non favorable en l’état","Revoir le prix ou l’apport avec le courtier."]
+};
+const motifs={
+ revenus:"La régularité des revenus doit être confirmée sur une période plus longue.",
+ charges:"Les crédits en cours restent à rapprocher des relevés bancaires.",
+ budget:"Le budget doit être précisé en intégrant les frais et l’assurance.",
+ apport:"L’origine et la disponibilité de l’apport restent à justifier."
 };
 function note(a){
- const [titre,motif,suite]=optionsAvis[a.choix];
- return titre+" · "+motif+" "+suite;
+ const [titre,suite]=optionsAvis[a.choix];
+ return titre+" · "+motifs[a.motif]+" "+suite;
 }
 function Conclusion({d,kit,agir,prix,apport}){
  const [base,retenir]=useState(d.avis?.base||"");
  const [charges,modifier]=useState(d.avis?String(d.avis.charges):"");
  const [choix,orienter]=useState("");
+ const [motif,motiver]=useState("");
  const [accord,confirmer]=useState(false);
  const [actif,bloquer]=useState(false);
  const complet=d.pieces.length===kit.length,duo=kit.length===4;
@@ -110,9 +117,14 @@ function Conclusion({d,kit,agir,prix,apport}){
  {saisie&&<>
  <h3>2. Formuler un avis motivé</h3>
  <label>Avis du courtier<select value={choix} onChange={e=>orienter(e.target.value)}><option value="">Sélectionner</option>{Object.entries(optionsAvis).map(([code,[lib]])=><option value={code} key={code}>{lib}</option>)}</select></label>
- {choix&&<p>{note({choix})}</p>}
+ <label>Motif de l’avis<select value={motif} onChange={e=>motiver(e.target.value)}>
+   <option value="">Choisir un motif</option>
+   <option value="revenus">Régularité des revenus</option><option value="charges">Crédits en cours</option>
+   <option value="budget">Frais et assurance</option><option value="apport">Justification de l’apport</option>
+ </select></label>
+ {choix&&motif&&<p>{note({choix,motif})}</p>}
  <label className="accord-kit"><input type="checkbox" checked={accord} onChange={e=>confirmer(e.target.checked)}/> J’ai contrôlé les pièces et je confirme cet avis indicatif dans l’espace client.</label>
- <button className="button" disabled={!possible||!choix||!accord||actif} onClick={async()=>{bloquer(true);try{await agir("valider",null,[d.version,choix,base,charges].join("."))}finally{bloquer(false);confirmer(false)}}}>Valider la pré-étude</button></>}
+ <button className="button" disabled={!possible||!choix||!motif||!accord||actif} onClick={async()=>{bloquer(true);try{await agir("valider",null,[d.version,choix,motif,base,charges].join("."))}finally{bloquer(false);confirmer(false)}}}>Valider la pré-étude</button></>}
  <small>Avis humain indicatif · aucune décision de banque, aucun envoi externe.</small>
  </section>
 }
@@ -173,7 +185,7 @@ function Dossier({d,kit:catalogue,lien,agir,invitation}){
     {piece&&<Lecteur key={piece[0]} piece={piece} fermer={fermer}/>} 
     <div className="commandes outils-kit"><span className="pastille">{d.statut}</span>{bouton("actualiser","Actualiser")}<details><summary>Options</summary>{bouton("recommencer","Nouveau test client")}
     {!d.clientSeul&&<a href={pro?"/client":"/courtier"}>Passer côté {pro?"client":"courtier"} →</a>}</details></div>
-    {d.avis&&(!pro||vue==="avis"||vue==="synthese")&&<section role="status" className="bloc-kit reponse-kit"><small>Avis indicatif publié · version {d.version} · {date(d.avis.date)}</small><h2>{optionsAvis[d.avis.choix][0]}</h2><p>{optionsAvis[d.avis.choix][1]}</p><strong>Prochaine étape</strong><p>{optionsAvis[d.avis.choix][2]}</p><small>Aucune décision bancaire. Aucun envoi externe.</small>{pro&&d.statut==="Pré-étude validée"&&d.version<10&&bouton("revoir","Réviser l’avis")}</section>}
+    {d.avis&&(!pro||vue==="avis"||vue==="synthese")&&<section role="status" className="bloc-kit reponse-kit"><small>Avis indicatif publié · version {d.version} · {date(d.avis.date)}</small><h2>{optionsAvis[d.avis.choix][0]}</h2><p>{motifs[d.avis.motif]}</p><strong>Prochaine étape</strong><p>{optionsAvis[d.avis.choix][1]}</p><small>Aucune décision bancaire. Aucun envoi externe.</small>{pro&&d.statut==="Pré-étude validée"&&d.version<10&&bouton("revoir","Réviser l’avis")}</section>}
     {pro?<><div className="page-title"><a href="/courtier">‹ Dossiers</a><h1>{nom}</h1><p>{ville} · {bien}</p></div>
     <div className="onglets parcours-pro">{onglets.map(([id,t])=><a key={id} href={"#"+id} aria-current={vue===id?"page":undefined} onClick={fermer}>{t}</a>)}</div>
     {vue==="synthese"&&    <div className="resume-finance" id="synthese"><div className="montants">{[["accueil","Prix du bien",euros(prix)],["euros","Apport",euros(apport)],["carte","À financer hors frais",euros(prix-apport)],["pieces","Justificatifs",n+" sur "+kit.length]].map(([icone,t,v])=><div key={t}><i><Icone nom={icone}/></i><span>{t}<strong>{v}</strong></span></div>)}</div>

@@ -7,7 +7,7 @@ import {polices,rendre,serveurPublic} from "../demo-publique/serveur.mjs";
 import {specimens} from "../demo-publique/specimens.mjs";
 assert.match(polices,/standard_fonts\/$/);
 assert.ok(!polices.includes("\\"));
-assert.ok(readFileSync(polices+"FoxitSans.pfb").length>1000);
+assert.ok(readFileSync(polices+"LiberationSans-Regular.ttf").length>1000);
 assert.equal(Object.keys(specimens).length,4);
 for(const id of Object.keys(specimens)){
  const images=await rendre(readFileSync(new URL("../fixtures/preuve-clic/"+id+".pdf",import.meta.url)));
