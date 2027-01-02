@@ -63,7 +63,7 @@ function Lecteur({piece,fermer}){
     <button disabled={zoom<=75} aria-label="Réduire" onClick={()=>agrandir(zoom-25)}>−</button>
     <span>{zoom} %</span><button disabled={zoom>=225} aria-label="Agrandir" onClick={()=>agrandir(zoom+25)}>+</button>
    </div>
-   <div className="papier-kit">{erreur?<p role="alert">{erreur}</p>:<canvas className={"zoom"+zoom} aria-label={"Spécimen PDF · "+piece[1]}/>}</div>
+   <div className="papier-kit">{erreur?<p role="alert">{erreur}</p>:<canvas ref={canvas} className={"zoom"+zoom} aria-label={"Spécimen PDF · "+piece[1]}/>}</div>
    <small>Source · {piece[2]}</small>
   </aside>
 }
