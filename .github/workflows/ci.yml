@@ -13,6 +13,21 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  rendu:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --include=dev --include=optional
+      - run: npm ls pdfjs-dist @napi-rs/canvas
+      - run: node scripts/verifier-rendu.mjs
   check:
     name: lint, typecheck, build
     runs-on: ubuntu-latest

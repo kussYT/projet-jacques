@@ -17,6 +17,26 @@ function quota(n){
   };
 }
 
+// PDF.js requiert un slash final même sous Windows. Son lecteur Node attend un chemin local.
+export const polices=fileURLToPath(new URL("./standard_fonts/",import.meta.resolve("pdfjs-dist/package.json"))).replaceAll("\\","/");
+export async function rendre(pdf){
+  const {createCanvas}=await import("@napi-rs/canvas");
+  const {getDocument}=await import("pdfjs-dist/legacy/build/pdf.mjs");
+  const job=getDocument({data:new Uint8Array(pdf),standardFontDataUrl:polices,useSystemFonts:false,isEvalSupported:false});
+  try{
+    const doc=await job.promise;
+    const images=[];
+    if(!doc.numPages)throw Error("PDF sans page");
+    for(let i=1;i<=doc.numPages;i++){
+      const page=await doc.getPage(i),viewport=page.getViewport({scale:2});
+      const canvas=createCanvas(Math.ceil(viewport.width),Math.ceil(viewport.height));
+      await page.render({canvasContext:canvas.getContext("2d"),viewport}).promise;
+      images.push(canvas.toBuffer("image/png"));
+    }
+    return images;
+  }finally{await job.destroy?.()}
+}
+
 export function serveurPublic(maintenant=Date.now){
   if(process.env.EPURE_PUBLIC_DEMO!=="true"||process.env.DATABASE_URL)throw Error("Processus public isolé sans DATABASE_URL requis");
   const routes=new Map();
@@ -37,23 +57,7 @@ export function serveurPublic(maintenant=Date.now){
   }
   // Only immutable catalogue bytes, already checked above. At most four renders.
   const apercus=new Map();
-  async function rendre(pdf){
-    const {createCanvas}=await import("@napi-rs/canvas");
-    const {getDocument}=await import("pdfjs-dist/legacy/build/pdf.mjs");
-    const job=getDocument({data:new Uint8Array(pdf),standardFontDataUrl:fileURLToPath(new URL("../node_modules/pdfjs-dist/standard_fonts/",import.meta.url)),useSystemFonts:false,isEvalSupported:false});
-    try{
-      const doc=await job.promise;
-      const images=[];
-      if(!doc.numPages)throw Error("PDF sans page");
-      for(let i=1;i<=doc.numPages;i++){
-        const page=await doc.getPage(i),viewport=page.getViewport({scale:2});
-        const canvas=createCanvas(Math.ceil(viewport.width),Math.ceil(viewport.height));
-        await page.render({canvasContext:canvas.getContext("2d"),viewport}).promise;
-        images.push(canvas.toBuffer("image/png"));
-      }
-      return images;
-    }finally{await job.destroy?.()}
-  }
+
   const sessions=new Map(),invitations=new Map();
   function expirer(){
     for(const [id,{d}] of sessions)if(d.fin<=maintenant())sessions.delete(id);
