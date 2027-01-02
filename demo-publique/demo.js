@@ -197,7 +197,9 @@ setInterval(async()=>{
 window.lireSpecimen=async(id,page,canvas,actif)=>{
   const rep=await fetch("/apercu/"+id+"/"+page);
   if(!rep.ok)throw Error();
-  const image=await createImageBitmap(await rep.blob());
+  const image=new Image();
+  image.src=rep.url;
+  await image.decode();
   try{
     if(actif()){
       canvas.width=image.width;canvas.height=image.height;
@@ -205,5 +207,5 @@ window.lireSpecimen=async(id,page,canvas,actif)=>{
       canvas.dataset.page=String(page);
     }
     return Number(rep.headers.get("X-Pages"));
-  }finally{image.close()}
+  }finally{image.remove()}
 };

@@ -1,3 +1,4 @@
+import {fileURLToPath} from "node:url";
 import {interfacePublique,stylesPublics} from "./interface.mjs";
 import {createServer} from "node:http";
 import {createHash,randomBytes} from "node:crypto";
@@ -39,10 +40,11 @@ export function serveurPublic(maintenant=Date.now){
   async function rendre(pdf){
     const {createCanvas}=await import("@napi-rs/canvas");
     const {getDocument}=await import("pdfjs-dist/legacy/build/pdf.mjs");
-    const job=getDocument({data:new Uint8Array(pdf),useSystemFonts:true,isEvalSupported:false});
+    const job=getDocument({data:new Uint8Array(pdf),standardFontDataUrl:fileURLToPath(new URL("../node_modules/pdfjs-dist/standard_fonts/",import.meta.url)),useSystemFonts:false,isEvalSupported:false});
     try{
       const doc=await job.promise;
       const images=[];
+      if(!doc.numPages)throw Error("PDF sans page");
       for(let i=1;i<=doc.numPages;i++){
         const page=await doc.getPage(i),viewport=page.getViewport({scale:2});
         const canvas=createCanvas(Math.ceil(viewport.width),Math.ceil(viewport.height));

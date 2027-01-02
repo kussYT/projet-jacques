@@ -23,7 +23,8 @@ for(const moteur of (process.argv.includes("--chrome")?[chromium]:[webkit])){
   const options={baseURL,viewport:{width,height:width===390?844:768},hasTouch:width===390};
   const b=await browser.newPage(options),c=await browser.newPage(options);
   for(const p of [b,c])p.setDefaultTimeout(6000);
-  b.on("response",r=>{if(r.url().includes("/apercu/"))console.log("APERCU",r.status())});
+  b.on("console",m=>{if(m.type()==="error")console.log("Console",m.text().slice(0,200))});
+  b.on("response",r=>{if(r.url().includes("/apercu/"))r.body().then(bytes=>console.log("APERCU",r.status(),bytes.length,bytes.subarray(0,24).toString("hex"))).catch(e=>console.log("interrompu",e.message))});
   b.on("pageerror",e=>console.log("Erreur UI",e.message));
   const suffix=moteur.name()+width;
   await b.goto("/");
